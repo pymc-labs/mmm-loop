@@ -20,7 +20,9 @@ The two Rocco documents are the enthusiastic framing. The qmd is the honest fram
 
 The notebook has one primary claim and four supporting ones. Each maps to a figure and a printed number.
 
-**Primary claim (the thesis, qmd item 0).** A naive optimize-then-refit loop degrades the model that feeds it. Concretely: if you follow the one-shot optimizer's allocation every wave and re-fit the MMM on the resulting data, spend collapses onto the optimizer's preferred operating points, the spend variation that identifies each channel's response curve shrinks, and the posterior credible intervals on the curve parameters (especially the half-saturation `lambda_c`, which needs off-optimum variation to pin down) stop shrinking or widen, *despite more data accumulating*. A small, logged exploration budget restores identification at a bounded revenue cost. This is the "CIs widen despite more data" signature from qmd section 4.2 and section 7.4, and it is the sole reason the live loop is worth building.
+**Primary claim (the thesis, qmd item 0).** A naive optimize-then-refit loop degrades the model that feeds it. Concretely: if you follow the one-shot optimizer's allocation every wave and re-fit the MMM on the resulting data, spend collapses onto the optimizer's preferred operating points, the spend variation that identifies each channel's response curve shrinks, and the posterior credible intervals on the curve parameters (especially the half-saturation `lambda_c`, which needs off-optimum variation to pin down) stop shrinking, *despite more data accumulating*. A small, logged exploration budget restores identification at a bounded revenue cost. This is the "learning stalls despite more data" signature from qmd section 4.2 and section 7.4, and it is the sole reason the live loop is worth building.
+
+A precise note on the signature, because it is easy to overclaim. In the **stationary** adverse regime (flat budget, no seasonality, no drift), a correctly specified Bayesian/Laplace update has posterior variance that is monotonically non-increasing in accumulated data: it can *plateau* or *stop shrinking*, but it cannot *widen* from more data alone. So the falsifiable signature in the stationary regime is "CI width plateaus well above the width a spread-out design would reach," not literal widening. Literal widening of a `lambda_c` interval as observations grow requires one of: model drift (the Block H2 non-stationary regime), misspecification, or the re-linearization-around-a-moving-operating-point artifact of the fast harness (section 5). Reserve the word "widen" for those cases and name the mechanism when the notebook claims it; otherwise report a plateau.
 
 This claim is contested inside the qmd's own critical review (section 8.3): real MMM data is identified off seasonality, budget-level changes, promotions, price, and competitor shocks that the myopic optimizer does not collapse, so the pathology may be second-order. The notebook must therefore run the demonstration under two regimes and report both honestly:
 
@@ -29,15 +31,15 @@ This claim is contested inside the qmd's own critical review (section 8.3): real
 
 If the pathology does not appear even in the adverse regime, that is a real and publishable finding, and the notebook should say so rather than tuning the world until it does.
 
-**Supporting claim S1: pooling improves estimation of every effect, not just the winner.** Hierarchical Thompson sampling (channel then campaign) reaches lower RMSE across *all* campaign effects and tighter posteriors than independent arms, which is the property MMM cares about. Rocco part 1. Expected numbers from the blueprint: final RMSE about 0.09 (HierTS) versus about 0.14 (independent), roughly 34% lower.
+**Supporting claim S1: pooling improves estimation of every effect, not just the winner.** Hierarchical Thompson sampling (channel then campaign) reaches lower RMSE across *all* campaign effects and tighter posteriors than independent arms, which is the property MMM cares about. Rocco part 1. Expected numbers from the blueprint: final RMSE about 0.09 (HierTS) versus about 0.14 (independent), roughly 36% lower.
 
 **Supporting claim S2: delayed feedback must be corrected or reward is biased low.** Inverse-CDF reweighting (and its doubly-robust-in-time variant) recovers the eventual total from a partially-observed one. Rocco part 3. Expected number: 100 true conversions observed two periods out at `F=0.875` corrects from 87.5 back to 100.0.
 
-**Supporting claim S3: carryover breaks naive attribution, and deconvolution fixes it.** When today's outcome is a superposition of several recent actions' adstocked effects, assigning it to the most recent action compresses estimates toward the mean (reward bleeding). Ridge deconvolution against the carryover-weighted design matrix recovers the true per-channel marginal effects. Rocco part 4. Expected numbers: naive RMSE about 0.13, deconvolution RMSE about 0.01, roughly 10x lower.
+**Supporting claim S3: carryover breaks naive attribution, and deconvolution fixes it.** When today's outcome is a superposition of several recent actions' adstocked effects, assigning it to the most recent action compresses estimates toward the mean (reward bleeding). Ridge deconvolution against the carryover-weighted design matrix recovers the true per-channel marginal effects. Rocco part 4. Expected numbers: naive RMSE about 0.13, deconvolution RMSE about 0.01, roughly 13x lower.
 
-**Supporting claim S4: you can score policies offline from one logged run.** Because every action's propensity is logged, doubly-robust off-policy evaluation recovers the value of an unseen target policy from a single behavior-policy log, at much lower variance than plain IPS. Rocco part 2. Expected numbers: true value about 1.28, IPS about 1.30 (std 0.76), DR about 1.26 (std 0.25), roughly 3x lower variance.
+**Supporting claim S4: you can score policies offline from one logged run.** Because every action's propensity is logged, doubly-robust off-policy evaluation recovers the value of an unseen target policy from a single behavior-policy log, at much lower variance than plain IPS. Rocco part 2. Expected numbers: true value about 1.28, IPS about 1.30 (std 0.76), DR about 1.26 (std 0.25), roughly 3x lower standard deviation (about 9x lower variance).
 
-S1 through S4 are Rocco's four parts, largely already coded. The novel work in this notebook is the primary claim, which requires extending Rocco's arm-bandit harness to an MMM-shaped response (adstock plus saturation), and running the actual optimize-then-refit loop. This is exactly Rocco's roadmap item 1 ("extend the section 9 harness to a full MMM response with adstock/saturation") and the qmd's item 0.
+S1 through S4 are Rocco's four parts, largely already coded. The novel work in this notebook is the primary claim, which requires extending Rocco's arm-bandit harness to an MMM-shaped response (adstock plus saturation), and running the actual optimize-then-refit loop. This is exactly Rocco's blueprint-roadmap item 1 ("extend the section 9 harness to a full MMM response with adstock/saturation") and the qmd's item 0.
 
 ## 2. The data-generating process (the simulated world)
 
@@ -61,7 +63,7 @@ with `beta_c` the ceiling in revenue units, `lambda_c` the half-saturation spend
 
 | Symbol | Meaning | Default |
 |---|---|---|
-| `C` | channels | 6 |
+| `C` | channels | 6 (stress: 10) |
 | `T` | decision waves (weeks) | 52 (stress: 30) |
 | `beta_c`, `alpha_c`, `lambda_c` | Hill parameters (known truth) | drawn from fixed ranges, one S-curve forced |
 | `delta_c`, `L` | adstock decay and max lag | 0.5, 6 |
@@ -120,7 +122,7 @@ subject to  E[cumulative regret] <= rho * (oracle revenue),
             per-channel spend guardrails, and budget equality per wave.
 ```
 
-`epsilon` (the exploration fraction, how often we perturb) and `rho` (the regret cap, how much revenue we are willing to spend on measurement) are the two knobs. Sweeping them traces the trade-off frontier. Thompson sampling is the `rho -> 0` corner of this family (spend nothing deliberately on measurement); a pure D-optimal design is the large-`rho` corner (spend freely to identify). The interesting question is whether any interior point on that frontier dominates Thompson, and by how much.
+`epsilon` (the exploration fraction, how often we perturb) and `rho` (the regret cap, how much revenue we are willing to spend on measurement) are the two knobs. Sweeping them traces the trade-off frontier. Greedy (P0) is the `rho -> 0` corner of this family: with no measurement budget the constrained design never perturbs and falls back to the posterior-mean `argmax`. A pure D-optimal design is the large-`rho` corner (spend freely to identify). Thompson sampling is *not* an endpoint of this family: its exploration is incidental to posterior width rather than a directed measurement spend, so it is a separate reference policy the frontier is measured against, not a corner of it. The interesting question is whether any interior point on that frontier dominates Thompson, and by how much.
 
 ### 3.5 How the notebook compares them (protocol)
 
@@ -145,7 +147,7 @@ Two caveats to write directly into the notebook. First, the D-optimal and c-opti
 
 ## 4. Notebook structure, block by block
 
-Target file: `notebooks/adaptive_budget_simulation.ipynb`. Each block below is one or more markdown-plus-code cell groups. Blocks A, B, and C are the new closed-loop core. Blocks D through G lift Rocco's four parts almost verbatim as validated building blocks. Block H is the honest stress test. Each block states the claim it serves and the figure it produces.
+Target file: `notebooks/adaptive_budget_simulation.ipynb`. Each block below is one or more markdown-plus-code cell groups. Blocks A, B, C, and C2 are the new closed-loop core, with C2 (the regret-vs-variance objective comparison) as the centerpiece. Blocks D through G lift Rocco's four parts almost verbatim as validated building blocks. Block H is the honest stress test, and Block I the candid summary. Each block states the claim it serves and the figure it produces.
 
 ### Block 0: setup and framing
 Markdown: the one-paragraph thesis, the "willing to disprove it" stance from section 1, and a pointer to the two-objective trade-off (section 3) as the question the notebook is built to answer. Imports (`numpy`, `matplotlib`, `scipy`; optionally `pymc_marketing` for the faithful variant, see section 5). Fixed master seed. A small parameters cell holding the table from section 2.
@@ -159,7 +161,7 @@ Output: a plot of the six response curves with the one-shot optimal operating po
 Serves: the primary thesis.
 Code: the closed loop. Start from a deliberately imperfect prior (as Rocco does, prior mean set a bit off the truth). Each wave: (1) fit the response posterior to data through wave `t-1`; (2) run the one-shot optimizer on the posterior mean to get `s_t*`; (3) simulate noisy, delayed outcomes at `s_t*`; (4) append to the log and re-fit. Track, per wave: the posterior credible-interval width on each `lambda_c` (and `alpha_c`), the realized spend per channel, and cumulative revenue. Run over `SEEDS` and average.
 For the fit, use fast conjugate or linearized-Gaussian updates rather than a full MCMC refit per wave (qmd section 6.1 recommends `conjugate` for exactly this; the open gap in Rocco's blueprint is that HierTS's closed form is Gaussian-linear while the MMM response is nonlinear, so linearize around the current operating point or use a Laplace approximation). State this approximation explicitly in markdown as a known simplification of the first cut.
-Output (the headline figure): posterior CI width on `lambda_c` versus wave, for under-funded channels, showing the width flattening or widening even as the number of observations grows. A second panel shows spend variation (per-channel spend range over a trailing window) collapsing. This is the "CIs widen despite more data" plot that justifies or scopes down the whole program.
+Output (the headline figure): posterior CI width on `lambda_c` versus wave, for a **concave, well-funded channel whose `s*` sits on the saturation plateau**, showing the width plateauing well above the width a spread-out design reaches, even as the number of observations grows. This is the sharp "more data, no shrinkage" case per section 3.3 (`s*` is far from the informative half-saturation region). A second panel shows spend variation (per-channel spend range over a trailing window) collapsing. Also plot an **under-funded channel** (`s*` near zero) as the "total conflict / never identified" case: it reads as always-wide because it is never probed, which is a distinct failure mode from the plateau channel and should not be conflated with "no shrinkage despite more data." This is the learning-stall plot that justifies or scopes down the whole program.
 
 ### Block C: the exploration fix (the primary claim, recovery)
 Serves: the primary thesis, second half.
@@ -172,7 +174,7 @@ Serves: the primary thesis, decisive half. This is the block that implements sec
 Code: run the full policy menu from section 3.5 (P0 greedy, P1 Thompson, P2 epsilon-greedy, P3 variance-minimizing in D-optimal and c-optimal variants, P4 constrained hybrid under regret cap `rho`) on the identical world, seeds, and per-wave budget, so any outcome difference is causal. Each policy shares Block B's fit and one-shot optimizer; they differ only in how the wave's allocation is perturbed:
 - P1 Thompson: draw `theta_tilde` from the posterior, allocate at its `argmax`. Randomization is incidental to posterior width.
 - P3 variance-minimizing: with probability `epsilon`, choose the guardrailed perturbation that maximizes the design criterion on the linearized information matrix `M_c` (D-optimal `log det M_c`, or c-optimal on the reported lift contrast) instead of a random or greedy move. Reuse `rovingbandit`'s `VarianceMinimization` / `EpsilonNeymanAllocation` / `KasySautmann` where possible (section 6) rather than hand-rolling.
-- P4 constrained hybrid: the variance-minimizing move, but only spent while cumulative regret stays under `rho * oracle_revenue`; otherwise fall back to greedy. Sweep `rho` over {0.01, 0.02, 0.05}.
+- P4 constrained hybrid: the variance-minimizing move, but only spent while cumulative regret stays under `rho * oracle_revenue`; otherwise fall back to greedy. Sweep `rho` over {0.01, 0.02, 0.05}. Note that `epsilon` and `rho` are not independent knobs here: `epsilon` sets the *frequency* of the directed perturbation (how often a measurement wave is attempted) and `rho` is the *hard cumulative stop* that ends all perturbation once the regret budget is exhausted. When both bind, the run degenerates to greedy for its remaining waves, which produces flat-tail frontier points; hold `epsilon` fixed and sweep `rho` (or vice versa) when reading the frontier so the two effects are not confounded.
 Track, per policy and per wave: cumulative regret, posterior CI width on `lambda_c` and on the reported lift contrast (plus `-log det M`), and the decision-quality probability that the chosen allocation is within 5% of oracle revenue.
 Output (three figures, the heart of the deliverable):
 1. Identification vs cost curves: CI width on the lift contrast vs wave, one line per policy at matched `epsilon`, showing whether P3/P4 collapse the interval faster than P1/P2.
@@ -198,7 +200,7 @@ Output: Rocco's grouped bar chart (true, naive, deconvolution) with RMSE in the 
 ### Block G: off-policy evaluation (Rocco part 2)
 Serves: S4.
 Code: lift `logged(seed, eps)` and the IPS-versus-DR scoring verbatim. Score an unseen target policy from one logged behavior-policy run.
-Output: printed true-versus-IPS-versus-DR with standard deviations, showing DR's roughly 3x lower variance. Markdown notes this is what lets us pre-screen many candidate loops offline before committing budget, and to pair it with purged or combinatorial cross-validation to guard against backtest overfit.
+Output: printed true-versus-IPS-versus-DR with standard deviations, showing DR's roughly 3x lower standard deviation (about 9x lower variance). Markdown notes this is what lets us pre-screen many candidate loops offline before committing budget, and to pair it with purged or combinatorial cross-validation to guard against backtest overfit.
 
 ### Block H: honest stress tests (from the critical review)
 Serves: bounding the primary claim; this block is what separates a sales demo from an internal decision document.
@@ -243,10 +245,10 @@ Live platform API plumbing, attribution reconciliation against real ad-platform 
 
 The notebook is done when it runs top to bottom from a clean environment with fixed seeds and produces:
 
-1. The Block B headline figure showing the CI-widening pathology in the adverse regime (or a clear, stated null result).
+1. The Block B headline figure showing the learning-stall pathology (CI width plateauing above the spread-out-design width) in the adverse regime, on a well-funded plateau channel (or a clear, stated null result).
 2. The Block C figure showing exploration recovering identification, with the explicit regret-versus-CI-width trade-off and the `epsilon` that hits a target.
 3. The Block C2 objective comparison: the full policy menu (P0 through P4) on one shared world, the identification-vs-cost curves, the regret-vs-CI-width trade-off frontier, and the per-channel conflict breakdown, with a plain verdict on whether directed (variance-minimizing) exploration beats Thompson and for which channels.
-4. Rocco's four reference numbers reproduced within Monte Carlo error: HierTS RMSE roughly 0.09 versus 0.14 (S1), delay 87.5 corrected to 100.0 (S2), deconvolution roughly 10x lower RMSE (S3), DR roughly 3x lower variance than IPS (S4).
+4. Rocco's four reference numbers reproduced within Monte Carlo error: HierTS RMSE roughly 0.09 versus 0.14, about 36% lower (S1), delay 87.5 corrected to 100.0 (S2), deconvolution roughly 13x lower RMSE (S3), DR roughly 3x lower standard deviation, about 9x lower variance, than IPS (S4).
 5. The Block H stress panels for small-`T`, non-stationarity, and the benign regime.
 6. A Block I summary that states plainly what was and was not shown.
 
