@@ -1,0 +1,37 @@
+# AGENTS
+
+Guidance for AGENTS or Claude Code when working in this repository.
+
+### Developing example notebooks
+
+Author notebooks with [jupytext](https://jupytext.readthedocs.io/) as a `py:percent` script rather than editing the `.ipynb` JSON by hand: it keeps clean text diffs and is lintable like any other `.py`. Write `notebooks/<name>.py` with `# %%` cell markers, then convert and execute it in one step with `pixi run jupytext --to notebook --execute notebooks/<name>.py`, which produces `notebooks/<name>.ipynb` with all outputs (figures, tables) embedded. Only the `.ipynb` is committed: delete the `.py` afterwards (the two files are intentionally not paired). The committed notebook stores its outputs, so the docs build never re-executes it.
+
+- Do not use `plt.show()` in notebooks.
+
+## Writing
+
+### No em-dashes
+
+Do not use em-dashes (`—`) in any prose. Use the most natural alternative for the grammatical role the dash was playing: a colon for an explanation or expansion, a comma (or pair of commas) for a parenthetical aside, parentheses for a softer aside, a semicolon for a closely-related independent clause, or a full stop to start a new sentence. Pick the form that reads most cleanly; do not just substitute one punctuation mark mechanically for another.
+
+### No hard line breaks in prose
+
+When writing text files (`.txt`, `.md`, `.qmd`, and similar), do **not** wrap prose at a fixed column. Write each paragraph as a single long line and let the editor/renderer handle visual wrapping.
+
+- Yes: one line per paragraph, one line per bullet.
+- No: inserting newlines every 80 (or 100, or any other) characters inside a paragraph.
+
+Exceptions: code blocks, tables, YAML front matter, and anything where the newline is semantically meaningful (e.g. markdown lists, mermaid diagrams) — keep those formatted normally.
+
+### Latex Formulas
+
+Use explicit name distributions like $\text{Normal}(\mu, \sigma)$ instead of $\mathcal{N}(\mu, \sigma)$.
+
+### HDI Bands
+
+- Use latex format r"$94\%$ HDI" instead of "94% HDI" for matplotlib plots.
+- In the text, also use LaTex like $94\%$ HDI instead of "94% HDI".
+
+### American English spelling
+
+Use American English spelling. Do not use British English spelling.
