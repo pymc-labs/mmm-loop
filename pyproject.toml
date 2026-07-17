@@ -3,7 +3,7 @@ authors = [{name = "pymc-labs", email = "info@pymc-labs.com"}]
 dependencies = []
 description = "Add a short description here"
 name = "mmm_loop"
-requires-python = ">= 3.11"
+requires-python = ">= 3.12"
 version = "0.1.0"
 
 [project.optional-dependencies]
@@ -19,17 +19,32 @@ platforms = ["osx-arm64", "linux-64", "osx-64"]
 
 [tool.pixi.pypi-dependencies]
 mmm_loop = { path = ".", editable = true }
+pymc-marketing = { git = "https://github.com/pymc-labs/pymc-marketing.git", branch = "v1.0.0" }
 
 [tool.pixi.dependencies]
+arviz = ">=1.2,<2"
 beartype = "*"
 ipykernel = "*"
+ipywidgets = "*"
+jupytext = "*"
+matplotlib = ">=3.9,<3.11"
+nbconvert = "*"
+numba = ">=0.60"
+numpy = ">=2.0,<3.0"
+nutpie = ">=0.16.7"
 pandas = "*"
+polars = ">=1.0"
 pre-commit = "*"
-pymc = "*"
-pymc-marketing = "0.19.4.*"
+preliz = ">=0.26,<0.27"
+pymc = ">=6.0.0,<6.1.0"
+pytensor = ">=3.0.2,<3.1"
 python-dotenv = "*"
 ruff = "*"
+scipy = "*"
 ty = "*"
+
+[tool.ty.environment]
+python = ".pixi/envs/default"
 
 [tool.pixi.environments]
 default = { features = ["test"], solve-group = "default" }
