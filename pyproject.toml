@@ -21,14 +21,15 @@ platforms = ["osx-arm64", "linux-64", "osx-64"]
 mmm_loop = { path = ".", editable = true }
 
 [tool.pixi.dependencies]
-pandas = "*"
-numpy = "*"
-ruff = "*"
-ipykernel = "*"
-python-dotenv = "*"
-pre-commit = "*"
 beartype = "*"
+ipykernel = "*"
+pandas = "*"
+pre-commit = "*"
 pymc = "*"
+pymc-marketing = "0.19.4.*"
+python-dotenv = "*"
+ruff = "*"
+ty = "*"
 
 [tool.pixi.environments]
 default = { features = ["test"], solve-group = "default" }
