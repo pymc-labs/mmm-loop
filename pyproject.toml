@@ -42,6 +42,7 @@ python-dotenv = "*"
 ruff = "*"
 scipy = "*"
 ty = "*"
+ld64 = ">=530,<957"
 
 [tool.ty.environment]
 python = ".pixi/envs/default"
