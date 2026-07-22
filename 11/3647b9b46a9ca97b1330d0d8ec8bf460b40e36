@@ -1,0 +1,21 @@
+docs/white_paper/figures/README.md
+  s_2118a3e723246c::t_01888730bddd72 1-20
+docs/white_paper/white_paper.qmd
+  s_2118a3e723246c::t_2318594c2e3165 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "113647b9b46a9ca97b1330d0d8ec8bf460b40e36",
+  "prompts": {},
+  "sessions": {
+    "s_2118a3e723246c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_2118a3e723246c",
+        "model": "unknown"
+      },
+      "human_author": "daimon <daimon@pymc-labs.com>"
+    }
+  }
+}
