@@ -1,0 +1,19 @@
+docs/white_paper/white_paper.qmd
+  s_5d92cd90add050::t_796d77ee33fa76 42,75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "2b6d5869c66741cf7f189ac4c2e62cd9128b4ba4",
+  "prompts": {},
+  "sessions": {
+    "s_5d92cd90add050": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_5d92cd90add050",
+        "model": "unknown"
+      },
+      "human_author": "daimon <noreply@anthropic.com>"
+    }
+  }
+}
