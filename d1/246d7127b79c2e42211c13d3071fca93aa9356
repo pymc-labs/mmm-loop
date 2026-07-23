@@ -1,0 +1,19 @@
+docs/white_paper/white_paper.qmd
+  s_68974d5029dbee::t_99b424a722cbc7 67,85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "d1246d7127b79c2e42211c13d3071fca93aa9356",
+  "prompts": {},
+  "sessions": {
+    "s_68974d5029dbee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_68974d5029dbee",
+        "model": "unknown"
+      },
+      "human_author": "daimon <daimon@pymc-labs.com>"
+    }
+  }
+}
