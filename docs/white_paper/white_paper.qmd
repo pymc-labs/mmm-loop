@@ -1,0 +1,97 @@
+---
+title: "Earning and Learning in Media Mix Models"
+subtitle: "How budget decisions shape what your model can learn, and what a small exploration budget buys"
+author:
+  - name: Juan Orduz
+    affiliations:
+      - name: PyMC Labs
+date: last-modified
+date-format: "MMMM YYYY"
+format:
+  pdf:
+    documentclass: article
+    geometry: margin=1.8cm
+    fontsize: 10pt
+    colorlinks: true
+    number-sections: false
+    fig-pos: "!htb"
+    include-in-header:
+      text: |
+        \usepackage{caption}
+        \captionsetup{font=small,skip=5pt}
+        \captionsetup[sub]{font=small}
+        \setlength{\intextsep}{8pt}
+---
+
+Most teams that run a media mix model (MMM) use it in a loop. The model reads the history of spend and revenue, an optimizer turns its estimates into a recommended budget split, the team spends accordingly, and next quarter the model is re-fit with the new data. Each cycle is a chance for the whole system to get smarter.
+
+We ran that loop inside a controlled simulation to see how much it learns on its own, and found a blind spot with an inexpensive fix. When the budget follows the recommendation exactly, spend stops varying, and data without variation teaches the model nothing new: revenue stays strong, but the model's answers stop getting sharper. This is not an argument against the model or the team running it. It is an argument for treating the MMM as part of a learning process rather than a one-shot answer: keep a little room for deliberate spend variation, and the same model, on the same data, keeps improving quarter after quarter. This paper walks through the mechanism, shows what the variation costs, and shows how little of it is needed.
+
+## What your MMM is really estimating
+
+Behind every budget recommendation sits a set of saturation curves, one per channel: if we put this much money into the channel in a week, how much revenue comes back? The curves bend because channels saturate. The first dollars work hard, and beyond some level extra dollars buy less and less. The optimizer's job is to read these curves and place the budget where the next dollar still works. @fig-saturation shows the curves for the six channels of the simulated market we use throughout this paper.
+
+![Saturation curves for the six simulated channels. The dot on each curve is the spend level the optimizer picks for that channel.](figures/saturation_curves.png){#fig-saturation width=64%}
+
+The catch is where the recommendation puts you. The dot on each curve in @fig-saturation is the optimizer's favorite spend level, and once the budget is set, the channel sits at that single point on its curve, week after week. But a curve cannot be traced from one point: to learn its shape, the model needs to see the channel at different spend levels. Steady spend is exactly the data that teaches it nothing new.
+
+## Two years of clean data, and the curves are still blurry
+
+Our simulation uses a synthetic market with six channels where the true curves are known exactly, so every estimate can be graded against the answer key. We generated two years of weekly data, with realistic carryover, seasonality, and noise, and fit it with the open-source [PyMC-Marketing](https://www.pymc-marketing.io/) package, the same model a real team would use.
+
+@fig-recovery grades the estimated curves against the truth. The model recovers the big picture, but the shaded uncertainty bands stay wide, and how wide depends on where each channel sits on its own curve. Relative to its true value, uncertainty about the saturation point is roughly five times larger on the worst-identified channel than on the best. The pattern is not about how much a channel is funded, since here every channel receives a similar budget; it is about where that spend lands on the curve. A channel whose operating point sits far out on the flat plateau shows almost no week-to-week change in contribution and is nearly indistinguishable from the baseline, so the data cannot pin down where its curve bends. A channel operating lower down, on the visibly curving part, is estimated far more tightly from the very same amount of data. This is a preview of the loop's central mechanism: identification comes from where you sit on the curve, not from the size of the budget.
+
+![Estimated curves (solid, with shaded $94\%$ uncertainty band) against the true curves (dashed) after two years of business-as-usual data.](figures/curve_recovery.png){#fig-recovery width=64%}
+
+This uncertainty has a price. When we handed the fitted model to the budget optimizer, its allocation captured $94\%$ of the revenue an all-knowing allocation would earn. The missing $6\%$ is the cost of asking for a precise answer from curves the data never pinned down.
+
+## The trap: optimized budgets stop teaching the model
+
+We then ran the full loop for a simulated year: every week the model is re-fit on all data so far, the optimizer sets next week's budget, and the market responds. Because this policy always puts the money exactly where the model currently sees the highest return, we call it greedy. If the loop were self-improving, uncertainty would shrink steadily. @fig-decay shows it does not. On the flagship channel (left panel), uncertainty under the greedy loop falls for a couple of months and then flatlines, because every week looks like the last. A deliberately rotating budget, plotted as the blue reference line, ends the year with about $30\%$ less uncertainty from the exact same number of weekly observations. The unfunded channel (right panel) never leaves the starting gate under the greedy loop at all. The difference is not the amount of data. It is the variety in it.
+
+![Uncertainty about a channel's saturation point over a year of weekly re-fits, for the well-funded flagship channel (left) and the unfunded channel (right). The bottom row shows the greedy loop's weekly spend freezing in place.](figures/measurement_decay.png){#fig-decay width=68%}
+
+## Paying a little to keep learning
+
+If steady budgets are the problem, the fix is to vary spend on purpose. Alongside the greedy policy, we compared four ways of doing that, labeled as in @fig-policies:
+
+- **Random shifts** ("eps-greedy"): follow the optimizer most weeks, but about one week in ten shift a slice of budget between two randomly chosen channels.
+- **Directed exploration** ("directed"): make the same occasional shift, but aim it at the spend levels the model is currently most unsure about.
+- **Thompson sampling** ("thompson"): each week the model drafts one plausible version of the curves from its own uncertainty and budgets as if that version were true, so uncertain channels get tried automatically.
+- **Constant rotation** ("spread"): ignore the optimizer and rotate spend across channels on a fixed schedule. This is a measurement reference, not a policy anyone should run.
+
+@fig-policies tracks each policy's uncertainty over the year, and its message is that **where you move the budget matters more than how much you move**: random shifts rarely land near the informative part of a curve, while directed shifts of the same size and frequency end the year about $36\%$ more certain, the tightest of any policy.
+
+![Uncertainty on the flagship channel's saturation point, week by week, under each policy. Directed exploration (magenta) keeps improving when the others flatten out.](figures/policy_comparison.png){#fig-policies width=80%}
+
+The revenue cost of exploring is the number a CMO will ask about, so we measured it against the best possible allocation. @fig-cost compresses each policy's year into two numbers, what it learned and what it gave up, with down-left better on both counts. The greedy policy gave up about half a percent of annual revenue. The smart exploration policies gave up between $1\%$ and $1.7\%$. Constant rotation gave up almost $17\%$, which is why nobody should run it as a policy.
+
+![Each policy's full year in two numbers: revenue given up (horizontal) against remaining uncertainty (vertical). Down-left is better.](figures/regret_tradeoff.png){#fig-cost width=68%}
+
+How much exploration is worth paying for depends on which question you ask of the model. If all you need is this quarter's budget split, greedy is nearly free: every policy except constant rotation delivered within $5\%$ of the best achievable revenue all year, and they agree on the split long before they agree on the curves. But most teams also have to defend the efficiency behind the split, the return on the next dollar in each channel, and for a well-funded channel that number depends on exactly the part of the curve that steady spend never visits. If the deliverable is a credible saturation story rather than just an allocation, the greedy loop cannot produce it, no matter how long it runs.
+
+## Takeaways and next steps
+
+Three things carry over from this study. First, budget optimization and measurement pull in opposite directions. Marketers like to say that you cannot optimize what you cannot measure[^quote]; this study shows the reverse is also true: a budget that maximizes this quarter's return produces data that cannot defend next quarter's recommendation. Second, the warning sign is easy to check on any live MMM: if the credible intervals on your saturation parameters are no longer shrinking as data accumulates, the loop is starving the model. Third, the remedy is affordable: perturbing spend about one week in ten kept the model learning for about one percent of annual revenue, and aiming those perturbations at the model's uncertainty roughly doubled what it bought. These numbers come from a single simulated market run under one random seed, not a Monte Carlo average, so treat the specific magnitudes, the $30\%$ and $36\%$ improvements and the sub-$2\%$ revenue costs, as illustrative of one trajectory; the ordering of the closest policies can reshuffle from seed to seed. What is robust is the qualitative result: steady budgets stop teaching the model, and modest deliberate variation keeps it learning. The mechanism is structural: it will appear in any optimize-then-refit loop.
+
+[^quote]: The maxim is usually credited to Peter Drucker, although there is no record of him saying it. The idea goes back to Lord Kelvin's 1883 lecture on measurement, and W. Edwards Deming, who often gets the attribution too, in fact argued the opposite, calling it ["a costly myth"](https://deming.org/myth-if-you-cant-measure-it-you-cant-manage-it/).
+
+Notice that every warning sign in this study lives in the model's uncertainty, not in its best guess. A model that reports each curve as a single number would have looked equally confident all year while quietly staying wrong; it is the width of the uncertainty bands, and whether that width still shrinks, that tells you whether the model is learning, which channels are solid ground and which are guesswork, and where the next dollar of exploration would teach the most. Collapsing the model to its mean throws that information away. This is why we work with Bayesian models, which carry their uncertainty with them, rather than with point estimates alone.
+
+It is also worth keeping the goal in order: the model is not the deliverable, better budget decisions are. Our results make that concrete: the optimizer built on a loose two-year fit already captured $94\%$ of the achievable revenue, and every sensible policy allocated within $5\%$ of the best split all year. A first MMM does not have to be perfect to pay for itself. It has to be good enough to enter the planning cycle and start moving the budget, because a model that is part of the loop, fed deliberate variation and the occasional experiment, improves every quarter, while a model held back until it is perfect never learns anything at all.
+
+Two limitations are worth naming. The first is that our simulated market is static: the true curves never move, so every week of data keeps its full value forever. Real channels drift, as creative wears out, auctions shift, and competitors react, and that changes the arithmetic in a way this study does not capture. But note the direction of the change: drift makes the case for deliberate variation stronger, not weaker, because a curve that moves can never be learned once and filed away; it has to be tracked, and tracking needs a steady diet of informative data. What drift does limit is how much any single week of history can tell you, which makes spending your freshest weeks on uninformative steady budgets more costly, not less. Extending the simulation to time-varying curves is the follow-up work we are doing next.
+
+The second is pace: the identification gaps in @fig-policies take a full year of weekly re-fits to develop. Read that as the measurement window, not the payback period. The budget split itself is solid within a couple of months, every deliberate perturbation starts paying information from the week it runs, and directed exploration pulls ahead of random shifts within the first few months. The year is what it takes to see the full gap between designs, not what it takes to get value from one.
+
+The natural next step is to combine budget exploration with lift tests. A geo holdout or conversion lift experiment probes a channel at a spend level history never visited, which is precisely the information the trap withholds, and PyMC-Marketing supports [calibrating saturation curves directly with lift test results](https://www.pymc-marketing.io/en/stable/notebooks/mmm/mmm_lift_test.html). Exploration keeps the everyday data informative; lift tests anchor the points that matter most. PyMC Labs develops PyMC-Marketing and works with marketing teams on exactly this kind of measurement design.
+
+## References
+
+\footnotesize
+
+- Jin, Y., Wang, Y., Sun, Y., Chan, D., and Koehler, J. (2017). [Bayesian Methods for Media Mix Modeling with Carryover and Shape Effects](https://research.google/pubs/bayesian-methods-for-media-mix-modeling-with-carryover-and-shape-effects/). Google Research.
+- Chan, D. and Perry, M. (2017). [Challenges and Opportunities in Media Mix Modeling](https://research.google/pubs/challenges-and-opportunities-in-media-mix-modeling/). Google Research.
+- Kasy, M. and Sautmann, A. (2021). [Adaptive Treatment Assignment in Experiments for Policy Choice](https://doi.org/10.3982/ECTA17527). Econometrica.
+- Bottou, L. et al. (2013). [Counterfactual Reasoning and Learning Systems](https://jmlr.org/papers/v14/bottou13a.html). Journal of Machine Learning Research.
+- [PyMC-Marketing documentation](https://www.pymc-marketing.io/), including [MMM lift test calibration](https://www.pymc-marketing.io/en/stable/notebooks/mmm/mmm_lift_test.html) and [generating synthetic MMM data](https://www.pymc-marketing.io/en/stable/notebooks/mmm/mmm_data_generator.html).
