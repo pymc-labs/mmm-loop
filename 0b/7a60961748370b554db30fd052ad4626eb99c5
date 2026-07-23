@@ -1,0 +1,19 @@
+docs/white_paper/white_paper.qmd
+  s_8ee6fc4943ce7a::t_e03738b8819e75 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "0b7a60961748370b554db30fd052ad4626eb99c5",
+  "prompts": {},
+  "sessions": {
+    "s_8ee6fc4943ce7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_8ee6fc4943ce7a",
+        "model": "unknown"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
