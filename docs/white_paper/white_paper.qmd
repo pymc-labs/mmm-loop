@@ -5,6 +5,9 @@ author:
   - name: Juan Orduz
     affiliations:
       - name: PyMC Labs
+  - name: Rocco De Rosa
+    affiliations:
+      - name: PyMC Labs
 date: last-modified
 date-format: "MMMM YYYY"
 format:
