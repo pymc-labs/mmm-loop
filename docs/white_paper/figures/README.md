@@ -26,7 +26,7 @@ The three figures below belong to the paper's section *"A design principle: spen
 
 ## Dollars and convergence-robustness figures
 
-The four figures below were added in the final revision and come from the
+The six figures below were added in the final revision and come from the
 self-contained [`notebooks/paper_new_figures.ipynb`](../../../notebooks/paper_new_figures.ipynb)
 (runs in ~100 s, no MCMC). Re-execute it to regenerate them.
 
@@ -36,6 +36,8 @@ self-contained [`notebooks/paper_new_figures.ipynb`](../../../notebooks/paper_ne
 | `convergence_robustness.png` | The single-curve demo swept across 9 difficulty regimes (noise σ × historical operating spend), 200 paired seeds each: directed EIG's paired win-rate vs greedy (left) and the noise-dominated corner where it breaks and a trust-gated probe repairs part of it (right). |
 | `convergence_curves.png` | The convergence *curves over the weeks* for the deep-cold-start stronghold (σ=0.05, hist=6): median \|ŝ−s*\| with IQR band (left) and share of the 200 seeds converged by week (right), all four arms. Read from the trajectories retained during the same sweep as `convergence_robustness.png`. |
 | `convergence_curves_noise_corner.png` | The same per-week view for the noise-dominated corner (σ=0.20, hist=6), where directed EIG's distance curve drifts above greedy's late in the year while the trust-gated and ε-decay arms stay lower. Appendix companion to `convergence_curves.png`. |
+| `difficulty_regimes.png` | The nine sweep regimes drawn as datasets: the one true response curve in every panel with the bend λ and operating point s* marked, and the `N_HIST` historical weeks scattered by the row's noise σ at the column's historical spend. Explanatory appendix figure for the difficulty grid; needs no policy run. |
+| `search_trajectory.png` | Where each of the four policies tests spend, week by week, on the response curve, for one representative run of the stronghold regime (σ=0.05, hist=6), coloured by exploration week. Shows greedy circling s* while directed EIG steps toward the informative rising region. Explanatory appendix figure. |
 
 Only the dollar amounts in `dollars_payback.png` depend on the `REVENUE_ANCHOR`
 constant; resetting it to a different business size is a one-line change.

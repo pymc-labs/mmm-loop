@@ -87,6 +87,41 @@ regimes):
   stronghold terminal medians greedy 0.87 / EIG 0.34 / trust 0.37 / ε-decay 0.71;
   corner medians greedy 1.36 / EIG 1.73 / trust 1.55 / ε-decay 1.34.
 
+### 2c. Explanatory appendix charts + contextual-bandit next step (Rocco review round 3)
+
+Rocco asked for supporting charts that make the convergence experiments legible
+(what the difficulty datasets look like, how the algorithms move around the curve
+to find the best point) and for a "next steps" idea on extending the algorithms
+to the contextual-bandit setting. Added:
+
+- **New appendix figure `difficulty_regimes.png`** (`{#fig-regimes}`), section
+  *"What the difficulty regimes look like"*: the nine sweep regimes drawn as the
+  datasets the loop starts from — the one true response curve in every panel with
+  the bend λ and operating point s* marked, and the 16 historical weeks scattered
+  vertically by the row's noise σ at the column's historical spend. Makes the
+  noise-corner failure intuitive (the observation cloud is too wide for any probe
+  to separate look-alike curves). Referenced from the convergence section. Needs
+  no policy run.
+- **New appendix figure `search_trajectory.png`** (`{#fig-search}`), section
+  *"How each policy walks the curve"*: for one representative stronghold run, where
+  each of the four policies tests spend week by week, dropped onto the response
+  curve and coloured by exploration week. Greedy circles s*; directed EIG steps
+  toward the informative rising region and back; ε-decay scatters then settles;
+  trust-radius aims like EIG with shorter reach. The paper's thesis as a picture:
+  direction of a move, not size, buys the learning. Referenced from the
+  convergence section.
+- **New next-steps paragraph on the contextual version** in *"Takeaways and next
+  steps"*: let the saturation parameters depend on a per-week context x
+  (λ(x), β(x)) so the loop learns a family of curves and chooses spend given
+  context — the contextual-bandit generalization. The EIG principle carries over
+  scored over (context, spend); positivity/overlap and the propensity-clip/ε-floor
+  matter *more* because coverage must hold over a larger space. Names the three
+  side-information sources that speed convergence and optimality most: covariates
+  that index the difficulty regime (shrink effective σ), hierarchical partial
+  pooling (informative priors → warm start), and anchoring lift/geo experiments
+  (pin s*(x) for a few high-value contexts, interpolate the rest). Text-only, no
+  new figure.
+
 ## 3. New theory grounding Rocco asked for (OPE stabilization + convergence)
 
 Two theory additions, placed where they explain the empirical results rather than
@@ -127,12 +162,14 @@ subsection, as the theory under the empirical crossover:
 ## 4. Reproduction notebook
 
 - **`notebooks/paper_new_figures.ipynb`** (+ jupytext `.py` source):
-  self-contained, ~100 s, no MCMC. Reproduces **all four** new figures
-  (`dollars_payback`, `convergence_robustness`, and the two new per-week
-  `convergence_curves*`) and prints every number quoted in the new sections. The
-  two per-week figures read the trajectories retained during the same sweep that
-  produces the robustness figure, so nothing is run twice. Executed with inline
-  outputs so the figures are visible on open.
+  self-contained, ~100 s, no MCMC. Reproduces **all six** new figures
+  (`dollars_payback`, `convergence_robustness`, the two per-week
+  `convergence_curves*`, and the two round-3 explanatory figures
+  `difficulty_regimes` and `search_trajectory`) and prints every number quoted in
+  the new sections. The per-week and search-trajectory figures read the
+  trajectories retained during the same sweep that produces the robustness figure,
+  so nothing is run twice. Executed with inline outputs so the figures are visible
+  on open.
 - The three toy demo figures still come from the existing
   `notebooks/regret_constrained_eig_demo.py`; the seven six-channel figures still
   come from `notebooks/adaptive_budget_simulation.ipynb`. `figures/README.md`
@@ -153,7 +190,10 @@ small, isolated edits — say the word.
 ## Page count
 
 7 pages (PR #14 baseline) → longer in PR #15 with the toy demo → 13 pages with the
-dollars and convergence sections → **14 pages** now with the two per-week
-convergence-curve figures (one in the convergence section, one in a new appendix
-subsection). If length is a concern the noise-corner curve already sits in the
-appendix and the robustness heatmap could fold into the lead curve figure.
+dollars and convergence sections → 14 pages with the two per-week
+convergence-curve figures → **17 pages** now with the two round-3 explanatory
+appendix figures (`difficulty_regimes`, `search_trajectory`) and the
+contextual-bandit next-steps paragraph. All three explanatory figures and both
+extra appendix subsections sit in the appendix, so the main-text length is barely
+affected; if the total is a concern the two round-3 figures are the first to move
+or drop.

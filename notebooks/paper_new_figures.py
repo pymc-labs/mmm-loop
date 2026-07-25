@@ -390,3 +390,165 @@ plot_convergence_curves(
     f"(σ={FEATURED_HARD[0]}, hist={FEATURED_HARD[1]:.0f})",
     "convergence_curves_noise_corner.png",
 )
+
+# ============================================================================
+# Figure 5 — the difficulty regimes made concrete (what "harder" looks like)
+# ============================================================================
+# %% [markdown]
+# ## The difficulty grid, as datasets
+#
+# The robustness sweep runs the same curve across a 3×3 grid of difficulty. It is
+# easy to state the grid in words — more observation noise down the rows, history
+# sitting farther from the informative bend across the columns — but a reader only
+# feels *why* a regime is hard once they see the data the estimator actually gets.
+#
+# This figure draws all nine regimes as the datasets they are. In every panel the
+# solid line is the one true response curve (identical everywhere — only the data
+# differs), the green dotted line is the bend λ where the curve teaches the most,
+# and the grey dashed line is the operating point s* a revenue-optimal plan
+# repeats. The dots are the `N_HIST` historical weeks the loop starts from: they
+# scatter vertically by the row's noise σ and sit horizontally at that column's
+# historical spend. Read down a column and the cloud fattens (noise swamps the
+# signal); read across a row and the cloud slides from the bend toward the flat
+# operating region, where it says nothing about the curve's shape. The two labelled
+# panels are the stronghold (low noise, history far from the bend, where directed
+# probing pays most) and the noise-dominated corner (its honest failure).
+
+# %%
+S_GRID = np.linspace(FEAS[0], 12.0, 300)
+rng_data = np.random.default_rng(20260725)
+fig, axes = plt.subplots(len(SIGMAS), len(HIST_SPENDS), figsize=(10.5, 8.4),
+                         sharex=True, sharey=True)
+for si, sigma in enumerate(SIGMAS):
+    for hi, hist_spend in enumerate(HIST_SPENDS):
+        ax = axes[si, hi]
+        ax.plot(S_GRID, revenue(S_GRID, BETA_T, LAM_T), color="#22382F", lw=2)
+        ax.axvline(LAM_T, color="#4E7C64", ls=":", lw=1.4)
+        ax.axvline(S_STAR_T, color="#888", ls="--", lw=1.2)
+        obs = revenue(hist_spend, BETA_T, LAM_T) + rng_data.normal(0, sigma, N_HIST)
+        ax.scatter(np.full(N_HIST, hist_spend), obs, s=16, color="#B4643C",
+                   alpha=0.6, edgecolor="none", zorder=3)
+        tag = ""
+        if (sigma, hist_spend) == FEATURED_EASY:
+            tag = "  ← stronghold"
+        elif (sigma, hist_spend) == FEATURED_HARD:
+            tag = "  ← noise corner"
+        ax.set_title(f"σ={sigma:.2f},  history at spend {hist_spend:.0f}{tag}",
+                     fontsize=8.5, color="#22382F" if tag else "#444")
+        ax.spines[["top", "right"]].set_visible(False)
+        if si == len(SIGMAS) - 1:
+            ax.set_xlabel("weekly spend s", fontsize=8)
+        if hi == 0:
+            ax.set_ylabel("response (revenue)", fontsize=8)
+# one shared legend, drawn as proxy handles
+from matplotlib.lines import Line2D  # noqa: E402
+handles = [
+    Line2D([0], [0], color="#22382F", lw=2, label="true response curve"),
+    Line2D([0], [0], color="#4E7C64", ls=":", lw=1.4, label="bend λ (most informative)"),
+    Line2D([0], [0], color="#888", ls="--", lw=1.2, label="operating point s* (plan repeats)"),
+    Line2D([0], [0], marker="o", color="none", markerfacecolor="#B4643C",
+           markersize=6, label=f"{N_HIST} historical weeks (the cold-start data)"),
+]
+fig.legend(handles=handles, loc="upper center", ncol=2, frameon=False,
+           fontsize=9, bbox_to_anchor=(0.5, 1.02))
+fig.suptitle("The nine difficulty regimes, drawn as the datasets the loop starts from",
+             fontsize=11, y=1.06)
+fig.tight_layout()
+fig.savefig(f"{FIGDIR}/difficulty_regimes.png", dpi=160, bbox_inches="tight")
+plt.show()
+print(f"difficulty_regimes.png: s*={S_STAR_T:.2f}, bend λ={LAM_T}, "
+      f"N_HIST={N_HIST}, grid={len(SIGMAS)}×{len(HIST_SPENDS)}")
+
+# ============================================================================
+# Figure 6 — how each policy walks the curve looking for the best point
+# ============================================================================
+# %% [markdown]
+# ## Where each policy actually probes, week by week
+#
+# The convergence curves show *how fast* each policy learns; they do not show
+# *what it does* to learn. This figure opens that box. For one representative run
+# of the stronghold regime it records the spend level each policy tests every week
+# and drops it onto the response curve, coloured from the first exploration week
+# (dark) to the last (bright).
+#
+# Greedy never deliberately leaves home: its probes stay clustered around the
+# operating region and only drift as the noisy plan itself wanders, so it never
+# visits the rising part of the curve where the bend lives. Directed EIG steps
+# *toward the bend* — early weeks (dark) push left, as far down the curve as the
+# ±move guardrail allows, into the rising region that separates look-alike curves,
+# before settling back near s*. ε-greedy decay sprays a few probes at random early
+# (undirected coverage) and then collapses onto the plan as its exploration rate
+# decays. EIG + trust radius aims like EIG but takes shorter steps, keeping the walk
+# nearer home when the local signal is weak. This is the paper's thesis as a
+# picture: *the direction of a move, not the amount of movement, buys the learning.*
+
+
+# %%
+def probe_path(policy, rng, erng, n_hist, hist_spend, sigma):
+    """Same dynamics as run_policy, but records the *probe* spend each week
+    (where the policy actually tested) instead of the resulting plan."""
+    lp = build_history(rng, n_hist, hist_spend, sigma)
+    beta_bar, lam_bar, Sigma = posterior_stats(lp)
+    s_hat = s_star(beta_bar, lam_bar)
+    probes = []
+    for t in range(K):
+        lo = max(FEAS[0], s_hat - DELTA)
+        hi = min(FEAS[1], s_hat + DELTA)
+        menu = np.linspace(lo, hi, 25)
+
+        def eig_probe():
+            vals = [eig_lambda(c, Sigma, beta_bar, lam_bar, sigma) for c in menu]
+            j = int(np.argmax(vals))
+            return menu[j], float(vals[j])
+
+        if policy == "greedy":
+            s = s_hat
+        elif policy == "eig":
+            s, _ = eig_probe()
+        elif policy == "eps_decay":
+            eps = EPS0 / (1.0 + t)
+            s = menu[erng.integers(0, len(menu))] if erng.random() < eps else s_hat
+        elif policy == "eig_robust":
+            s_eig, eig_best = eig_probe()
+            snr = eig_best / (eig_best + sigma ** 2)
+            radius = DELTA * snr
+            s = s_hat + np.clip(s_eig - s_hat, -radius, radius)
+        probes.append(s)
+        y = revenue(s, BETA_T, LAM_T) + rng.normal(0, sigma)
+        lp = lp + loglik_obs(s, y, sigma)
+        beta_bar, lam_bar, Sigma = posterior_stats(lp)
+        s_hat = s_star(beta_bar, lam_bar)
+    return np.array(probes)
+
+
+sigma_f, hist_f = FEATURED_EASY
+SEED_F = 0
+fig, axes = plt.subplots(2, 2, figsize=(10.5, 7.4), sharex=True, sharey=True)
+sc = None
+for ax, k in zip(axes.ravel(), POLICIES):
+    rng = np.random.default_rng(1000 + SEED_F)
+    erng = np.random.default_rng(90000 + SEED_F)
+    probes = probe_path(k, rng, erng, N_HIST, hist_f, sigma_f)
+    ax.plot(S_GRID, revenue(S_GRID, BETA_T, LAM_T), color="#333", lw=1.8, zorder=1)
+    ax.axvline(LAM_T, color="#4E7C64", ls=":", lw=1.4)
+    ax.axvline(S_STAR_T, color="#888", ls="--", lw=1.2)
+    # small vertical jitter so stacked probes at the same spend stay visible
+    jit = np.linspace(-0.012, 0.012, len(probes))
+    sc = ax.scatter(probes, revenue(probes, BETA_T, LAM_T) + jit,
+                    c=np.arange(len(probes)), cmap="plasma", s=34,
+                    edgecolor="white", linewidth=0.3, zorder=3)
+    ax.set_title(LABELS[k], fontsize=9.5, color="#22382F")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.set_xlabel("weekly spend tested s", fontsize=8)
+    ax.set_ylabel("response (revenue)", fontsize=8)
+    ax.annotate("bend λ", (LAM_T, 0.06), fontsize=7.5, color="#4E7C64",
+                rotation=90, va="bottom", ha="right")
+    ax.annotate("s*", (S_STAR_T, 0.06), fontsize=7.5, color="#666",
+                rotation=90, va="bottom", ha="right")
+cb = fig.colorbar(sc, ax=axes, shrink=0.7, label="exploration week (dark → late)")
+fig.suptitle(f"How each policy walks the curve to find s* "
+             f"(one run, stronghold regime σ={sigma_f}, hist={hist_f:.0f})",
+             fontsize=11, y=1.0)
+fig.savefig(f"{FIGDIR}/search_trajectory.png", dpi=160, bbox_inches="tight")
+plt.show()
+print(f"search_trajectory.png: featured seed {SEED_F}, regime σ={sigma_f}, hist={hist_f}")
