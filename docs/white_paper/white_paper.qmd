@@ -237,6 +237,10 @@ The convergence curves show how fast each policy learns; they do not show what i
 
 ![Convergence over the exploration weeks in the noise-dominated corner ($\sigma=0.20$, history far from the bend), the regime where directed EIG breaks, across $200$ seeds with paired noise. Left: median $|\hat{s}-s^*|$ with the inter-quartile band; right: share of seeds inside the tolerance band by each week. Directed EIG's distance curve sits above greedy's late in the year as it over-probes the noisy far bend, while the trust-gated probe and the $\varepsilon$-decay baseline stay lower, the same ordering the terminal robustness figure reports.](figures/convergence_curves_noise_corner.png){#fig-conv-curves-corner width=92%}
 
+```{=latex}
+\clearpage
+```
+
 ## References
 
 ::: {#refs}
