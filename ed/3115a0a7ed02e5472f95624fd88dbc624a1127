@@ -1,0 +1,21 @@
+notebooks/regret_constrained_eig_demo.ipynb
+  s_95de95f8f19c60::t_c43a339397fbbf 47,82-87,104,136,152-158,163-165,167,236-238,240-242,257-270,343-348,353-360,395-400,438-445,448-450,494-497
+notebooks/regret_constrained_eig_demo.py
+  s_95de95f8f19c60::t_06c470e8862d47 39,55-60,77,89,105-111,116-118,120,134,150,172-174,176-178,193-206,241-246,251-258,274-279,298-305,308-310,320-323
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "ed3115a0a7ed02e5472f95624fd88dbc624a1127",
+  "prompts": {},
+  "sessions": {
+    "s_95de95f8f19c60": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61562993-9e05-4125-8379-3765f8fcf291",
+        "model": "claude-opus-4-8"
+      },
+      "human_author": "daimon-pymclabs <daimon@pymc-labs.com>"
+    }
+  }
+}
