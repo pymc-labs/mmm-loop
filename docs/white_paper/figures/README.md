@@ -26,14 +26,16 @@ The three figures below belong to the paper's section *"A design principle: spen
 
 ## Dollars and convergence-robustness figures
 
-The two figures below were added in the final revision and come from the
+The four figures below were added in the final revision and come from the
 self-contained [`notebooks/paper_new_figures.ipynb`](../../../notebooks/paper_new_figures.ipynb)
-(runs in ~90 s, no MCMC). Re-execute it to regenerate them.
+(runs in ~100 s, no MCMC). Re-execute it to regenerate them.
 
 | Figure | Notebook source |
 |--------|-----------------|
 | `dollars_payback.png` | The six-channel revenue-regret medians expressed in dollars at a stated, tunable revenue anchor (`REVENUE_ANCHOR`, default \$50M), plus how the directed-exploration premium scales with business size. Uses only published medians; no trajectory is invented. |
 | `convergence_robustness.png` | The single-curve demo swept across 9 difficulty regimes (noise σ × historical operating spend), 200 paired seeds each: directed EIG's paired win-rate vs greedy (left) and the noise-dominated corner where it breaks and a trust-gated probe repairs part of it (right). |
+| `convergence_curves.png` | The convergence *curves over the weeks* for the deep-cold-start stronghold (σ=0.05, hist=6): median \|ŝ−s*\| with IQR band (left) and share of the 200 seeds converged by week (right), all four arms. Read from the trajectories retained during the same sweep as `convergence_robustness.png`. |
+| `convergence_curves_noise_corner.png` | The same per-week view for the noise-dominated corner (σ=0.20, hist=6), where directed EIG's distance curve drifts above greedy's late in the year while the trust-gated and ε-decay arms stay lower. Appendix companion to `convergence_curves.png`. |
 
 Only the dollar amounts in `dollars_payback.png` depend on the `REVENUE_ANCHOR`
 constant; resetting it to a different business size is a one-line change.

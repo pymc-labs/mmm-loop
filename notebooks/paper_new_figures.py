@@ -245,23 +245,33 @@ PCOL = {"greedy": "#B4643C", "eig": "#4E7C64",
         "eig_robust": "#8E44AD", "eps_decay": "#3A6EA5"}
 SIGMAS = [0.05, 0.10, 0.20]
 HIST_SPENDS = [1.0, 3.0, 6.0]
-FEATURED_HARD = (0.20, 6.0)
+FEATURED_EASY = (0.05, 6.0)  # deep cold start, low noise: directed EIG's stronghold
+FEATURED_HARD = (0.20, 6.0)  # deep cold start, high noise: the corner where EIG breaks
 
 win_eig = np.zeros((len(SIGMAS), len(HIST_SPENDS)))
 term_hard = {}
+# full per-week distance trajectories, |ŝ_t − s*| for every seed, kept only for the
+# two featured regimes so the convergence *curves* below reproduce from this one sweep.
+dist_paths = {FEATURED_EASY: {}, FEATURED_HARD: {}}
 for si, sigma in enumerate(SIGMAS):
     for hi, hist_spend in enumerate(HIST_SPENDS):
         term = {k: np.zeros(N_SEEDS) for k in POLICIES}
+        keep = (sigma, hist_spend) in dist_paths
+        paths = {k: np.zeros((N_SEEDS, K + 1)) for k in POLICIES} if keep else None
         for seed in range(N_SEEDS):
             for k in POLICIES:
                 rng = np.random.default_rng(1000 + seed)
                 erng = np.random.default_rng(90000 + seed)
                 path = run_policy(k, rng, erng, N_HIST, hist_spend, sigma)
                 term[k][seed] = abs(path[-1] - S_STAR_T)
+                if keep:
+                    paths[k][seed] = np.abs(path - S_STAR_T)
         db = term["eig"] < term["greedy"] - 1e-9
         win_eig[si, hi] = db.mean() * 100
         if (sigma, hist_spend) == FEATURED_HARD:
             term_hard = {k: float(np.median(term[k])) for k in POLICIES}
+        if keep:
+            dist_paths[(sigma, hist_spend)] = paths
 
 # %%
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.0),
@@ -306,3 +316,77 @@ fig.savefig(f"{FIGDIR}/convergence_robustness.png", dpi=160)
 plt.show()
 print("win_eig vs greedy (rows sigma, cols hist):\n", np.round(win_eig))
 print("noise-corner terminal median dist:", {k: round(v, 3) for k, v in term_hard.items()})
+
+# ============================================================================
+# Figure 3 — the convergence curves over the weeks (what a reader wants to see)
+# ============================================================================
+# %% [markdown]
+# ## The convergence curves, week by week
+#
+# The robustness figure above reports terminal outcomes. This one shows the thing
+# a reader actually pictures when they hear "convergence": the plan's distance to
+# the true operating point *bending down over the exploration weeks*, and the
+# share of runs that have landed inside the tolerance band by each week. Both
+# panels come from the same swept simulation — no new run — reading the per-week
+# trajectories retained for the featured regime.
+#
+# We show two regimes. The **deep-cold-start stronghold** (σ=0.05, hist=6) is
+# where directed EIG is meant to shine, and it does: it dives fastest and puts the
+# most runs inside the band. The **noise-dominated corner** (σ=0.20, hist=6),
+# shown in the appendix figure, is the honest boundary: directed EIG over-probes
+# the noisy far bend and its curve sits *above* greedy's late, while the
+# trust-radius and ε-decay arms are the ones that keep descending.
+
+
+# %%
+def plot_convergence_curves(regime, title, fname):
+    """Two-panel per-week convergence view for one regime, all four arms."""
+    weeks = np.arange(K + 1)
+    paths = dist_paths[regime]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 3.9))
+    for k in POLICIES:
+        med = np.median(paths[k], axis=0)
+        q25 = np.quantile(paths[k], 0.25, axis=0)
+        q75 = np.quantile(paths[k], 0.75, axis=0)
+        a1.plot(weeks, med, color=PCOL[k], lw=2.2, label=LABELS[k])
+        a1.fill_between(weeks, q25, q75, color=PCOL[k], alpha=0.12)
+        a2.plot(weeks, (paths[k] <= TOL).mean(axis=0) * 100, color=PCOL[k],
+                lw=2.2, label=LABELS[k])
+    a1.axhline(TOL, color="#888", ls=":", lw=1.2)
+    a1.set_xlabel("exploration week")
+    a1.set_ylabel("|ŝ − s*|  (median + IQR band)")
+    a1.set_title("Distance of the plan to the true optimum", fontsize=9.5)
+    a1.legend(frameon=False, fontsize=7.5)
+    a1.spines[["top", "right"]].set_visible(False)
+    a2.set_xlabel("exploration week")
+    a2.set_ylabel(f"% of {N_SEEDS} seeds within {TOL} of s*")
+    a2.set_ylim(0, 100)
+    a2.set_title("Share of runs converged, by week", fontsize=9.5)
+    a2.legend(frameon=False, fontsize=7.5, loc="lower right")
+    a2.spines[["top", "right"]].set_visible(False)
+    fig.suptitle(title, fontsize=10, y=1.02)
+    fig.tight_layout()
+    fig.savefig(f"{FIGDIR}/{fname}", dpi=160, bbox_inches="tight")
+    plt.show()
+    finals = {k: round(float(np.median(paths[k][:, -1])), 3) for k in POLICIES}
+    conv = {k: round(float((paths[k][:, -1] <= TOL).mean() * 100), 1) for k in POLICIES}
+    print(f"{regime} terminal median dist: {finals}")
+    print(f"{regime} % converged:          {conv}")
+
+
+# lead figure for the convergence section: the stronghold, curves bending down
+plot_convergence_curves(
+    FEATURED_EASY,
+    f"Convergence over the weeks — deep cold start, low noise "
+    f"(σ={FEATURED_EASY[0]}, hist={FEATURED_EASY[1]:.0f})",
+    "convergence_curves.png",
+)
+
+# %%
+# appendix companion: the noise-dominated corner, week by week — where EIG breaks
+plot_convergence_curves(
+    FEATURED_HARD,
+    f"Convergence over the weeks — noise-dominated corner "
+    f"(σ={FEATURED_HARD[0]}, hist={FEATURED_HARD[1]:.0f})",
+    "convergence_curves_noise_corner.png",
+)

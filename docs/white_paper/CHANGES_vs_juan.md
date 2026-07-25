@@ -7,7 +7,7 @@ a regret-constrained EIG demo").
 This revision is **additive**: Juan's validated spine (the six-channel loop, the
 seven-policy analysis, the Thompson puzzle, the literature and honest-novelty
 sections, the toy design-principle demo, the appendix) is untouched. The qmd diff
-is `+27` lines, `1` deletion (two paragraph splits, no prose removed), plus `+27`
+is `+35` lines, `1` deletion (two paragraph splits, no prose removed), plus `+27`
 lines in `references.bib` for three new citations. Everything below is new material
 Rocco asked for, plus the trimming of the day's dead-end experiments down to a
 single honest sentence rather than new sections.
@@ -62,6 +62,31 @@ robustly" work, folded into one tight subsection.
   heatmap (left) + the noise-corner bar showing the break and its partial repair
   (right).
 
+### 2b. Convergence *curves over the weeks* (Rocco review round 2)
+
+The robustness figure reports terminal outcomes only. Rocco flagged that the
+paper had no chart of the convergence actually unfolding over the exploration
+weeks. Added two per-week figures, both read from the **same 9-regime sweep** (no
+new run — the notebook now retains the per-week trajectories for the two featured
+regimes):
+
+- **New lead figure `convergence_curves.png`** (`{#fig-conv-curves}`), in the
+  convergence section: the deep-cold-start stronghold (σ=0.05, hist=6), two
+  panels — median |ŝ−s*| with IQR band vs. week (left), and share of the 200
+  seeds inside the tolerance band by week (right), all four arms. Shows the
+  distance diving fastest under directed EIG and the trust-gated probe, with
+  directed EIG landing **42%** of runs converged vs greedy's **16%**, most of the
+  descent inside the first ten weeks.
+- **New appendix figure `convergence_curves_noise_corner.png`**
+  (`{#fig-conv-curves-corner}`), in a short new appendix subsection: the
+  noise-dominated corner (σ=0.20, hist=6) traced week by week, where directed
+  EIG's distance curve drifts *above* greedy's late in the year while the
+  trust-gated and ε-decay curves stay lower — the week-by-week face of the
+  terminal crossover.
+- Numbers are consistent with `convergence_robustness.png` (same simulation):
+  stronghold terminal medians greedy 0.87 / EIG 0.34 / trust 0.37 / ε-decay 0.71;
+  corner medians greedy 1.36 / EIG 1.73 / trust 1.55 / ε-decay 1.34.
+
 ## 3. New theory grounding Rocco asked for (OPE stabilization + convergence)
 
 Two theory additions, placed where they explain the empirical results rather than
@@ -101,10 +126,13 @@ subsection, as the theory under the empirical crossover:
 
 ## 4. Reproduction notebook
 
-- **New `notebooks/paper_new_figures.ipynb`** (+ jupytext `.py` source):
-  self-contained, ~90 s, no MCMC. Reproduces both new figures and prints every
-  number quoted in the two new sections. Executed with inline outputs so the
-  figures are visible on open.
+- **`notebooks/paper_new_figures.ipynb`** (+ jupytext `.py` source):
+  self-contained, ~100 s, no MCMC. Reproduces **all four** new figures
+  (`dollars_payback`, `convergence_robustness`, and the two new per-week
+  `convergence_curves*`) and prints every number quoted in the new sections. The
+  two per-week figures read the trajectories retained during the same sweep that
+  produces the robustness figure, so nothing is run twice. Executed with inline
+  outputs so the figures are visible on open.
 - The three toy demo figures still come from the existing
   `notebooks/regret_constrained_eig_demo.py`; the seven six-channel figures still
   come from `notebooks/adaptive_budget_simulation.ipynb`. `figures/README.md`
@@ -124,6 +152,8 @@ small, isolated edits — say the word.
 
 ## Page count
 
-7 pages (PR #14 baseline) → longer in PR #15 with the toy demo → **13 pages** now
-with the dollars and convergence sections. If length is a concern the convergence
-subsection can move to an appendix.
+7 pages (PR #14 baseline) → longer in PR #15 with the toy demo → 13 pages with the
+dollars and convergence sections → **14 pages** now with the two per-week
+convergence-curve figures (one in the convergence section, one in a new appendix
+subsection). If length is a concern the noise-corner curve already sits in the
+appendix and the robustness heatmap could fold into the lead curve figure.
