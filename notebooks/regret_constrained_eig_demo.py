@@ -39,6 +39,12 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import arviz as az
+
+# Match the short paper's palette: arviz-darkgrid + the matplotlib Cn cycle.
+az.style.use("arviz-darkgrid")
+plt.rcParams["figure.constrained_layout.use"] = False
+plt.rcParams["figure.facecolor"] = "white"
 
 # %% [markdown]
 # ## Ground truth and economics
@@ -198,11 +204,11 @@ LABELS = {
     "eig_capped": "regret-capped EIG (proposed)",
 }
 COL = {
-    "greedy": "#B4643C",
-    "revenue": "#C9A227",
-    "random": "#7FA594",
-    "eig": "#4E7C64",
-    "eig_capped": "#22382F",
+    "greedy": "C7",
+    "revenue": "C9",
+    "random": "C1",
+    "eig": "C3",
+    "eig_capped": "C4",
 }
 
 # %% [markdown]
@@ -237,19 +243,19 @@ lp0 = build_history(rng)
 b0, l0, sd0, p0, Sig0 = posterior_stats(lp0)
 acq = np.array([eig_lambda(c, Sig0, b0, l0) for c in CAND])
 fig, ax = plt.subplots(figsize=(6.0, 3.3))
-ax.plot(CAND, acq / acq.max(), color="#22382F", lw=2.2)
+ax.plot(CAND, acq / acq.max(), color="C0", lw=2.2)
 ax.axvspan(
     max(FEAS[0], S_STAR_T - DELTA),
     min(FEAS[1], S_STAR_T + DELTA),
-    color="#7FA594",
+    color="C2",
     alpha=0.15,
 )
-ax.text(S_STAR_T - DELTA + 0.1, 0.05, "guardrail window", color="#4E7C64", fontsize=7.5)
-ax.axvline(S_STAR_T, color="#B4643C", ls="--", lw=1.4)
-ax.axvline(LAM_T, color="#4E7C64", ls=":", lw=1.6)
-ax.text(S_STAR_T + 0.15, 0.9, "operating point s*", color="#B4643C", fontsize=8.5)
+ax.text(S_STAR_T - DELTA + 0.1, 0.05, "guardrail window", color="C2", fontsize=7.5)
+ax.axvline(S_STAR_T, color="gray", ls="--", lw=1.4)
+ax.axvline(LAM_T, color="C2", ls=":", lw=1.6)
+ax.text(S_STAR_T + 0.15, 0.9, "operating point s*", color="gray", fontsize=8.5)
 ax.text(
-    LAM_T + 0.15, 0.55, "half-saturation λ\n(the bend)", color="#4E7C64", fontsize=8.5
+    LAM_T + 0.15, 0.55, "half-saturation λ\n(the bend)", color="C2", fontsize=8.5
 )
 ax.set_xlabel("weekly spend s")
 ax.set_ylabel("EIG about λ (normalised)")

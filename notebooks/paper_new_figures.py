@@ -32,6 +32,16 @@
 # %%
 import numpy as np
 import matplotlib.pyplot as plt
+import arviz as az
+
+# Match the short paper's palette: arviz-darkgrid + the matplotlib Cn cycle, so
+# every figure across both documents reads as one consistent style.
+az.style.use("arviz-darkgrid")
+# arviz-darkgrid turns on constrained layout, which clashes with the explicit
+# tight_layout() + colorbar calls below; the short paper lays figures out the
+# same manual way, so match it.
+plt.rcParams["figure.constrained_layout.use"] = False
+plt.rcParams["figure.facecolor"] = "white"
 
 # Figures render inline for checking and are also saved to the paper's figures dir.
 FIGDIR = "../docs/white_paper/figures"
@@ -74,7 +84,7 @@ fig, axes = plt.subplots(1, 2, figsize=(11, 3.9))
 pols = ["greedy", "thompson", "directed"]
 names = ["greedy\n(just optimize)", "matched Thompson\n(revenue-aimed)",
          "directed\nexploration"]
-COL = {"greedy": "#B4643C", "thompson": "#C9A227", "directed": "#4E7C64"}
+COL = {"greedy": "C7", "thompson": "C9", "directed": "C3"}
 ax = axes[0]
 x = np.arange(len(pols))
 dollars = [REGRET[p] * REVENUE_ANCHOR / 1000 for p in pols]  # $k/yr
@@ -100,10 +110,10 @@ scales = [10_000_000, 50_000_000, 200_000_000]
 premium_frac = REGRET["directed"] - REGRET["greedy"]  # extra cost of directed
 prem = [premium_frac * s / 1000 for s in scales]  # $k/yr
 xs = np.arange(len(scales))
-ax.bar(xs, prem, 0.55, color="#4E7C64")
+ax.bar(xs, prem, 0.55, color="C3")
 for xi, s, pr in zip(xs, scales, prem):
     ax.text(xi, pr + max(prem) * 0.02, f"${pr:,.0f}k/yr", ha="center",
-            va="bottom", fontsize=9, color="#22382F", fontweight="bold")
+            va="bottom", fontsize=9, color="C3", fontweight="bold")
 ax.set_xticks(xs)
 ax.set_xticklabels([f"${s/1e6:.0f}M" for s in scales])
 ax.set_xlabel("annual revenue through the modeled channels")
@@ -241,8 +251,8 @@ def run_policy(policy, rng, erng, n_hist, hist_spend, sigma):
 POLICIES = ["greedy", "eig", "eig_robust", "eps_decay"]
 LABELS = {"greedy": "greedy (exploit)", "eig": "directed EIG",
           "eig_robust": "EIG + trust radius", "eps_decay": "eps-greedy decay"}
-PCOL = {"greedy": "#B4643C", "eig": "#4E7C64",
-        "eig_robust": "#8E44AD", "eps_decay": "#3A6EA5"}
+PCOL = {"greedy": "C7", "eig": "C3",
+        "eig_robust": "C4", "eps_decay": "C1"}
 SIGMAS = [0.05, 0.10, 0.20]
 HIST_SPENDS = [1.0, 3.0, 6.0]
 FEATURED_EASY = (0.05, 6.0)  # deep cold start, low noise: directed EIG's stronghold
@@ -299,7 +309,7 @@ ax = axes[1]
 order = ["greedy", "eig", "eig_robust", "eps_decay"]
 vals = [term_hard[k] for k in order]
 bars = ax.bar(range(len(order)), vals, 0.6, color=[PCOL[k] for k in order])
-ax.axhline(term_hard["greedy"], color="#B4643C", ls=":", lw=1.2)
+ax.axhline(term_hard["greedy"], color="C7", ls=":", lw=1.2)
 for xi, k, v in zip(range(len(order)), order, vals):
     ax.text(xi, v + 0.02, f"{v:.2f}", ha="center", va="bottom",
             fontsize=9, fontweight="bold", color=PCOL[k])
@@ -352,7 +362,7 @@ def plot_convergence_curves(regime, title, fname):
         a1.fill_between(weeks, q25, q75, color=PCOL[k], alpha=0.12)
         a2.plot(weeks, (paths[k] <= TOL).mean(axis=0) * 100, color=PCOL[k],
                 lw=2.2, label=LABELS[k])
-    a1.axhline(TOL, color="#888", ls=":", lw=1.2)
+    a1.axhline(TOL, color="gray", ls=":", lw=1.2)
     a1.set_xlabel("exploration week")
     a1.set_ylabel("|ŝ − s*|  (median + IQR band)")
     a1.set_title("Distance of the plan to the true optimum", fontsize=9.5)
@@ -422,19 +432,19 @@ fig, axes = plt.subplots(len(SIGMAS), len(HIST_SPENDS), figsize=(10.5, 8.4),
 for si, sigma in enumerate(SIGMAS):
     for hi, hist_spend in enumerate(HIST_SPENDS):
         ax = axes[si, hi]
-        ax.plot(S_GRID, revenue(S_GRID, BETA_T, LAM_T), color="#22382F", lw=2)
-        ax.axvline(LAM_T, color="#4E7C64", ls=":", lw=1.4)
-        ax.axvline(S_STAR_T, color="#888", ls="--", lw=1.2)
+        ax.plot(S_GRID, revenue(S_GRID, BETA_T, LAM_T), color="C0", lw=2)
+        ax.axvline(LAM_T, color="C2", ls=":", lw=1.4)
+        ax.axvline(S_STAR_T, color="gray", ls="--", lw=1.2)
         obs = revenue(hist_spend, BETA_T, LAM_T) + rng_data.normal(0, sigma, N_HIST)
-        ax.scatter(np.full(N_HIST, hist_spend), obs, s=16, color="#B4643C",
-                   alpha=0.6, edgecolor="none", zorder=3)
+        ax.scatter(np.full(N_HIST, hist_spend), obs, s=16, color="C1",
+                   alpha=0.7, edgecolor="none", zorder=3)
         tag = ""
         if (sigma, hist_spend) == FEATURED_EASY:
             tag = "  ← stronghold"
         elif (sigma, hist_spend) == FEATURED_HARD:
             tag = "  ← noise corner"
         ax.set_title(f"σ={sigma:.2f},  history at spend {hist_spend:.0f}{tag}",
-                     fontsize=8.5, color="#22382F" if tag else "#444")
+                     fontsize=8.5, fontweight="bold" if tag else "normal")
         ax.spines[["top", "right"]].set_visible(False)
         if si == len(SIGMAS) - 1:
             ax.set_xlabel("weekly spend s", fontsize=8)
@@ -443,10 +453,10 @@ for si, sigma in enumerate(SIGMAS):
 # one shared legend, drawn as proxy handles
 from matplotlib.lines import Line2D  # noqa: E402
 handles = [
-    Line2D([0], [0], color="#22382F", lw=2, label="true response curve"),
-    Line2D([0], [0], color="#4E7C64", ls=":", lw=1.4, label="bend λ (most informative)"),
-    Line2D([0], [0], color="#888", ls="--", lw=1.2, label="operating point s* (plan repeats)"),
-    Line2D([0], [0], marker="o", color="none", markerfacecolor="#B4643C",
+    Line2D([0], [0], color="C0", lw=2, label="true response curve"),
+    Line2D([0], [0], color="C2", ls=":", lw=1.4, label="bend λ (most informative)"),
+    Line2D([0], [0], color="gray", ls="--", lw=1.2, label="operating point s* (plan repeats)"),
+    Line2D([0], [0], marker="o", color="none", markerfacecolor="C1",
            markersize=6, label=f"{N_HIST} historical weeks (the cold-start data)"),
 ]
 fig.legend(handles=handles, loc="upper center", ncol=2, frameon=False,
@@ -529,21 +539,21 @@ for ax, k in zip(axes.ravel(), POLICIES):
     rng = np.random.default_rng(1000 + SEED_F)
     erng = np.random.default_rng(90000 + SEED_F)
     probes = probe_path(k, rng, erng, N_HIST, hist_f, sigma_f)
-    ax.plot(S_GRID, revenue(S_GRID, BETA_T, LAM_T), color="#333", lw=1.8, zorder=1)
-    ax.axvline(LAM_T, color="#4E7C64", ls=":", lw=1.4)
-    ax.axvline(S_STAR_T, color="#888", ls="--", lw=1.2)
+    ax.plot(S_GRID, revenue(S_GRID, BETA_T, LAM_T), color="C0", lw=1.8, zorder=1)
+    ax.axvline(LAM_T, color="C2", ls=":", lw=1.4)
+    ax.axvline(S_STAR_T, color="gray", ls="--", lw=1.2)
     # small vertical jitter so stacked probes at the same spend stay visible
     jit = np.linspace(-0.012, 0.012, len(probes))
     sc = ax.scatter(probes, revenue(probes, BETA_T, LAM_T) + jit,
                     c=np.arange(len(probes)), cmap="plasma", s=34,
                     edgecolor="white", linewidth=0.3, zorder=3)
-    ax.set_title(LABELS[k], fontsize=9.5, color="#22382F")
+    ax.set_title(LABELS[k], fontsize=9.5)
     ax.spines[["top", "right"]].set_visible(False)
     ax.set_xlabel("weekly spend tested s", fontsize=8)
     ax.set_ylabel("response (revenue)", fontsize=8)
-    ax.annotate("bend λ", (LAM_T, 0.06), fontsize=7.5, color="#4E7C64",
+    ax.annotate("bend λ", (LAM_T, 0.06), fontsize=7.5, color="C2",
                 rotation=90, va="bottom", ha="right")
-    ax.annotate("s*", (S_STAR_T, 0.06), fontsize=7.5, color="#666",
+    ax.annotate("s*", (S_STAR_T, 0.06), fontsize=7.5, color="gray",
                 rotation=90, va="bottom", ha="right")
 cb = fig.colorbar(sc, ax=axes, shrink=0.7, label="exploration week (dark → late)")
 fig.suptitle(f"How each policy walks the curve to find s* "
