@@ -1,0 +1,21 @@
+exp/drift_regime_param.py
+  s_83c1985d1bc771::t_ff86ec8617f999 496
+exp/harder_regime.py
+  s_83c1985d1bc771::t_2b9f02ba1f05ce 3-4,14-16,19-20,157,167-170,251
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "8631e27812e951c8ca66caaf2c039b121d8e7256",
+  "prompts": {},
+  "sessions": {
+    "s_83c1985d1bc771": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_83c1985d1bc771",
+        "model": "unknown"
+      },
+      "human_author": "Daimon <daimon@pymc-labs.com>"
+    }
+  }
+}
