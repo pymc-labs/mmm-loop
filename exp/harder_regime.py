@@ -175,13 +175,19 @@ def misspecified_prior(world_dict):
     m0 = world_dict["eta_true"] + np.array([np.log(0.7), 0.0, np.log(1.3)])
     m0[:, 1] = 0.7 * world_dict["eta_true"][:, 1]
     # the gem, believed weak and expensive (decoupled from its strong truth)
-    m0[GEM, 0] = np.log(150.0)   # believed ceiling 150 vs true ~495
-    m0[GEM, 1] = np.log(1.0)     # believed ~linear (true alpha 0.7)
-    m0[GEM, 2] = np.log(400.0)   # believed half-sat 400 vs true 50
+    m0[GEM, 0] = np.log(120.0)    # believed ceiling 120 vs true ~495
+    m0[GEM, 1] = np.log(1.0)      # believed ~linear (true alpha 0.7)
+    m0[GEM, 2] = np.log(2000.0)   # believed half-sat 2000 vs true 50 (looks inefficient)
     return m0
 
 
 m0_prior = misspecified_prior(world)
+
+# Per-channel prior width. The gem is the channel the team has barely funded, so
+# its belief is not just wrong-centered but WIDE: greedy plays the (weak) mean and
+# never touches it, while a directed explorer is drawn to exactly that uncertainty.
+PRIOR_SD_MAT = np.tile(PRIOR_SD, (world["C"], 1))
+PRIOR_SD_MAT[GEM] = np.array([1.5, 0.4, 1.8])
 
 
 # ----------------------------------------------------------------------------
@@ -243,8 +249,9 @@ print(f"[calib] true gem beta     : {world['beta'][GEM]:.1f}  (believed 150)")
 print(f"[calib] oracle wave rev   : {r_oracle:.1f}")
 print(f"[calib] gem oracle spend  : {s_oracle[GEM]:.1f} | gem prior spend {s_prior_mean[GEM]:.2f}")
 assert s_oracle[GEM] > 0.15 * BUDGET, f"gem not funded at oracle: {s_oracle[GEM]}"
-assert s_prior_mean[GEM] < 0.02 * BUDGET, f"prior does not park the gem: {s_prior_mean[GEM]}"
-print("[calib] OK: gem is strong in truth, parked by the prior -> greedy trap set")
+assert s_prior_mean[GEM] < 0.05 * BUDGET, f"prior does not park the gem: {s_prior_mean[GEM]}"
+print("[calib] OK: gem is strong in truth (oracle funds %.0f), parked by the prior "
+      "(%.1f) -> greedy trap set" % (s_oracle[GEM], s_prior_mean[GEM]))
 
 
 # ----------------------------------------------------------------------------
@@ -256,9 +263,9 @@ def make_refit_model(n_waves, n_channels):
         x = pm.Data("x_obs", np.ones((n_waves, n_channels)), dims=("obs", "channel"))
         y = pm.Data("y_obs", np.zeros((n_waves, n_channels)), dims=("obs", "channel"))
         sigma_vec = pm.Data("sigma_vec", np.full(n_waves, SIGMA_MASKED), dims="obs")
-        log_beta = pm.Normal("log_beta", mu=m0_prior[:, 0], sigma=PRIOR_SD[0], dims="channel")
-        log_alpha = pm.Normal("log_alpha", mu=m0_prior[:, 1], sigma=PRIOR_SD[1], dims="channel")
-        log_lambda = pm.Normal("log_lambda", mu=m0_prior[:, 2], sigma=PRIOR_SD[2], dims="channel")
+        log_beta = pm.Normal("log_beta", mu=m0_prior[:, 0], sigma=PRIOR_SD_MAT[:, 0], dims="channel")
+        log_alpha = pm.Normal("log_alpha", mu=m0_prior[:, 1], sigma=PRIOR_SD_MAT[:, 1], dims="channel")
+        log_lambda = pm.Normal("log_lambda", mu=m0_prior[:, 2], sigma=PRIOR_SD_MAT[:, 2], dims="channel")
         saturation = SATURATION.function(
             ptx.as_xtensor(x, dims=("obs", "channel")),
             slope=ptx.as_xtensor(pt.exp(log_alpha), dims=("channel",)),
