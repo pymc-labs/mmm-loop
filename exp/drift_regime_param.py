@@ -493,7 +493,7 @@ POLICY_MENU = {
 _menu_env = os.environ.get("POLICY_MENU_JSON", "")
 if _menu_env:
     POLICY_MENU = {k: tuple(v) for k, v in json.loads(_menu_env).items()}
-ACTIVE = ["greedy", "thompson", "ucb", "directed 0.10", "eps-greedy 0.10"]
+ACTIVE = ["greedy", "eps-greedy 0.10", "directed 0.10", "ucb k1.5", "ucb k3.0"]
 CUM_ORACLE = np.cumsum([r_oracle_at(t) for t in range(T_WAVES)])
 GEM_DISCOVERED = 0.10 * BUDGET
 DRIFT_BAND = (max(0, DRIFT_CENTER - DRIFT_WIDTH), min(T_WAVES, DRIFT_CENTER + DRIFT_WIDTH))

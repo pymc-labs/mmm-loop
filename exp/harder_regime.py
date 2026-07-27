@@ -1,7 +1,7 @@
 """Harder-regime experiment for mmm-loop: does exploration ever EARN more?
 
-Two worlds, same closed loop (real PyMC-Marketing MCMC refit per wave) as the
-white-paper notebook, differing only in the truth/prior pairing:
+The hidden-gem / trapped-greedy world, same closed loop (real PyMC-Marketing
+MCMC refit per wave) as the white-paper notebook:
 
   regime="gem"   a hidden-gem / trapped-greedy world. One channel is truly the
                  most efficient (concave, low half-saturation, high ceiling,
@@ -11,13 +11,13 @@ white-paper notebook, differing only in the truth/prior pairing:
                  corrects -> permanent misallocation. Explorers probe it, learn
                  it, and reallocate -> they out-EARN greedy.
 
-  regime="drift" a non-stationary world. One channel's true ceiling rises over
-                 the year. Greedy locks on the stale early optimum; explorers
-                 keep sensing the change and reallocating.
+The non-stationary "drift" world lives in its own drivers (exp/drift_regime.py
+and exp/drift_regime_param.py), which carry the drift hook that updates the
+truth over waves. This script is gem-only; it does not implement drift.
 
 Reuses the notebook's world functions, SLSQP allocator, Hill refit model, and
-run_loop verbatim in structure; only the world + prior + (optional) drift hook
-change. Saves per-policy trajectories and a dollars ledger to RESULT_DIR.
+run_loop verbatim in structure; only the world + prior change. Saves per-policy
+trajectories and a dollars ledger to RESULT_DIR.
 """
 import json
 import os
@@ -154,7 +154,7 @@ def build_world(targets, alphas, lambdas, deltas, betas_direct, mu_star, budget,
 # ----------------------------------------------------------------------------
 GEM = 2  # ch3: the "never-probed" channel, here secretly the most efficient
 
-if REGIME in ("gem", "drift"):
+if REGIME == "gem":
     world = build_world(
         targets=[140.0, 180.0, 150.0, 50.0, 40.0, 40.0],
         alphas=[0.8, 3.0, 0.7, 0.9, 0.7, 2.0],
@@ -164,7 +164,10 @@ if REGIME in ("gem", "drift"):
         mu_star=0.5, budget=BUDGET, sigma=SIGMA_OBS,
     )
 else:
-    raise SystemExit(f"unknown REGIME={REGIME}")
+    raise SystemExit(
+        f"unknown REGIME={REGIME}; this script is gem-only "
+        "(use exp/drift_regime.py or exp/drift_regime_param.py for drift)"
+    )
 CHANNELS = [f"ch{c + 1}" for c in range(world["C"])]
 
 
@@ -245,7 +248,7 @@ print(f"[calib] REGIME={REGIME}")
 print(f"[calib] oracle spend      : {np.round(s_oracle, 1)}")
 print(f"[calib] targets           : {np.round(world['targets'], 1)}")
 print(f"[calib] prior-mean spend  : {np.round(s_prior_mean, 1)}  (what greedy does at wave 0)")
-print(f"[calib] true gem beta     : {world['beta'][GEM]:.1f}  (believed 150)")
+print(f"[calib] true gem beta     : {world['beta'][GEM]:.1f}  (believed 120)")
 print(f"[calib] oracle wave rev   : {r_oracle:.1f}")
 print(f"[calib] gem oracle spend  : {s_oracle[GEM]:.1f} | gem prior spend {s_prior_mean[GEM]:.2f}")
 assert s_oracle[GEM] > 0.15 * BUDGET, f"gem not funded at oracle: {s_oracle[GEM]}"
