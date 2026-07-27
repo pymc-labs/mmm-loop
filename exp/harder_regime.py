@@ -323,7 +323,11 @@ def run_loop(policy, eps=0.10, seed_base=1_000, noise_seed=MASTER_SEED + 11,
     rng_act = np.random.default_rng(act_seed)
     steps = [frac * BUDGET for frac in TRANSFER_STEP_FRACS]
     pairs = transfer_menu(n_ch)
-    history = np.full((L_ADSTOCK + 1, n_ch), BUDGET / n_ch)
+    # Burn-in adstock reflects business-as-usual before the experiment, which
+    # parked the gem (the team barely funded it). Seeding at the prior-mean
+    # allocation keeps the gem dark, so greedy stays trapped unless it probes;
+    # seeding at fair share would leak gem carryover and reveal it for free.
+    history = np.tile(s_prior_mean, (L_ADSTOCK + 1, 1))
     x_log = np.zeros((T_WAVES, n_ch))
     y_log = np.zeros((T_WAVES, n_ch))
     warm = np.full(n_ch, BUDGET / n_ch)
