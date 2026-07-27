@@ -512,5 +512,69 @@ def make_figures(res, ledger):
     plt.close(fig)
 
 
+SWEEP_TUNE = 200
+SWEEP_DRAWS = 200
+GEM_DISCOVERED = 0.10 * BUDGET  # terminal gem spend above this = "found it"
+
+
+def run_sweep(n_seeds):
+    """Replicate the year n_seeds times with fresh noise/exploration and
+    aggregate the dollars ledger: medians and per-seed win counts."""
+    print(f"\n=== SWEEP n_seeds={n_seeds} (tune={SWEEP_TUNE} draws={SWEEP_DRAWS}) ===",
+          flush=True)
+    labels = list(POLICY_MENU)
+    term_regret = {lbl: [] for lbl in labels}
+    term_gem = {lbl: [] for lbl in labels}
+    t0_all = time.perf_counter()
+    for s in range(n_seeds):
+        t0 = time.perf_counter()
+        for k, (lbl, (pol, ep)) in enumerate(POLICY_MENU.items()):
+            r = run_loop(pol, eps=ep, seed_base=1_000 * (k + 1) + 100_000 * s,
+                         noise_seed=MASTER_SEED + 11 + 1_000 * s,
+                         act_seed=MASTER_SEED + 23 + 1_000 * s,
+                         mcmc_tune=SWEEP_TUNE, mcmc_draws=SWEEP_DRAWS)
+            term_regret[lbl].append(float(r["cum_regret"][-1]))
+            term_gem[lbl].append(float(r["spend"][-1, GEM]))
+        print(f"  rep {s + 1:2d}/{n_seeds} {time.perf_counter() - t0:6.1f}s | "
+              f"greedy {100 * term_regret['greedy'][-1] / (T_WAVES * r_oracle):5.2f}% "
+              f"directed {100 * term_regret['directed 0.10'][-1] / (T_WAVES * r_oracle):5.2f}%",
+              flush=True)
+    annual = T_WAVES * r_oracle
+    g = np.array(term_regret["greedy"])
+    agg = {}
+    for lbl in labels:
+        cr = np.array(term_regret[lbl])
+        extra = (g - cr) * USD_PER_UNIT
+        agg[lbl] = {
+            "median_regret_pct": float(np.median(100.0 * cr / annual)),
+            "median_earned_usd": float(ANNUAL_REVENUE_USD - np.median(cr) * USD_PER_UNIT),
+            "median_extra_vs_greedy_usd": float(np.median(extra)),
+            "iqr_extra_vs_greedy_usd": [float(np.quantile(extra, 0.25)),
+                                        float(np.quantile(extra, 0.75))],
+            "n_beats_greedy_earn": int((cr < g).sum()),
+            "n_gem_found": int((np.array(term_gem[lbl]) > GEM_DISCOVERED).sum()),
+            "median_gem_terminal_spend": float(np.median(term_gem[lbl])),
+        }
+    out = {"n_seeds": n_seeds, "regime": REGIME, "usd_per_unit": USD_PER_UNIT,
+           "annual_revenue_usd": ANNUAL_REVENUE_USD, "r_oracle": float(r_oracle),
+           "agg": agg,
+           "term_regret_units": term_regret, "term_gem_spend": term_gem}
+    with open(f"{RESULT_DIR}/sweep_summary.json", "w") as f:
+        json.dump(out, f, indent=2)
+    print(f"\n=== SWEEP LEDGER (median across {n_seeds} seeds) ===")
+    print(f"{'policy':16s} {'regret%':>8s} {'extra vs greedy':>18s} "
+          f"{'beats greedy':>13s} {'gem found':>10s}")
+    for lbl in ["greedy", "thompson", "eps-greedy 0.10", "directed 0.10", "spread"]:
+        a = agg[lbl]
+        print(f"{lbl:16s} {a['median_regret_pct']:7.2f}% "
+              f"${a['median_extra_vs_greedy_usd'] / 1e6:+15.3f}M "
+              f"{a['n_beats_greedy_earn']:8d}/{n_seeds:<3d} "
+              f"{a['n_gem_found']:6d}/{n_seeds:<3d}")
+    print(f"sweep total {(time.perf_counter() - t0_all) / 60:.1f} min")
+    return out
+
+
 if __name__ == "__main__":
     main()
+    if N_SEEDS > 0:
+        run_sweep(N_SEEDS)
