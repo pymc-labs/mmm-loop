@@ -27,6 +27,21 @@ greedy_cum = npz["greedy__cum_regret"]
 T = len(greedy_cum)
 waves = np.arange(1, T + 1)
 
+
+def sustained_crossover_idx(extra):
+    """0-based week from which cumulative `extra` goes and *stays* >= 0
+    through the final week; None if it is still negative at the end.
+    A temporary early cross that later dips back below 0 does not count."""
+    neg = np.where(extra < 0)[0]
+    if len(neg) == 0:
+        return 0
+    last_neg = int(neg[-1])
+    if last_neg == len(extra) - 1:
+        return None
+    return last_neg + 1
+
+
+
 fig, ax = plt.subplots(figsize=(11, 5.5))
 for lbl in ACTIVE:
     # extra $ earned vs greedy, cumulative to each week
@@ -34,10 +49,9 @@ for lbl in ACTIVE:
     ax.plot(waves, extra, color=colors[lbl], label=lbl, lw=2)
     if lbl != "greedy":
         # mark the crossover week (first week extra goes and stays >= 0)
-        pos = np.where(extra >= 0)[0]
-        if len(pos):
-            xc = pos[0] + 1
-            ax.axvline(xc, color=colors[lbl], ls=":", lw=1, alpha=0.5)
+        ci = sustained_crossover_idx(extra)
+        if ci is not None:
+            ax.axvline(ci + 1, color=colors[lbl], ls=":", lw=1, alpha=0.5)
 
 ax.axhline(0, color="k", lw=0.9)
 ax.set(xlabel="wave (week of the closed loop)",
@@ -57,8 +71,8 @@ for lbl in ACTIVE:
     extra = (greedy_cum - npz[f"{lbl}__cum_regret"]) * USD_PER_UNIT / 1e6
     trough = extra.min()
     trough_wk = int(extra.argmin()) + 1
-    pos = np.where(extra >= 0)[0]
-    xover = (int(pos[0]) + 1) if len(pos) else None
+    ci = sustained_crossover_idx(extra)
+    xover = (ci + 1) if ci is not None else None
     print(f"{lbl:16s} trough ${trough:+7.3f}M @wk{trough_wk:2d} | "
           f"crossover wk {xover} | final ${extra[-1]:+7.3f}M")
 print(f"saved -> {out}")
