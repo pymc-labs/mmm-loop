@@ -5,17 +5,26 @@ using the SAME canonical palette / linestyles / names as the stationary figures
   gem world   -> gem_spend.png (fig-trap), earn_curve.png (fig-earn),
                  dollars_bar.png (fig-dollars-hard)
   shock world -> shock_trajectory.png (fig-shock)
+
+The raw fleet pkls are not committed (20 seeds x 3 worlds is too large for git).
+Point the script at an unpacked fleet with the env vars below; the defaults are
+the scratch layout used on the Fly compute session that ran the sweep.
+
+Reads : $MMM_FLEET_ROOT/{gem,shock}/seed_*.pkl  (default /tmp/_fleet_peek/bundle_raw)
+Writes: $MMM_FIGS_OUT/{gem_spend,earn_curve,dollars_bar,shock_trajectory}.png
+        (default docs/white_paper/figures, i.e. in place)
 """
 import glob
+import os
 import pickle
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-ROOT = "/tmp/_fleet_peek/bundle_raw"
-OUT = "/tmp/work/figs"
-import os
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.environ.get("MMM_FLEET_ROOT", "/tmp/_fleet_peek/bundle_raw")
+OUT = os.environ.get("MMM_FIGS_OUT", os.path.join(_REPO, "docs/white_paper/figures"))
 os.makedirs(OUT, exist_ok=True)
 
 CANON = {"thompson": "thompson aggressive", "ucb": "ucb matched"}
@@ -36,6 +45,12 @@ ORDER = ["greedy", "thompson matched", "ucb matched", "eps-greedy 0.10",
 def load(world):
     fs = sorted(glob.glob(f"{ROOT}/{world}/seed_*.pkl"),
                 key=lambda p: int(p.split("_")[-1].split(".")[0]))
+    if not fs:
+        raise SystemExit(
+            f"no seed_*.pkl under {ROOT}/{world}. The raw fleet is not committed; "
+            f"unpack it and set MMM_FLEET_ROOT to the directory holding "
+            f"gem/ and shock/ (see the module docstring)."
+        )
     return [{CANON.get(k, k): v for k, v in pickle.load(open(f, "rb")).items()} for f in fs]
 
 
@@ -46,7 +61,7 @@ def sty(la):
 gem = load("gem")
 shock = load("shock")
 T = np.asarray(gem[0]["greedy"]["revenue"]).shape[0]
-waves = np.arange(T)
+waves = np.arange(1, T + 1)  # weeks are 1..T, matching shock_regime.py and the prose
 
 # annual oracles (derived, world-constant) ------------------------------------
 def annual_oracle(runs, world):
