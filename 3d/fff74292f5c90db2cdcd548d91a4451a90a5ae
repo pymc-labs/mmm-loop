@@ -1,0 +1,23 @@
+docs/white_paper/figures/README.md
+  s_6c8351f24185de::t_d0cfd6679f588f 34-45
+docs/white_paper/white_paper.qmd
+  s_6c8351f24185de::t_2c496e582411c8 119
+exp/gen_harder_figs_fleet.py
+  s_6c8351f24185de::t_2b7fd9a0475111 8-15,18,25-27,48-53,64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "3dfff74292f5c90db2cdcd548d91a4451a90a5ae",
+  "prompts": {},
+  "sessions": {
+    "s_6c8351f24185de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_6c8351f24185de",
+        "model": "unknown"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
