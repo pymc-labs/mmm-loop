@@ -34,6 +34,12 @@ import pytensor.tensor as pt
 import pytensor.xtensor as ptx
 from pymc_marketing.mmm import GeometricAdstock, HillSaturation
 from pytensor.graph import rewrite_graph
+import sys as _sys
+import pathlib as _pathlib
+_root = _pathlib.Path(__file__).resolve().parent.parent
+if str(_root) not in _sys.path:
+    _sys.path.insert(0, str(_root))
+from exp.policy_engine import apply_policy, POLICY_MENU as _ENGINE_MENU
 from scipy.optimize import minimize
 
 matplotlib.use("Agg")
@@ -340,6 +346,10 @@ def run_loop(policy, eps=0.10, seed_base=1_000, noise_seed=MASTER_SEED + 11,
     out.update({k: np.zeros(T_WAVES) for k in ("revenue", "regret", "cum_regret")})
     out["decision_ok"] = np.zeros(T_WAVES, dtype=bool)
     out["divergences"] = 0
+    out["eps_t"] = np.zeros(T_WAVES)
+    out["u_t"] = np.zeros(T_WAVES)
+    out["explored"] = np.zeros(T_WAVES, dtype=bool)
+    out["move"] = np.full((T_WAVES, 2), -1, dtype=int)
     eta_draws, n_div = refit_mcmc(x_log, y_log, 0, seed=seed_base, tune=mcmc_tune, draws=mcmc_draws)
     out["divergences"] += n_div
     for t in range(T_WAVES):
@@ -349,30 +359,17 @@ def run_loop(policy, eps=0.10, seed_base=1_000, noise_seed=MASTER_SEED + 11,
         s_act = s_report.copy()
         if policy == "spread":
             s_act = spread_design_spend(t, n_ch, BUDGET)
-        elif policy == "thompson":
-            draw = eta_draws[rng_act.integers(eta_draws.shape[0])]
-            s_act, _ = slsqp_allocate(draw, BUDGET, warm=s_report)
-        elif policy in ("eps_greedy", "directed") and rng_act.random() < eps:
-            feasible = [(i, j, step) for (i, j) in pairs for step in steps
-                        if s_report[i] - step >= 0.0 and s_report[j] + step <= BUDGET]
-            if feasible:
-                if policy == "eps_greedy":
-                    pick = feasible[rng_act.integers(len(feasible))]
-                else:
-                    cand = np.tile(s_report, (len(feasible), 1))
-                    for k, (i, j, step) in enumerate(feasible):
-                        cand[k, i] -= step
-                        cand[k, j] += step
-                    r_cand = hill(
-                        np.clip(cand, 1e-3, None)[:, None, :],
-                        np.exp(eta_draws[None, :, :, 0]),
-                        np.exp(eta_draws[None, :, :, 1]),
-                        np.exp(eta_draws[None, :, :, 2]),
-                    )
-                    gain = np.log1p(r_cand.var(axis=1) / SIGMA_OBS**2).sum(axis=1)
-                    pick = feasible[int(np.argmax(gain))]
-                s_act[pick[0]] -= pick[2]
-                s_act[pick[1]] += pick[2]
+            rec = {"eps_t": 0.0, "explored": False, "move": (-1, -1), "u_t": 0.0}
+        else:
+            s_act, rec = apply_policy(
+                policy, eps, t, T_WAVES, s_report, eta_draws, rng_act,
+                hill=hill, slsqp_allocate=slsqp_allocate, budget=BUDGET,
+                pairs=pairs, steps=steps, sigma_obs=SIGMA_OBS,
+            )
+        out["eps_t"][t] = rec["eps_t"]
+        out["explored"][t] = rec["explored"]
+        out["move"][t] = rec["move"]
+        out["u_t"][t] = rec["u_t"]
         history = np.vstack([history[1:], s_act[None, :]])
         x_t = adstock_now(history, world["delta"])
         r_true = hill(x_t, world["beta"], world["alpha"], world["lam"])
@@ -399,13 +396,8 @@ def run_loop(policy, eps=0.10, seed_base=1_000, noise_seed=MASTER_SEED + 11,
     return out
 
 
-POLICY_MENU = {
-    "greedy": ("greedy", 0.0),
-    "spread": ("spread", 0.0),
-    "eps-greedy 0.10": ("eps_greedy", 0.10),
-    "directed 0.10": ("directed", 0.10),
-    "thompson": ("thompson", 0.0),
-}
+# canonical roster lives in exp.policy_engine (single source of truth)
+POLICY_MENU = dict(_ENGINE_MENU)
 ACTIVE = ["greedy", "thompson", "eps-greedy 0.10", "directed 0.10"]
 USD_PER_UNIT = ANNUAL_REVENUE_USD / (T_WAVES * r_oracle)
 
