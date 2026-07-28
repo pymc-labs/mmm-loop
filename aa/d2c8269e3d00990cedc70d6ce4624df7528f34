@@ -1,0 +1,19 @@
+exp/harder_regime.py
+  s_e4636d6b196a77::t_70082cccb39e84 251-252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "aad2c8269e3d00990cedc70d6ce4624df7528f34",
+  "prompts": {},
+  "sessions": {
+    "s_e4636d6b196a77": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_e4636d6b196a77",
+        "model": "unknown"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
