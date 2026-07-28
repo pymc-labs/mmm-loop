@@ -1,0 +1,19 @@
+exp/crossover_fig.py
+  s_55ba8a0054dd1c::t_a6c145f459cc91 30-44,52-54,74-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "decbb4396d705f3758011633371f42c05f093c80",
+  "prompts": {},
+  "sessions": {
+    "s_55ba8a0054dd1c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e81b9661-c8bb-4f98-b20b-11646f1d9312",
+        "model": "claude-opus-4-8"
+      },
+      "human_author": "daimon-pymclabs <daimon@pymc-labs.com>"
+    }
+  }
+}
