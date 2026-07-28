@@ -1,0 +1,38 @@
+loaded 20 seeds; env=committed pixi.lock (pytensor 3.0.7 / arviz 1.2.0)
+annual_oracle=40803.1  prior_width_lambda1=108.2
+
+terminal outcomes across 20 replications, median and [q10,q90]:
+shape: (8, 7)
+┌───────────────┬───────────┬───────────┬───────────┬───────────────┬───────────────┬──────────────┐
+│ policy        ┆ width_med ┆ width_q10 ┆ width_q90 ┆ regret_pct_me ┆ regret_pct_q1 ┆ regret_pct_q │
+│ ---           ┆ ---       ┆ ---       ┆ ---       ┆ d             ┆ 0             ┆ 90           │
+│ str           ┆ f64       ┆ f64       ┆ f64       ┆ ---           ┆ ---           ┆ ---          │
+│               ┆           ┆           ┆           ┆ f64           ┆ f64           ┆ f64          │
+╞═══════════════╪═══════════╪═══════════╪═══════════╪═══════════════╪═══════════════╪══════════════╡
+│ greedy        ┆ 79.27     ┆ 73.78     ┆ 94.11     ┆ 0.82          ┆ 0.58          ┆ 1.15         │
+│ thompson      ┆ 58.4      ┆ 51.59     ┆ 72.54     ┆ 1.36          ┆ 1.1           ┆ 2.01         │
+│ aggressive    ┆           ┆           ┆           ┆               ┆               ┆              │
+│ thompson      ┆ 74.98     ┆ 63.98     ┆ 86.46     ┆ 0.92          ┆ 0.7           ┆ 1.18         │
+│ matched       ┆           ┆           ┆           ┆               ┆               ┆              │
+│ ucb matched   ┆ 74.22     ┆ 67.31     ┆ 82.53     ┆ 0.91          ┆ 0.67          ┆ 1.42         │
+│ eps-greedy    ┆ 68.36     ┆ 53.29     ┆ 78.9      ┆ 1.02          ┆ 0.74          ┆ 1.42         │
+│ 0.10          ┆           ┆           ┆           ┆               ┆               ┆              │
+│ directed 0.10 ┆ 54.59     ┆ 41.57     ┆ 65.47     ┆ 1.17          ┆ 0.93          ┆ 1.56         │
+│ annealed      ┆ 57.54     ┆ 44.55     ┆ 70.13     ┆ 1.21          ┆ 0.89          ┆ 1.57         │
+│ directed      ┆           ┆           ┆           ┆               ┆               ┆              │
+│ spread        ┆ 48.9      ┆ 39.41     ┆ 65.74     ┆ 16.68         ┆ 16.68         ┆ 16.68        │
+└───────────────┴───────────┴───────────┴───────────┴───────────────┴───────────────┴──────────────┘
+
+paired win counts out of 20 replications (original menu):
+  directed tighter than eps-greedy at matched eps:      18
+  directed tightest of the original four active:        13
+  directed tightest of the original five (with spread): 7
+  directed tighter than the spread reference:           8
+  greedy widest of the original four active:            14
+  directed Pareto-dominates aggressive Thompson:        8
+
+UCB reads:
+  ucb sharper than greedy on lambda_1:                  16/20
+  ucb median terminal width:                            74.2
+  ucb median regret %% of oracle:                        0.91
+  greedy median terminal width:                         79.3
