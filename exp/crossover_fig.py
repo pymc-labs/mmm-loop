@@ -14,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-RESULT_DIR = sys.argv[1] if len(sys.argv) > 1 else "/home/appuser/results_gem"
+RESULT_DIR = sys.argv[1] if len(sys.argv) > 1 else "/home/appuser/app/results_gem"
 summary = json.load(open(f"{RESULT_DIR}/summary.json"))
 USD_PER_UNIT = summary["usd_per_unit"]
 regime = summary["regime"]
