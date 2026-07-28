@@ -1,0 +1,21 @@
+exp/paper/gen_paper.py
+  s_2c78a04ec1dcaf::t_43edab65127894 141-142,149,189-190,203,211,223,241,246,249,260,265,274,283-285,294,299,302,306,313-314,317,325,340
+exp/crossover_fig.py
+  s_2c78a04ec1dcaf::t_48e7196b11021c 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "0dc2d8007f8fffd10149a2e010d8c19cb77b6a5a",
+  "prompts": {},
+  "sessions": {
+    "s_2c78a04ec1dcaf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "28402f4f-bde8-4352-a4ad-da49e15e0f40",
+        "model": "claude-opus-4-8"
+      },
+      "human_author": "daimon-pymclabs <daimon@pymc-labs.com>"
+    }
+  }
+}
