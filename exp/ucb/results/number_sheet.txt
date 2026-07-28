@@ -1,0 +1,80 @@
+loaded 20 seeds; env=committed pixi.lock (pytensor 3.0.7 / arviz 1.2.0)
+annual_oracle=40803.1  prior_width_lambda1=108.2
+
+===== TABLE tbl-uncert: terminal 94% width on lambda_1, median [q25,q75] and regret % (blurriest -> sharpest) =====
+shape: (8, 5)
+┌─────────────────────┬───────────┬───────────┬───────────┬────────────────┐
+│ policy              ┆ width_med ┆ width_q25 ┆ width_q75 ┆ regret_pct_med │
+│ ---                 ┆ ---       ┆ ---       ┆ ---       ┆ ---            │
+│ str                 ┆ f64       ┆ f64       ┆ f64       ┆ f64            │
+╞═════════════════════╪═══════════╪═══════════╪═══════════╪════════════════╡
+│ greedy              ┆ 79.3      ┆ 75.8      ┆ 87.2      ┆ 0.82           │
+│ thompson matched    ┆ 75.0      ┆ 68.1      ┆ 83.1      ┆ 0.92           │
+│ ucb matched         ┆ 74.2      ┆ 69.2      ┆ 80.5      ┆ 0.91           │
+│ eps-greedy 0.10     ┆ 68.4      ┆ 57.5      ┆ 75.9      ┆ 1.02           │
+│ thompson aggressive ┆ 58.4      ┆ 54.5      ┆ 64.9      ┆ 1.36           │
+│ annealed directed   ┆ 57.5      ┆ 46.5      ┆ 61.0      ┆ 1.21           │
+│ directed 0.10       ┆ 54.6      ┆ 46.6      ┆ 58.7      ┆ 1.17           │
+│ spread              ┆ 48.9      ┆ 42.6      ┆ 55.5      ┆ 16.68          │
+└─────────────────────┴───────────┴───────────┴───────────┴────────────────┘
+
+===== identification win-counts (out of 20) =====
+  [fig-policies/takeaway] directed tighter than eps-greedy (random shifts): 18
+  [fig-policies] directed vs eps % tighter at median: 21%
+  [tbl prose] directed tighter than greedy: 19
+  [tbl prose] eps-greedy tighter than greedy: 15
+  [tbl/UCB prose] UCB tighter than greedy: 16
+  [intro '~30% less'] directed vs greedy % tighter at median: 31%
+  [takeaway] greedy widest of the four active: 14
+  directed tightest of the four active: 13
+  directed tightest of the five (with spread): 7
+  directed tighter than spread reference: 8
+
+  [fig-policies/puzzle/takeaway] directed tighter than matched Thompson: 17
+  [fig-policies] directed vs matched % tighter at median: 28%
+
+  [takeaway] directed family (fixed or annealed) sharpest of six active: 14
+  tightest-of-six count per policy: greedy=0, thompson aggressive=5, thompson matched=0, ucb matched=0, eps-greedy 0.10=1, directed 0.10=9, annealed directed=5
+
+===== cost / earn ledger: regret % of oracle (median) and conceded vs greedy (median points) =====
+  greedy                 regret 0.82%
+  thompson aggressive    regret 1.36% | conceded vs greedy +0.53 pts
+  thompson matched       regret 0.92% | conceded vs greedy +0.09 pts
+  ucb matched            regret 0.91% | conceded vs greedy +0.10 pts
+  eps-greedy 0.10        regret 1.02% | conceded vs greedy +0.25 pts
+  directed 0.10          regret 1.17% | conceded vs greedy +0.36 pts
+  annealed directed      regret 1.21% | conceded vs greedy +0.39 pts
+  spread                 regret 16.68% | conceded vs greedy +15.86 pts
+
+  [puzzle] aggressive Thompson out-earns eps-greedy: 1; out-earns directed: 5
+  [puzzle] matched Thompson out-earns directed: 16; out-earns aggressive: 17
+  [UCB prose] UCB cheaper (less regret) than greedy: 4
+
+===== annealed schedule (fig-schedule) =====
+  annealed tighter than fixed directed: 7; annealed cheaper: 10
+  annealed median terminal width 57.5 vs directed 54.6
+  annealed conceded vs greedy median 0.39 pts; directed 0.36 pts
+  realized mean eps_t median 0.106; realized explore-week rate median 0.106
+  share of explore weeks fired at the large step: 100%
+
+  [allocation claim] worst decision_ok share over six active policies & seeds: 5.8% of weeks
+
+===== aimed_vs_unaimed (fig-aimed), from logged transfers move[:,1] =====
+  eps-greedy 0.10  explore weeks  111 | into dark ch3: 14% | non-ch3 landings in bend band [0.3,0.7]: 53%
+  directed 0.10    explore weeks  107 | into dark ch3: 36% | non-ch3 landings in bend band [0.3,0.7]: 9%
+
+===== payback_curve (fig-payback), year-end medians =====
+  greedy           conceded 0.82% of annual oracle | eliminated 27% of prior lambda_1 width
+  directed 0.10    conceded 1.17% of annual oracle | eliminated 50% of prior lambda_1 width
+
+===== dollars (easy regime, $50M anchor) =====
+  greedy           0.82% -> $0.41M/yr given up
+  directed 0.10    1.17% -> $0.58M/yr given up
+  thompson matched 0.92% -> $0.46M/yr given up
+  spread           16.68% -> $8.34M/yr given up
+  directed premium over greedy: 0.36 pts -> $0.178M/yr ($36k on $10M, $0.71M on $200M)
+
+===== dollars_payback figure inputs =====
+  REGRET medians: greedy=0.82%, thompson=0.92%, directed=1.17%, rotation=16.68%
+  blur removed: greedy 27%, matched 31%, directed 50%
+  premium 0.35 pts -> $173k on $50M ($35k on $10M, $692k on $200M)
