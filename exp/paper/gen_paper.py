@@ -138,15 +138,15 @@ story.append(p("A boundary-condition study across drift, change-point, many-chan
 
 story.append(p(
     "<b>Abstract.</b> A greedy budgeter that re-fits its MMM on a fixed cadence is a strong, "
-    "cheap baseline. We ask when adaptive exploration &mdash; Thompson sampling, a directed "
-    "information-seeking policy, UCB, &epsilon;-greedy &mdash; earns its keep over it. Across "
+    "cheap baseline. We ask when adaptive exploration (Thompson sampling, a directed "
+    "information-seeking policy, UCB, &epsilon;-greedy) earns its keep over it. Across "
     "20-seed sweeps we find a sharp boundary. Exploration wins <b>only</b> when greedy is "
     "blinded by its own allocation (it stops funding a channel, so it stops observing it) "
     "<b>while the learning loop stays live</b> (the model still re-fits on fresh data). "
     "Its cleanest win is a change-point on an abandoned channel: Thompson beats greedy in "
     "<b>17/20</b> seeds (weekly re-fit) and <b>15/20</b> (quarterly), the realistic cadence. "
     "Two negative results bracket the win and sharpen the claim: freezing the fit blinds "
-    "every policy equally (no one wins), and merely adding channels is not enough &mdash; with "
+    "every policy equally (no one wins), and merely adding channels is not enough: with "
     "12 channels greedy goes fully blind yet only optimism-based UCB captures the tail, while "
     "the aim-driven explorers our thesis centers on lose. A parameter sweep turns the knob "
     "into a frontier: more aggressive exploration captures changes faster but pays a standing "
@@ -186,8 +186,8 @@ story.append(p("3. Smooth drift: a knife-edge, not a rout", H2))
 story.append(p(
     "We first drift a single channel smoothly and vary two levers: re-fit cadence (quarterly "
     "q13 vs fit-once) and how far the drifting channel is starved early (floor 0.35&times; vs "
-    "0.05&times;). At 20 seeds the picture is a knife-edge. Only in <b>q13_lo05_both</b> &mdash; "
-    "deep starvation (0.05 floor) with the loop still live (quarterly re-fit) &mdash; does an "
+    "0.05&times;). At 20 seeds the picture is a knife-edge. Only in <b>q13_lo05_both</b>, "
+    "deep starvation (0.05 floor) with the loop still live (quarterly re-fit), does an "
     "explorer win: the directed policy beats greedy in <b>15/20</b> seeds for a median "
     "<b>+$58k</b>. Where the floor is shallow (greedy funds the channel and tracks it) or the "
     "fit is frozen (nobody can learn), greedy wins or ties on the median.", BODY))
@@ -200,7 +200,7 @@ rows = [
     ["fit1_desat_lam", "0.36", "0.78", "0.50", "1.28", "11.19"],
 ]
 story.append(tbl(head, rows, [3.5 * cm] + [2.1 * cm] * 5))
-story.append(p("Table 1 &mdash; median terminal regret (% of oracle, lower better), 20 seeds. "
+story.append(p("Table 1: median terminal regret (% of oracle, lower better), 20 seeds. "
                "greedy in bold-face column. &starf; marks the one config where an explorer "
                "(directed) beats greedy on median dollars (15/20 seeds, +$58k). fit1 = fit "
                "once, q13 = re-fit every 13 weeks; lo05/lo35 = drift-channel floor 0.05&times; / "
@@ -208,7 +208,7 @@ story.append(p("Table 1 &mdash; median terminal regret (% of oracle, lower bette
                "so no one wins. spread is the naive-exploration floor.", CAP))
 story.append(p(
     "The correction worth stating plainly: on single seeds this grid read as \"greedy wins "
-    "everywhere.\" At 20 seeds that was too strong &mdash; q13_lo05 is a real, if slim, "
+    "everywhere.\" At 20 seeds that was too strong: q13_lo05 is a real, if slim, "
     "exploration win. But it is a knife-edge, and the smooth-ramp design is exactly why: a "
     "channel that ramps slowly from a low floor is one greedy either starts funding early "
     "(no blindness) or the loop is too frozen to exploit (fit-once). The clean win needs the "
@@ -220,7 +220,7 @@ story.append(PageBreak())
 story.append(p("4. Change-point: the clean win", H2))
 story.append(p(
     "We make the drifting channel start as the genuinely weakest arm (&beta; &asymp; 25, so "
-    "greedy abandons it) and jump abruptly at week 18 &mdash; up to the strongest channel "
+    "greedy abandons it) and jump abruptly at week 18, up to the strongest channel "
     "(&beta; &asymp; 1485) with de-saturation headroom opening. This is the \"change happens "
     "where greedy isn't looking\" case, motivated directly by the combinatorial-bandit + "
     "change-point line in the adaptive-MMM literature. We run it under weekly re-fit (the "
@@ -238,15 +238,15 @@ rows = [
 ]
 story.append(tbl(head, rows, [3.4 * cm, 2.9 * cm, 2.0 * cm, 2.0 * cm, 1.9 * cm, 2.2 * cm],
                  bold_col=1))
-story.append(p("Table 2 &mdash; change-point results (greedy regret: 10.03% weekly, 29.27% "
+story.append(p("Table 2: change-point results (greedy regret: 10.03% weekly, 29.27% "
                "quarterly). Thompson is the clear winner in both cadences, and the win is "
                "<i>larger</i> under quarterly re-fit (+$1.66M, 15/20), so it is not a "
                "weekly-only artifact. UCB loses badly here: at low &kappa; it over-funds "
                "high-variance channels the wrong way. \"greedy blind?\" is greedy's terminal "
-               "spend on the drift channel of 600 &mdash; 65/600 under quarterly means it is "
+               "spend on the drift channel of 600. 65/600 under quarterly means it is "
                "nearly fully blind.", CAP))
 story.append(Image("pp_winmap.png", width=15.2 * cm, height=7.1 * cm))
-story.append(p("Figure 1 &mdash; best aim-driven explorer (Thompson, or directed in q13_lo05) "
+story.append(p("Figure 1: best aim-driven explorer (Thompson, or directed in q13_lo05) "
                "vs greedy across settings; label is seed win-rate. Positive and green exactly "
                "where greedy is self-blinded and the loop is live (q13_lo05, both change-points); "
                "negative where the loop is dead (fit1_lo05) or blindness alone is not enough "
@@ -257,12 +257,12 @@ story.append(p(
     "The intuition that more channels means a bigger blind tail for greedy, hence more room "
     "for exploration, is testable. We scale to 12 channels with a weak tail channel (ch9, the "
     "weakest arm) drifting up under the standard smooth ramp. Greedy does go <b>fully blind</b> "
-    "&mdash; 0/600 terminal spend on the drift channel &mdash; so the blind tail is real. But "
+    "(0/600 terminal spend on the drift channel), so the blind tail is real. But "
     "the result is a clean negative for the aim-driven explorers: only optimism-based "
     "<b>UCB</b> captures the tail (19/20, +$0.2M). Thompson wins <b>0/20</b> and the directed "
     "policy <b>1/20</b>.", BODY))
 story.append(Image("pp_blind.png", width=15.2 * cm, height=6.0 * cm))
-story.append(p("Figure 2 &mdash; greedy's terminal spend on the drifting channel (of 600) "
+story.append(p("Figure 2: greedy's terminal spend on the drifting channel (of 600) "
                "against whether an aim-driven explorer wins. many12 starves greedy to 0 yet "
                "aim-exploration loses, so self-blindness is necessary but not sufficient. The "
                "change must also be large and abrupt enough that a probe pays for itself; a "
@@ -271,7 +271,7 @@ story.append(p("Figure 2 &mdash; greedy's terminal spend on the drifting channel
 story.append(p(
     "This is worth stating as a result rather than hiding: <i>adding arms did not help the "
     "policies our thesis promotes.</i> The blind tail is necessary but the change on it has to "
-    "be sharp enough to repay a probe. It also flags a real UCB-vs-Thompson split &mdash; the "
+    "be sharp enough to repay a probe. It also flags a real UCB-vs-Thompson split: the "
     "two disagree by regime (UCB loses the abrupt-jump change-point, wins the many-arm slow "
     "tail), which is itself a finding, not noise.", BODY))
 
@@ -280,9 +280,9 @@ story.append(PageBreak())
 story.append(p("6. How hard to explore: a frontier, not a magic number", H2))
 story.append(p(
     "If aggressive exploration captures changes faster, why not always crank it? Because the "
-    "cost is paid every week, including quiet ones. We sweep exploration intensity &mdash; "
-    "&epsilon; &isin; {.10, .20, .40}, directed rate &isin; {.10, .20, .40}, UCB &kappa; &isin; "
-    "{1.5, 3.0} &mdash; on the change-point config (where speed pays) and on mild drift "
+    "cost is paid every week, including quiet ones. We sweep exploration intensity "
+    "(&epsilon; &isin; {.10, .20, .40}, directed rate &isin; {.10, .20, .40}, UCB &kappa; &isin; "
+    "{1.5, 3.0}) on the change-point config (where speed pays) and on mild drift "
     "q13_lo05 (where it taxes).", BODY))
 head = ["cp_weekly", "eps.10", "eps.20", "eps.40", "dir.10", "dir.20", "dir.40", "ucb1.5"]
 rows = [
@@ -291,30 +291,30 @@ rows = [
     ["wins/20", "12", "14", "13", "10", "14", "11", "2"],
 ]
 story.append(tbl(head, rows, [3.0 * cm] + [1.75 * cm] * 7, bold_col=0))
-story.append(p("Table 3 &mdash; parameter sweep on cp_weekly (greedy baseline). Raising "
+story.append(p("Table 3: parameter sweep on cp_weekly (greedy baseline). Raising "
                "&epsilon; from .10 to .40 cuts weeks-to-capture from 23 to 8.5 and lifts extra "
                "earnings to +$0.72M. On mild drift q13_lo05 the same &epsilon;.40 goes the "
                "other way (&minus;$0.44M): the standing exploration tax on quiet weeks swamps "
                "the rare fast capture. The efficient middle is a moderate directed rate "
-               "(dir.20: +$0.27M on cp_weekly, +$0.09M on mild drift &mdash; the only setting "
+               "(dir.20: +$0.27M on cp_weekly, +$0.09M on mild drift, the only setting "
                "positive in both).", CAP))
 story.append(Image("pp_frontier.png", width=15.2 * cm, height=6.6 * cm))
-story.append(p("Figure 3 &mdash; left: on the change-point, faster capture (right on the "
+story.append(p("Figure 3: left: on the change-point, faster capture (right on the "
                "reversed x-axis) buys more dollars. Right: on mild drift the same intensities "
                "mostly lose money. One honest surprise vs our prior: raw &epsilon;.40 beats "
                "the directed regret-cap on the change-point config, so \"aim dominates "
-               "magnitude\" is not universal &mdash; it holds on mild drift, not on abrupt "
+               "magnitude\" is not universal: it holds on mild drift, not on abrupt "
                "jumps. The defensible recommendation is a regime-matched rate (or a "
                "detect-and-burst trigger), not a single maximal &epsilon;.", CAP))
 
 story.append(p("7. The precise claim", H2))
 story.append(p(
     "<b>Adaptive exploration beats a re-fitting greedy budgeter exactly when greedy is denied "
-    "the observations it would need to see a change coming &mdash; because it stopped funding "
-    "the channel &mdash; while the learning loop stays live so exploration can act on what it "
+    "the observations it would need to see a change coming (because it stopped funding "
+    "the channel) while the learning loop stays live so exploration can act on what it "
     "collects, and the change is sharp enough that a probe repays its cost.</b> Three failure "
     "modes bound the win: greedy not blind (it funds and tracks the channel), loop dead "
-    "(fit-once freezes everyone), and change too diffuse (many12 &mdash; blind tail, but the "
+    "(fit-once freezes everyone), and change too diffuse (many12: blind tail, but the "
     "ramp is too gentle for a targeted probe to pay). The change-point on an abandoned channel "
     "sits squarely inside all three conditions, which is why it is the clean win.", LEAD))
 
@@ -322,7 +322,7 @@ story.append(p("8. Recommendations", H2))
 story.append(p(
     "<b>1.</b> Lead with the change-point result: Thompson beats greedy 15/20 under the "
     "realistic quarterly cadence (+$1.66M), the strongest and most defensible win. "
-    "<b>2.</b> Keep the two negatives in the paper, not the drawer &mdash; the fit-once freeze "
+    "<b>2.</b> Keep the two negatives in the paper, not the drawer: the fit-once freeze "
     "and the many-channel null both sharpen the boundary and pre-empt the obvious reviewer "
     "objections. "
     "<b>3.</b> Report exploration intensity as a frontier (Table 3) and recommend a "
@@ -337,7 +337,7 @@ story.append(p(
     "mmm-153c2c80: baseline /home/appuser/sweep20, change-point + many-channel "
     "/home/appuser/sweep_extra, intensity frontier /home/appuser/sweep_params. Simulator and "
     "sweep drivers are committed alongside this document. Horizon was held at 52 weeks by "
-    "design &mdash; a longer horizon amortizes exploration's upfront cost but only keeps paying "
+    "design: a longer horizon amortizes exploration's upfront cost but only keeps paying "
     "under recurring change, so a 104-week recurring-change-point variant is the recommended "
     "follow-up rather than a longer single ramp.", CAP))
 
