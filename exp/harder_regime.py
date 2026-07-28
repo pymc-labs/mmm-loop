@@ -248,7 +248,8 @@ print(f"[calib] REGIME={REGIME}")
 print(f"[calib] oracle spend      : {np.round(s_oracle, 1)}")
 print(f"[calib] targets           : {np.round(world['targets'], 1)}")
 print(f"[calib] prior-mean spend  : {np.round(s_prior_mean, 1)}  (what greedy does at wave 0)")
-print(f"[calib] true gem beta     : {world['beta'][GEM]:.1f}  (believed 120)")
+print(f"[calib] true gem beta     : {world['beta'][GEM]:.1f}  "
+      f"(believed {np.exp(m0_prior[GEM, 0]):.0f})")
 print(f"[calib] oracle wave rev   : {r_oracle:.1f}")
 print(f"[calib] gem oracle spend  : {s_oracle[GEM]:.1f} | gem prior spend {s_prior_mean[GEM]:.2f}")
 assert s_oracle[GEM] > 0.15 * BUDGET, f"gem not funded at oracle: {s_oracle[GEM]}"
