@@ -1,0 +1,21 @@
+notebooks/adaptive_budget_simulation.ipynb
+  s_db566574d5b232::t_1561adb2dfb9da 677-679
+docs/white_paper/white_paper.qmd
+  s_db566574d5b232::t_0d7cdeca53f4be 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "338c6f9e7705ebf681162fbb2c520a880ef510f7",
+  "prompts": {},
+  "sessions": {
+    "s_db566574d5b232": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b2e6da74-66d9-412e-9070-8c1c0a9e6989",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
