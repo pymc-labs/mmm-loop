@@ -1,0 +1,21 @@
+docs/white_paper/figures/README.md
+  s_71d4fbe10b7b07::t_7f144f0e07b1d4 46,48-54
+exp/gen_harder_figs_fleet.py
+  s_71d4fbe10b7b07::t_ef4e57e592ae57 30-36,43,45-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "d3081b2348ad255d39424e1836e83688716e7d0a",
+  "prompts": {},
+  "sessions": {
+    "s_71d4fbe10b7b07": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_71d4fbe10b7b07",
+        "model": "unknown"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
