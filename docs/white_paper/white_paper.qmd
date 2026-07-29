@@ -38,7 +38,7 @@ There is also a reason to care that no static chart can show: real curves move. 
 
 Behind every budget recommendation sits a set of saturation curves, one per channel: if we put this much money into the channel in a week, how much revenue comes back? The curves bend because channels saturate. The first dollars work hard, and beyond some level extra dollars buy less and less. The optimizer's job is to read these curves and place the budget where the next dollar still works. @fig-saturation shows the curves for the six channels of the simulated market we use throughout this paper.
 
-![Saturation curves for the six simulated channels. The dot on each curve is the spend level the optimizer picks for that channel.](figures/saturation_curves.png){#fig-saturation width=60%}
+![Saturation curves for the six simulated channels. The dot on each curve is the spend level the optimizer picks for that channel. All six panels share the same spend and revenue axes, so the differences in scale are real: ch1 carries most of the revenue and is parked far up its plateau, while ch3 is left unfunded at the bottom left.](figures/saturation_curves.png){#fig-saturation width=60%}
 
 The catch is where the recommendation puts you. The dot on each curve in @fig-saturation is the optimizer's favorite spend level, and once the budget is set, the channel sits at that single point on its curve, week after week. But a curve cannot be traced from one point: to learn its shape, the model needs to see the channel at different spend levels. Steady spend is exactly the data that teaches it nothing new.
 
