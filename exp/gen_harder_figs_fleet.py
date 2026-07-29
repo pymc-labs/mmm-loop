@@ -27,19 +27,29 @@ ROOT = os.environ.get("MMM_FLEET_ROOT", "/tmp/_fleet_peek/bundle_raw")
 OUT = os.environ.get("MMM_FIGS_OUT", os.path.join(_REPO, "docs/white_paper/figures"))
 os.makedirs(OUT, exist_ok=True)
 
-CANON = {"thompson": "thompson aggressive", "ucb": "ucb matched"}
+# The fleet's bare keys are the full-replan variants: `thompson` re-plans the
+# whole budget from a posterior draw every wave, and `ucb` re-plans the whole
+# budget from an optimism-tilted posterior mean every wave (see the `ucb` branch
+# in exp/drift_regime.py / exp/sweeps/patch_drift.py). Neither is the capped,
+# one-week-in-ten transfer that `thompson matched` / `ucb matched` denote in the
+# stationary sweep (exp/ucb/ucb_worker.py), so both canonicalize to "aggressive".
+CANON = {"thompson": "thompson aggressive", "ucb": "ucb aggressive"}
 GEM = 2
 DOLLAR_ANCHOR = 50_000_000
 
 policy_colors = {
     "greedy": "C7", "thompson aggressive": "C0", "eps-greedy 0.10": "C1",
     "directed 0.10": "C3", "spread": "C2", "thompson matched": "C9",
-    "annealed directed": "C4", "ucb matched": "C6",
+    "annealed directed": "C4", "ucb aggressive": "C6",
 }
-policy_ls = {"thompson matched": "--", "annealed directed": "--", "ucb matched": "-."}
-# blurriest->sharpest story order, same as fig-policies legend
-ORDER = ["greedy", "thompson matched", "ucb matched", "eps-greedy 0.10",
-         "thompson aggressive", "directed 0.10", "annealed directed", "spread"]
+# UCB keeps its stationary color (C6) but takes a solid line here, because the
+# aggressive rules are solid and dash-dot is reserved for matched-cadence UCB.
+policy_ls = {"thompson matched": "--", "annealed directed": "--"}
+# stationary story order, with UCB in its aggressive slot next to aggressive
+# Thompson (the two full-replan rules) rather than in the matched-cadence slot
+ORDER = ["greedy", "thompson matched", "eps-greedy 0.10",
+         "thompson aggressive", "ucb aggressive", "directed 0.10",
+         "annealed directed", "spread"]
 
 
 def load(world):
@@ -79,10 +89,6 @@ ann_gem = float(orc_gem.sum())
 def median_share(runs, orc_path):
     """median across seeds of cumsum(revenue)/cumsum(oracle) * 100, per wave."""
     cum_orc = np.cumsum(orc_path)
-    shares = []
-    for r_ in runs:
-        for la in ORDER:
-            pass
     out = {}
     for la in ORDER:
         s = np.stack([np.cumsum(np.asarray(r[la]["revenue"])) / cum_orc for r in runs])

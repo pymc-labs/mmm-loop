@@ -43,10 +43,15 @@ MMM_FLEET_ROOT=/path/to/unpacked/fleet python exp/gen_harder_figs_fleet.py
 The script writes into this directory by default; override with `MMM_FIGS_OUT`.
 It exits with a clear message if `MMM_FLEET_ROOT` holds no seeds. The figures use
 the **same
-canonical palette, linestyles and policy names as the stationary figures**
+canonical palette and policy names as the stationary figures**
 (`exp/ucb/reduce_paper.py`), so every figure in the paper speaks one policy
-language: all eight policies, `thompson matched` / `annealed directed` dashed,
-`ucb matched` dash-dot. This replaces the earlier 4-policy versions built by
+language: all eight policies, `thompson matched` / `annealed directed` dashed.
+One name differs by design: the fleet's UCB is the full-budget optimistic
+replan every wave (the `ucb` branch of the regime drivers, and what the prose
+calls "optimistic UCB"), not the capped one-week-in-ten transfer the stationary
+sweep runs, so it is labeled `ucb aggressive` and drawn solid in UCB's color.
+Dash-dot stays reserved for `ucb matched` in the stationary figures. This
+replaces the earlier 4-policy versions built by
 `exp/harder_regime.py` / `exp/shock_regime.py`, whose legends showed a bare
 "thompson" and only four lines.
 
