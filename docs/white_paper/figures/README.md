@@ -15,7 +15,7 @@ code with UCB folded in. See `exp/ucb/README.md` for why the sweep was re-run.
 |--------|--------|
 | `policy_comparison.png` | Per-policy uncertainty over the year on the flagship channel; medians and middle-half bands across the 20-seed sweep, eight policies (UCB dash-dot). |
 | `aimed_vs_unaimed.png` | Recipient channel and landing position of each logged transfer (`move[:, 1]`), pooled over the sweep's explore weeks. |
-| `regret_tradeoff.png` | Revenue given up vs. remaining uncertainty; per-run dots and median diamonds for all eight policies (log-x). |
+| `regret_tradeoff.png` | Revenue given up (as % of annual revenue) vs. remaining uncertainty; per-run dots and median diamonds for all eight policies (log-x), policies in a legend. Regenerate with `python exp/ucb/regen_regret_tradeoff.py`, an engine-free rebuild (numpy + matplotlib only) that reads the same committed `exp/ucb/results/seed_*.pkl` and recovers `annual_oracle` from them, so its percentages match `reduce_paper.py` and `tbl-uncert` exactly. This is the marketer-facing framing of the same trade-off `reduce_paper.py` plots in raw revenue units. |
 | `payback_curve.png` | Cumulative revenue conceded vs. share of the prior λ₁ width eliminated, week by week; medians for greedy and directed. |
 | `move_size_annealing.png` | The move-size sweet spot on the true curves (static) and the annealed policy's realized schedule across the sweep. |
 | `dollars_payback.png` | Easy-regime cost in dollars at a \$50M anchor and the directed premium by business size; medians recomputed at the lock. |
