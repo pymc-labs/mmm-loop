@@ -143,7 +143,7 @@ for frac in (0.10, 0.25):
     ax_l.annotate(f"menu step: {frac:.0%} of the weekly budget", (100 * frac, 0.03),
                   rotation=90, fontsize=11, textcoords="offset points", xytext=(5, 0))
 ax_l.set(xlabel="slice size the policy is allowed to move (% of the weekly budget)",
-         ylabel="information gain about the curves (share of the best available)")
+         ylabel="information gain (share of the best available)")
 ax_l.set_title("how far to move: what a bigger slice teaches, and what it costs\n"
                "(computed from the model's own posterior, no answer key)", fontsize=12)
 hl, ll = ax_l.get_legend_handles_labels()
