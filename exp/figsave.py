@@ -16,20 +16,31 @@ import matplotlib.pyplot as plt
 from matplotlib.text import Text
 
 
+def _drawn_texts(fig):
+    """Every text artist the renderer will actually put on the canvas.
+
+    Tick labels for locations the axis limits exclude stay alive as artists at
+    stale positions; they are never drawn, so they must not count as clipped.
+    """
+    stale = set()
+    for ax in fig.axes:
+        for axis in (ax.xaxis, ax.yaxis):
+            lo, hi = sorted(axis.get_view_interval())
+            for loc, label in zip(axis.get_ticklocs(), axis.get_ticklabels()):
+                if not lo <= loc <= hi:
+                    stale.add(id(label))
+    return [t for t in fig.findobj(Text)
+            if id(t) not in stale and t.get_visible() and t.get_text().strip()]
+
+
 def save(fig, path, dpi=160):
     fig.canvas.draw()
     canvas = fig.bbox
     clipped = []
-    for t in fig.findobj(Text):
-        if not t.get_text().strip() or not t.get_visible():
-            continue
+    for t in _drawn_texts(fig):
         e = t.get_window_extent()
-        outside = (e.x0 < canvas.x0 - 1 or e.y0 < canvas.y0 - 1
-                   or e.x1 > canvas.x1 + 1 or e.y1 > canvas.y1 + 1)
-        # A label that straddles the edge is the bug we are hunting. One that
-        # sits wholly outside is a tick label for a location the axis limits
-        # exclude: matplotlib keeps the artist around but never draws it.
-        if outside and canvas.overlaps(e):
+        if (e.x0 < canvas.x0 - 1 or e.y0 < canvas.y0 - 1
+                or e.x1 > canvas.x1 + 1 or e.y1 > canvas.y1 + 1):
             clipped.append(t.get_text())
     if clipped:
         raise SystemExit(f"{path}: these labels do not fit the canvas: {clipped}")
