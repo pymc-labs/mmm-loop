@@ -1,0 +1,19 @@
+exp/move_size_panel.py
+  s_4f88521418fb66::t_8666396f304cbd 1-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "9a62ad0c6b5433f59ebe800ff51c4cd5d53055ec",
+  "prompts": {},
+  "sessions": {
+    "s_4f88521418fb66": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d63ec6a4-95aa-4aff-b61b-0b02fc54ca47",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
