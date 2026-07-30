@@ -70,7 +70,7 @@ GLOSS = {  # the plain-language tag the paper attaches to each name
     "greedy": "no exploration", "spread": "measurement ceiling",
     "eps-greedy 0.10": "unaimed", "directed 0.10": "aimed at learning",
     "annealed directed": "aimed, annealed rate", "thompson matched": "aimed at revenue",
-    "ucb matched": "aimed at revenue (optimism)", "thompson aggressive": "uncapped",
+    "ucb matched": "aimed at revenue via optimism", "thompson aggressive": "uncapped",
 }
 ANNEAL_EPS_MAX, ANNEAL_EPS_FLOOR, LARGE_STEP_U = 0.14, 0.02, 0.25
 
