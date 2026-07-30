@@ -84,7 +84,9 @@ def score(cand):
 # take the best-scoring transfer available at that size, and price that transfer.
 n_ch = len(s_plan)
 pairs = [(i, j) for i in range(n_ch) for j in range(n_ch) if i != j]
-deltas = np.linspace(0.01 * BUDGET, 0.40 * BUDGET, 60)
+# stop at 30%: past that only a couple of channels are funded well enough to
+# donate, so the 'best move at this size' jumps between very different transfers
+deltas = np.linspace(0.01 * BUDGET, 0.30 * BUDGET, 60)
 gain0, rev0 = score(s_plan[None, :])
 gain_n, cost_pct, chosen = [], [], []
 usable = []
