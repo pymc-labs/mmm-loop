@@ -154,6 +154,11 @@ def prior_width_lambda1():
 PRIOR_W, G = prior_width_lambda1()
 CHANNELS, world, hill = G["CHANNELS"], G["world"], G["hill"]
 BUDGET = G["BUDGET"]
+# arviz-darkgrid sizes axis labels for a full-width notebook figure. The paper's
+# figures are roughly half that size, so a long label ends up taller than the
+# axes and matplotlib clips it. One smaller label size for every figure here.
+plt.rcParams.update({"axes.labelsize": 11, "xtick.labelsize": 10,
+                     "ytick.labelsize": 10, "legend.fontsize": 9})
 
 emit(f"fleet: {N_SEEDS} seeds x 8 policies x 3 worlds, {T} waves, engine=exp/policy_engine.py")
 emit(f"annual oracle: " + ", ".join(f"{w}={ANNUAL[w]:.1f}" for w in WORLDS))

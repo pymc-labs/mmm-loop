@@ -56,6 +56,12 @@ for idx in [0, 1, 2, 3, 4, 5, 15]:
 hill, slsqp_allocate = G["hill"], G["slsqp_allocate"]
 BUDGET, SIGMA_OBS, T_WAVES = G["BUDGET"], G["SIGMA_OBS"], G["T_WAVES"]
 refit_mcmc, CHANNELS = G["refit_mcmc"], G["CHANNELS"]
+# arviz-darkgrid sizes axis labels for a full-width notebook figure. The paper's
+# figures are roughly half that size, so a long label ends up taller than the
+# axes and matplotlib clips it. One smaller label size for every figure here.
+plt.rcParams.update({"axes.labelsize": 11, "xtick.labelsize": 10,
+                     "ytick.labelsize": 10, "legend.fontsize": 9})
+
 
 runs = [pickle.load(open(f, "rb")) for f in sorted(
     glob.glob(f"{ROOT}/stationary/seed_*.pkl"),
