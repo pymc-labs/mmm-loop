@@ -1,0 +1,21 @@
+exp/fleet_report.py
+  s_669a833f2e8b6d::t_8aa15c30f19e0f 46-47,228,230-232,234-236,337,362,385,412,451,454,466,470,480,483,485,490,495,498
+exp/move_size_panel.py
+  s_669a833f2e8b6d::t_9d379f5a0b3337 38-39,189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "3007e13f9635ec59521a3e85e22a5e0585881263",
+  "prompts": {},
+  "sessions": {
+    "s_669a833f2e8b6d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b196bce9-e345-4cd4-b6d7-4ff37bba700b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
