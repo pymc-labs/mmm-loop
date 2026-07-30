@@ -87,8 +87,12 @@ pairs = [(i, j) for i in range(n_ch) for j in range(n_ch) if i != j]
 deltas = np.linspace(0.01 * BUDGET, 0.40 * BUDGET, 60)
 gain0, rev0 = score(s_plan[None, :])
 gain_n, cost_pct, chosen = [], [], []
+usable = []
 for d in deltas:
     feas = [(i, j) for (i, j) in pairs if s_plan[i] - d >= 0.0 and s_plan[j] + d <= BUDGET]
+    if not feas:  # no channel is funded well enough to donate a slice this big
+        break
+    usable.append(d)
     cand = np.tile(s_plan, (len(feas), 1))
     for k, (i, j) in enumerate(feas):
         cand[k, i] -= d
@@ -98,6 +102,7 @@ for d in deltas:
     gain_n.append(float(g[best] - gain0[0]))
     cost_pct.append(100.0 * float(rev0[0] - r[best]) / rev0[0])
     chosen.append(feas[best])
+deltas = np.array(usable)
 gain_n = np.array(gain_n)
 gain_n = gain_n / gain_n.max()
 cost_pct = np.array(cost_pct)
