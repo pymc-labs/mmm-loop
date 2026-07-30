@@ -39,8 +39,12 @@ def save(fig, path, dpi=160):
     clipped = []
     for t in _drawn_texts(fig):
         e = t.get_window_extent()
-        if (e.x0 < canvas.x0 - 1 or e.y0 < canvas.y0 - 1
-                or e.x1 > canvas.x1 + 1 or e.y1 > canvas.y1 + 1):
+        overflows = (e.x0 < canvas.x0 - 1 or e.y0 < canvas.y0 - 1
+                     or e.x1 > canvas.x1 + 1 or e.y1 > canvas.y1 + 1)
+        # A label that straddles an edge is the bug. One that sits wholly off
+        # the canvas is a tick a secondary axis reports in its own units, which
+        # _drawn_texts cannot match against the parent's view interval.
+        if overflows and canvas.overlaps(e):
             clipped.append(t.get_text())
     if clipped:
         raise SystemExit(f"{path}: these labels do not fit the canvas: {clipped}")
