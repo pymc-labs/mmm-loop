@@ -1,0 +1,19 @@
+exp/drift_regime_param.py
+  s_4efc163ed25f68::t_e3964b69377476 497-529,612,631,645,772-773
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "220545f2c21bec547a9307d724abdfe46b46d8dd",
+  "prompts": {},
+  "sessions": {
+    "s_4efc163ed25f68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "66bea10b-c3b2-4790-a527-d8e2806476e7",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
