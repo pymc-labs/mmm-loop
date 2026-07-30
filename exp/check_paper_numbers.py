@@ -51,7 +51,8 @@ claim("premium dollars", f"\\${prem_k}k")
 claim("aimed split", f"it sent ${S['aimed']['directed 0.10']['into_dark_pct']}\\%$ of its moves into that "
                      f"starved channel, against the random explorer's even-handed "
                      f"${S['aimed']['eps-greedy 0.10']['into_dark_pct']}\\%$")
-claim("payback directed", f"${S['payback_year_end']['directed 0.10'][0]:.2f}\\%$ of annual revenue and eliminated "
+# the prose rounds this one to a single decimal, deliberately
+claim("payback directed", f"${S['payback_year_end']['directed 0.10'][0]:.1f}\\%$ of annual revenue and eliminated "
                           f"${S['payback_year_end']['directed 0.10'][1]:.0f}\\%$")
 
 # --- the step-size split that the dials section leans on --------------------
