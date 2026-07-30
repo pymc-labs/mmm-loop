@@ -412,7 +412,7 @@ ax.set_title("The payback curve: identification bought per point of revenue give
 save(fig, f"{OUT}/payback_curve.png", dpi=160)
 
 # ---- fig-dollars: dollars_payback ------------------------------------------
-fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
+fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.8))
 pols = ["greedy", "thompson matched", "directed 0.10"]
 dnames = ["greedy\n(just optimize)", "matched Thompson\n(aimed at revenue)",
           "directed\n(aimed at learning)"]
@@ -442,8 +442,8 @@ for xi, pr in zip(range(3), prem):
              fontsize=9, color=COLORS["directed 0.10"], fontweight="bold")
 axr.set_xticks(np.arange(3))
 axr.set_xticklabels([f"\\${sc/1e6:.0f}M" for sc in scales])
-axr.set_xlabel("annual revenue through the modeled channels")
-axr.set_ylabel(r"extra cost of directed exploration (\$k/yr)")
+axr.set_xlabel("business size: annual modeled revenue")
+axr.set_ylabel(r"directed's extra cost (\$k/yr)")
 axr.set_ylim(0, max(prem) * 1.25)
 axr.set_title(f"The premium to keep learning: {premium_pts:.1f} points of revenue\n"
               f"buys about half the model's blur removed instead of a quarter", fontsize=9)
