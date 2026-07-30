@@ -35,6 +35,8 @@ import matplotlib.pyplot as plt
 
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _REPO)
+
+from exp.figsave import save
 ROOT = os.environ.get("MMM_FLEET_ROOT", "/tmp/results")
 OUT = os.environ.get("MMM_FIGS_OUT", os.path.join(_REPO, "docs/white_paper/figures"))
 NUMDIR = os.path.join(_REPO, "exp/results")
@@ -184,8 +186,7 @@ lines.append(f"annealed realized moves: {n_moves} over {len(runs)} seeds "
              f"{share_big:.0f}% took the 25% step")
 fig.suptitle("The two exploration dials: how far to move, and how often",
              fontsize=17, fontweight="bold")
-fig.savefig(f"{OUT}/move_size_annealing.png", dpi=160)
-plt.close(fig)
+save(fig, f"{OUT}/move_size_annealing.png", dpi=160)
 
 open(f"{NUMDIR}/move_size_panel.txt", "w").write("\n".join(lines))
 print("\n".join(lines))

@@ -43,6 +43,8 @@ import matplotlib.pyplot as plt
 
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _REPO)
+
+from exp.figsave import save
 ROOT = os.environ.get("MMM_FLEET_ROOT", "/tmp/results")
 OUT = os.environ.get("MMM_FIGS_OUT", os.path.join(_REPO, "docs/white_paper/figures"))
 NUMDIR = os.path.join(_REPO, "exp/results")
@@ -223,10 +225,15 @@ for la in NAMES:
         emit(f"  {la:22s} never perturbs the plan")
         continue
     large = 100.0 * float(np.mean(u[ex] >= LARGE_STEP_U))
+    mid = ex.shape[1] // 2
     dials[la] = {"explore_rate": float(ex.mean()), "large_step_share": large,
-                 "eps_mean": float(eps.mean())}
+                 "eps_mean": float(eps.mean()), "moves_total": int(ex.sum()),
+                 "moves_first_half": int(ex[:, :mid].sum()),
+                 "moves_second_half": int(ex[:, mid:].sum())}
     emit(f"  {la:22s} explore weeks {100*ex.mean():5.1f}% of the year | "
-         f"large (25%) step on {large:3.0f}% of them | mean gate eps {eps.mean():.3f}")
+         f"large (25%) step on {large:3.0f}% of them | mean gate eps {eps.mean():.3f} | "
+         f"{int(ex.sum()):3d} moves ({int(ex[:, :mid].sum())} in H1, "
+         f"{int(ex[:, mid:].sum())} in H2)")
 
 ann_eps = np.stack([r["annealed directed"]["eps_t"] for r in WORLDS["stationary"]])
 ann_u = np.stack([r["annealed directed"]["u_t"] for r in WORLDS["stationary"]])
@@ -327,8 +334,7 @@ ax.set(xlabel="week of the closed loop",
 fig.legend(loc="outside lower center", ncol=3)
 ax.set_title(f"Identification of the flagship channel across {N_SEEDS} re-runs",
              fontsize=17, fontweight="bold")
-fig.savefig(f"{OUT}/policy_comparison.png", dpi=160)
-plt.close(fig)
+save(fig, f"{OUT}/policy_comparison.png", dpi=160)
 
 # ---- fig-aimed: aimed_vs_unaimed -------------------------------------------
 fig, axes = plt.subplots(1, 2, figsize=(13, 6), layout="constrained")
@@ -353,8 +359,7 @@ axes[1].set_title("where the recipient lands on its own curve")
 axes[1].legend()
 fig.suptitle(f"Where the exploration landed: aimed versus unaimed transfers "
              f"(pooled over {N_SEEDS} re-runs)", fontsize=18, fontweight="bold")
-fig.savefig(f"{OUT}/aimed_vs_unaimed.png", dpi=160)
-plt.close(fig)
+save(fig, f"{OUT}/aimed_vs_unaimed.png", dpi=160)
 
 # ---- fig-cost: regret_tradeoff, x in % of annual revenue + dollar axis ------
 fig, ax = plt.subplots(figsize=(11, 6.8))
@@ -377,8 +382,7 @@ sec.set_xticklabels([r"\$0.3M", r"\$0.5M", r"\$0.75M", r"\$1M", r"\$2.5M", r"\$5
 fig.legend(loc="outside lower center", ncol=3, fontsize=9)
 ax.set_title("What each policy paid and what it learned (down-left is better)",
              fontsize=17, fontweight="bold")
-fig.savefig(f"{OUT}/regret_tradeoff.png", dpi=160)
-plt.close(fig)
+save(fig, f"{OUT}/regret_tradeoff.png", dpi=160)
 
 # ---- fig-payback: payback_curve, % ticks + dollar axis ----------------------
 fig, ax = plt.subplots(figsize=(12, 7))
@@ -405,8 +409,7 @@ sec.set_xlabel(f"the same, in dollars on a \\${DOLLAR_ANCHOR/1e6:.0f}M business 
 ax.legend(loc="lower right")
 ax.set_title("The payback curve: identification bought per point of revenue given up",
              fontsize=17, fontweight="bold")
-fig.savefig(f"{OUT}/payback_curve.png", dpi=160)
-plt.close(fig)
+save(fig, f"{OUT}/payback_curve.png", dpi=160)
 
 # ---- fig-dollars: dollars_payback ------------------------------------------
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
@@ -445,11 +448,10 @@ axr.set_ylim(0, max(prem) * 1.25)
 axr.set_title(f"The premium to keep learning: {premium_pts:.1f} points of revenue\n"
               f"buys about half the model's blur removed instead of a quarter", fontsize=9)
 axr.spines[["top", "right"]].set_visible(False)
-fig.savefig(f"{OUT}/dollars_payback.png", dpi=160)
-plt.close(fig)
+save(fig, f"{OUT}/dollars_payback.png", dpi=160)
 
 # ---- fig-trap: gem_spend ----------------------------------------------------
-fig, ax = plt.subplots(figsize=(7.6, 4.4))
+fig, ax = plt.subplots(figsize=(7.8, 4.8))
 for la in NAMES:
     med = np.median(np.stack([np.asarray(r[la]["spend"])[:, GEM] for r in WORLDS["gem"]]), axis=0)
     ax.plot(waves, med, **sty(la))
@@ -461,12 +463,11 @@ sec = ax.secondary_yaxis("right", functions=(lambda s: 100 * s / BUDGET,
                                              lambda p: p / 100 * BUDGET))
 sec.set_ylabel("% of the weekly budget")
 fig.legend(loc="outside lower center", ncol=3, fontsize=8)
-fig.savefig(f"{OUT}/gem_spend.png", dpi=150)
-plt.close(fig)
+save(fig, f"{OUT}/gem_spend.png", dpi=150)
 
 # ---- fig-earn / fig-shock: cumulative share with a dollar axis --------------
 for w, fname, vline in (("gem", "earn_curve.png", None), ("shock", "shock_trajectory.png", 26)):
-    fig, ax = plt.subplots(figsize=(7.8, 4.4))
+    fig, ax = plt.subplots(figsize=(8.0, 4.8))
     for la in NAMES:
         ax.plot(waves, SHARE[w][la], **sty(la))
     ax.axhline(100, color="gray", ls=":", lw=1.2,
@@ -476,27 +477,25 @@ for w, fname, vline in (("gem", "earn_curve.png", None), ("shock", "shock_trajec
         ax.text(vline + 0.4, ax.get_ylim()[0] + 3, "mid-year shock (wk 26)", fontsize=8,
                 rotation=90, va="bottom")
     ax.set(xlabel="week of the closed loop",
-           ylabel="cumulative revenue, % of the oracle to date")
+           ylabel="cumulative revenue (% of oracle to date)")
     sec = ax.secondary_yaxis("right", functions=(lambda p: p / 100 * DOLLAR_ANCHOR / 1e6,
                                                  lambda d: d * 1e6 / DOLLAR_ANCHOR * 100))
-    sec.set_ylabel(f"annual run-rate on a \\${DOLLAR_ANCHOR/1e6:.0f}M business (\\$M/yr)")
+    sec.set_ylabel(f"run-rate (\\$M/yr on \\${DOLLAR_ANCHOR/1e6:.0f}M)")
     fig.legend(loc="outside lower center", ncol=3, fontsize=8)
-    fig.savefig(f"{OUT}/{fname}", dpi=150)
-    plt.close(fig)
+    save(fig, f"{OUT}/{fname}", dpi=150)
 
 # ---- fig-dollars-hard: dollars_bar (gem) ------------------------------------
 bars = [la for la in NAMES if la != "greedy"]
 vals = [float(np.median(EXTRA_M["gem"][la])) for la in bars]
-fig, ax = plt.subplots(figsize=(7.6, 4.2))
+fig, ax = plt.subplots(figsize=(7.8, 4.6))
 ax.bar(range(len(bars)), vals, color=[COLORS[la] for la in bars])
 ax.axhline(0, color="k", lw=0.8)
 ax.set_xticks(range(len(bars)))
 ax.set_xticklabels([f"{la}\n({GLOSS[la]})" for la in bars], rotation=30, ha="right", fontsize=7.5)
-ax.set(ylabel=f"extra annual revenue vs greedy (\\$M on a \\${DOLLAR_ANCHOR/1e6:.0f}M business)")
+ax.set(ylabel=r"extra annual revenue vs greedy (\$M/yr)")
 for i, v in enumerate(vals):
     ax.text(i, v + 0.2, f"\\${v:.1f}M", ha="center", fontsize=8)
-fig.savefig(f"{OUT}/dollars_bar.png", dpi=150)
-plt.close(fig)
+save(fig, f"{OUT}/dollars_bar.png", dpi=150)
 
 # ================================ write out ==================================
 payload = {
