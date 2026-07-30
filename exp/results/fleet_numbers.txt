@@ -37,12 +37,12 @@ spread                   48.9   42.6   55.5    16.68    8.34
 
 ===== how each explorer used the dials (stationary, pooled over seeds) =====
   greedy                 never perturbs the plan
-  thompson matched       explore weeks  10.7% of the year | large (25%) step on   4% of them | mean gate eps 0.100
-  ucb matched            explore weeks  10.3% of the year | large (25%) step on   0% of them | mean gate eps 0.100
-  eps-greedy 0.10        explore weeks  10.7% of the year | large (25%) step on  39% of them | mean gate eps 0.100
+  thompson matched       explore weeks  10.7% of the year | large (25%) step on   4% of them | mean gate eps 0.100 | 111 moves (57 in H1, 54 in H2)
+  ucb matched            explore weeks  10.3% of the year | large (25%) step on   0% of them | mean gate eps 0.100 | 107 moves (54 in H1, 53 in H2)
+  eps-greedy 0.10        explore weeks  10.7% of the year | large (25%) step on  39% of them | mean gate eps 0.100 | 111 moves (57 in H1, 54 in H2)
   thompson aggressive    never perturbs the plan
-  annealed directed      explore weeks   8.1% of the year | large (25%) step on  94% of them | mean gate eps 0.080
-  directed 0.10          explore weeks  10.3% of the year | large (25%) step on  97% of them | mean gate eps 0.100
+  annealed directed      explore weeks   8.1% of the year | large (25%) step on  94% of them | mean gate eps 0.080 |  84 moves (61 in H1, 23 in H2)
+  directed 0.10          explore weeks  10.3% of the year | large (25%) step on  97% of them | mean gate eps 0.100 | 107 moves (54 in H1, 53 in H2)
   spread                 never perturbs the plan
   annealed schedule: eps starts 0.140 ends 0.020, mean 0.080 (1 week in 12); realized explore rate median 0.077
 

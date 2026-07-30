@@ -50,7 +50,10 @@
         "dials": {
           "explore_rate": 0.10673076923076923,
           "large_step_share": 3.6036036036036037,
-          "eps_mean": 0.1
+          "eps_mean": 0.1,
+          "moves_total": 111,
+          "moves_first_half": 57,
+          "moves_second_half": 54
         }
       },
       "ucb matched": {
@@ -65,7 +68,10 @@
         "dials": {
           "explore_rate": 0.10288461538461538,
           "large_step_share": 0.0,
-          "eps_mean": 0.1
+          "eps_mean": 0.1,
+          "moves_total": 107,
+          "moves_first_half": 54,
+          "moves_second_half": 53
         }
       },
       "eps-greedy 0.10": {
@@ -80,7 +86,10 @@
         "dials": {
           "explore_rate": 0.10673076923076923,
           "large_step_share": 38.73873873873874,
-          "eps_mean": 0.1
+          "eps_mean": 0.1,
+          "moves_total": 111,
+          "moves_first_half": 57,
+          "moves_second_half": 54
         }
       },
       "thompson aggressive": {
@@ -110,7 +119,10 @@
         "dials": {
           "explore_rate": 0.08076923076923077,
           "large_step_share": 94.04761904761905,
-          "eps_mean": 0.08000000000000002
+          "eps_mean": 0.08000000000000002,
+          "moves_total": 84,
+          "moves_first_half": 61,
+          "moves_second_half": 23
         }
       },
       "directed 0.10": {
@@ -125,7 +137,10 @@
         "dials": {
           "explore_rate": 0.10288461538461538,
           "large_step_share": 97.19626168224299,
-          "eps_mean": 0.1
+          "eps_mean": 0.1,
+          "moves_total": 107,
+          "moves_first_half": 54,
+          "moves_second_half": 53
         }
       },
       "spread": {
