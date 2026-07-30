@@ -1,0 +1,7 @@
+posterior after 13 weeks of the greedy plan (seed 0), 2000 draws; at each slice size the best-scoring transfer is taken
+plan: ch1=195, ch2=231, ch3=0, ch4=100, ch5=75, ch6=0 of a 600 weekly budget
+  step 10% of budget (59): 16% of the information available at any size, weekly cost 1.30% of that week's revenue, chosen move ch2->ch6
+  step 25% of budget (151): 76% of the information available at any size, weekly cost 13.80% of that week's revenue, chosen move ch1->ch3
+  best information per unit cost at delta=6 (1% of budget)
+  a one-week-in-ten cadence turns a 13.8% weekly cost into roughly 1.4% of annual revenue
+annealed realized moves: 84 over 20 seeds (61 in weeks 1-26, 23 in weeks 27-52); 94% took the 25% step
