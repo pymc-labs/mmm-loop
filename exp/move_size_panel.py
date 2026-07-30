@@ -80,48 +80,62 @@ def score(cand):
     return gain, r.mean(axis=1).sum(axis=1)
 
 
-deltas = np.linspace(1.0, 0.45 * BUDGET, 160)
-deltas = deltas[deltas <= s_plan[DONOR]]  # a transfer cannot exceed the donor's spend
-cand = np.tile(s_plan, (len(deltas), 1))
-cand[:, DONOR] -= deltas
-cand[:, RECIPIENT] += deltas
-gain, rev = score(cand)
+# For each candidate slice size, ask what the policy would actually do with it:
+# take the best-scoring transfer available at that size, and price that transfer.
+n_ch = len(s_plan)
+pairs = [(i, j) for i in range(n_ch) for j in range(n_ch) if i != j]
+deltas = np.linspace(0.01 * BUDGET, 0.40 * BUDGET, 60)
 gain0, rev0 = score(s_plan[None, :])
-gain, cost = gain - gain0[0], rev0[0] - rev
-gain_n = gain / gain.max()
-cost_pct = 100.0 * cost / rev0[0]  # weekly cost as % of the plan's weekly revenue
+gain_n, cost_pct, chosen = [], [], []
+for d in deltas:
+    feas = [(i, j) for (i, j) in pairs if s_plan[i] - d >= 0.0 and s_plan[j] + d <= BUDGET]
+    cand = np.tile(s_plan, (len(feas), 1))
+    for k, (i, j) in enumerate(feas):
+        cand[k, i] -= d
+        cand[k, j] += d
+    g, r = score(cand)
+    best = int(np.argmax(g))
+    gain_n.append(float(g[best] - gain0[0]))
+    cost_pct.append(100.0 * float(rev0[0] - r[best]) / rev0[0])
+    chosen.append(feas[best])
+gain_n = np.array(gain_n)
+gain_n = gain_n / gain_n.max()
+cost_pct = np.array(cost_pct)
 
-knee = int(np.argmax(gain_n - cost_pct / cost_pct.max()))
+knee = int(np.argmax(gain_n / np.maximum(cost_pct, 1e-9)))
 lines = [
     f"posterior after {WEEKS_OF_HISTORY} weeks of the greedy plan (seed 0), "
-    f"{eta.shape[0]} draws; transfer {CHANNELS[DONOR]} -> {CHANNELS[RECIPIENT]}",
-    f"plan spend on donor {s_plan[DONOR]:.0f}, recipient {s_plan[RECIPIENT]:.0f} "
-    f"of a {BUDGET:.0f} weekly budget",
+    f"{eta.shape[0]} draws; at each slice size the best-scoring transfer is taken",
+    f"plan: " + ", ".join(f"{c}={s:.0f}" for c, s in zip(CHANNELS, s_plan))
+    + f" of a {BUDGET:.0f} weekly budget",
 ]
 for frac in (0.10, 0.25):
     i = int(np.argmin(np.abs(deltas - frac * BUDGET)))
     lines.append(f"  step {frac:.0%} of budget ({deltas[i]:.0f}): "
-                 f"{100*gain_n[i]:.0f}% of the best available information gain, "
-                 f"weekly revenue cost {cost_pct[i]:.2f}% of plan revenue")
-lines.append(f"  best information-per-cost on this grid at delta={deltas[knee]:.0f} "
+                 f"{100*gain_n[i]:.0f}% of the information available at any size, "
+                 f"weekly cost {cost_pct[i]:.2f}% of that week's revenue, "
+                 f"chosen move {CHANNELS[chosen[i][0]]}->{CHANNELS[chosen[i][1]]}")
+lines.append(f"  best information per unit cost at delta={deltas[knee]:.0f} "
              f"({deltas[knee]/BUDGET:.0%} of budget)")
+lines.append(f"  a one-week-in-ten cadence turns a {cost_pct[int(np.argmin(np.abs(deltas-0.25*BUDGET)))]:.1f}% "
+             f"weekly cost into roughly "
+             f"{cost_pct[int(np.argmin(np.abs(deltas-0.25*BUDGET)))]/10:.1f}% of annual revenue")
 
 fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(15, 6.6), layout="constrained")
-ax_l.plot(deltas, gain_n, color="C0", lw=2.2,
-          label="what the move would teach (posterior information gain, normalized)")
+ax_l.plot(100 * deltas / BUDGET, gain_n, color="C0", lw=2.2,
+          label="what the best move at that size would teach (posterior information gain)")
 ax_cost = ax_l.twinx()
-ax_cost.plot(deltas, cost_pct, color="C3", lw=2.2,
-             label="what the move would cost (posterior-mean revenue, % of the week)")
-ax_cost.set_ylabel("expected weekly revenue given up (% of the plan's week)", color="C3")
+ax_cost.plot(100 * deltas / BUDGET, cost_pct, color="C3", lw=2.2,
+             label="what it would cost that week (posterior-mean revenue given up)")
+ax_cost.set_ylabel("expected revenue given up in an explore week (% of the week)", color="C3")
 ax_cost.grid(None)
 for frac in (0.10, 0.25):
-    x = frac * BUDGET
-    ax_l.axvline(x, color="gray", ls=":")
-    ax_l.annotate(f"menu step: {frac:.0%} of the weekly budget", (x, 0.03), rotation=90,
-                  fontsize=11, textcoords="offset points", xytext=(5, 0))
-ax_l.set(xlabel=f"transfer size (budget units, {CHANNELS[DONOR]} -> {CHANNELS[RECIPIENT]})",
-         ylabel="information gain about the curves (normalized)")
-ax_l.set_title("how far to move: learning rises early, cost catches up later\n"
+    ax_l.axvline(100 * frac, color="gray", ls=":")
+    ax_l.annotate(f"menu step: {frac:.0%} of the weekly budget", (100 * frac, 0.03),
+                  rotation=90, fontsize=11, textcoords="offset points", xytext=(5, 0))
+ax_l.set(xlabel="slice size the policy is allowed to move (% of the weekly budget)",
+         ylabel="information gain about the curves (share of the best available)")
+ax_l.set_title("how far to move: what a bigger slice teaches, and what it costs\n"
                "(computed from the model's own posterior, no answer key)", fontsize=12)
 hl, ll = ax_l.get_legend_handles_labels()
 hc, lc = ax_cost.get_legend_handles_labels()
@@ -138,9 +152,13 @@ ax_r.axhline(ANNEAL_EPS_FLOOR, color="gray", ls="--",
              label="permanent floor, one week in fifty (drift insurance)")
 ax_r.axhline(0.10, color="gray", ls=":", label="the fixed rule's one week in ten")
 ax_share = ax_r.twinx()
-ax_share.plot(waves, 100.0 * np.mean(u >= LARGE_STEP_U, axis=0), color="C2", ls=":", lw=2,
-              label="share of re-runs taking the larger (25%) step that week")
-ax_share.set_ylabel("share taking the larger step (%)", color="C2")
+ex = np.stack([r["annealed directed"]["explored"] for r in runs])
+big = np.where(ex, u >= LARGE_STEP_U, np.nan)
+with np.errstate(invalid="ignore"):
+    share_big = 100.0 * np.nanmean(big, axis=0)  # among the re-runs that explored that week
+ax_share.plot(waves, share_big, color="C2", ls=":", lw=2, marker=".", ms=4,
+              label="of the moves actually made that week, share taking the larger (25%) step")
+ax_share.set_ylabel("share of that week's moves at the larger step (%)", color="C2")
 ax_share.set_ylim(-2, 102)
 ax_share.grid(None)
 ax_r.set(xlabel="week of the closed loop", ylabel=r"gate probability $\epsilon_t$",
