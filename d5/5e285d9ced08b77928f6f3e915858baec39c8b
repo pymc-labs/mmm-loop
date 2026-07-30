@@ -1,0 +1,19 @@
+exp/results/fleet/README.md
+  s_4f88521418fb66::t_06cd45bb3ccaa0 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "d55e285d9ced08b77928f6f3e915858baec39c8b",
+  "prompts": {},
+  "sessions": {
+    "s_4f88521418fb66": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d63ec6a4-95aa-4aff-b61b-0b02fc54ca47",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
