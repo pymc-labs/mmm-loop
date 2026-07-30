@@ -60,6 +60,12 @@ claim("directed large-step share",
       f"${P['directed 0.10']['dials']['large_step_share']:.0f}\\%$ and "
       f"${P['annealed directed']['dials']['large_step_share']:.0f}\\%$ of their explore weeks")
 
+# --- the annealed schedule's realized moves, the right half of fig-schedule --
+ANN = P["annealed directed"]["dials"]
+claim("annealed move count", f"of the ${ANN['moves_total']}$ moves the annealed policy made")
+claim("annealed front-loading",
+      f"${ANN['moves_first_half']}$ fall in the first half and ${ANN['moves_second_half']}$ in the second")
+
 # --- gem / shock dollars ----------------------------------------------------
 for la, want in (("directed 0.10", "directed exploration"), ("thompson matched", "matched Thompson")):
     v = GEMW["policies"][la]["extra_M_vs_greedy"]

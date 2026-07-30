@@ -24,8 +24,12 @@ def save(fig, path, dpi=160):
         if not t.get_text().strip() or not t.get_visible():
             continue
         e = t.get_window_extent()
-        if (e.x0 < canvas.x0 - 1 or e.y0 < canvas.y0 - 1
-                or e.x1 > canvas.x1 + 1 or e.y1 > canvas.y1 + 1):
+        outside = (e.x0 < canvas.x0 - 1 or e.y0 < canvas.y0 - 1
+                   or e.x1 > canvas.x1 + 1 or e.y1 > canvas.y1 + 1)
+        # A label that straddles the edge is the bug we are hunting. One that
+        # sits wholly outside is a tick label for a location the axis limits
+        # exclude: matplotlib keeps the artist around but never draws it.
+        if outside and canvas.overlaps(e):
             clipped.append(t.get_text())
     if clipped:
         raise SystemExit(f"{path}: these labels do not fit the canvas: {clipped}")
