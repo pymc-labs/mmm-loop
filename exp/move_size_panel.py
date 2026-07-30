@@ -148,37 +148,43 @@ hl, ll = ax_l.get_legend_handles_labels()
 hc, lc = ax_cost.get_legend_handles_labels()
 ax_l.legend(hl + hc, ll + lc, loc="upper center", bbox_to_anchor=(0.5, -0.13), fontsize=9)
 
+# Right panel: the moves the annealed policy actually made. Plotting the gate
+# schedule on its own would be a tautology -- eps_t is a deterministic input, so
+# every seed traces the identical ramp. What is a result is where the moves
+# landed: the annealing front-loads them into the first half of the year.
 eps = np.stack([r["annealed directed"]["eps_t"] for r in runs])
 u = np.stack([r["annealed directed"]["u_t"] for r in runs])
-waves = np.arange(1, T_WAVES + 1)
-lo, hi = np.quantile(eps, [0.25, 0.75], axis=0)
-ax_r.fill_between(waves, lo, hi, color="C4", alpha=0.2)
-ax_r.plot(waves, np.median(eps, axis=0), color="C4", lw=2.2,
-          label=r"how often it explores: gate probability $\epsilon_t$")
-ax_r.axhline(ANNEAL_EPS_FLOOR, color="gray", ls="--",
-             label="permanent floor, one week in fifty (drift insurance)")
-ax_r.axhline(0.10, color="gray", ls=":", label="the fixed rule's one week in ten")
-ax_share = ax_r.twinx()
 ex = np.stack([r["annealed directed"]["explored"] for r in runs])
-big = np.where(ex, u >= LARGE_STEP_U, np.nan)
-with np.errstate(invalid="ignore"):
-    share_big = 100.0 * np.nanmean(big, axis=0)  # among the re-runs that explored that week
-ax_share.plot(waves, share_big, color="C2", ls=":", lw=2, marker=".", ms=4,
-              label="of the moves actually made that week, share taking the larger (25%) step")
-ax_share.set_ylabel("share of that week's moves at the larger step (%)", color="C2")
-ax_share.set_ylim(-2, 102)
-ax_share.grid(None)
-ax_r.set(xlabel="week of the closed loop", ylabel=r"gate probability $\epsilon_t$",
-         ylim=(0.0, ANNEAL_EPS_MAX * 1.1))
-ax_r.set_title("how often to move: the annealed rate the policy actually ran\n"
-               "(the step size is not annealed; it is re-chosen every explore week)",
-               fontsize=12)
-hr, lr = ax_r.get_legend_handles_labels()
-hs, ls_ = ax_share.get_legend_handles_labels()
-ax_r.legend(hr + hs, lr + ls_, loc="upper center", bbox_to_anchor=(0.5, -0.13), fontsize=9)
+BLOCK = 4
+n_blocks = T_WAVES // BLOCK
+centers = np.arange(n_blocks) * BLOCK + BLOCK / 2.0 + 0.5
+realized = ex[:, :n_blocks * BLOCK].reshape(len(runs), n_blocks, BLOCK).sum(axis=(0, 2))
+expected = eps[:, :n_blocks * BLOCK].reshape(len(runs), n_blocks, BLOCK).sum(axis=(0, 2))
+half = T_WAVES // 2
+n_h1, n_h2 = int(ex[:, :half].sum()), int(ex[:, half:].sum())
+n_moves = int(ex.sum())
+share_big = 100.0 * float(np.mean(u[ex] >= LARGE_STEP_U))
+ax_r.bar(centers, realized, width=BLOCK * 0.82, color="C4", alpha=0.8,
+         label=f"moves actually made, pooled over the {len(runs)} re-runs")
+ax_r.plot(centers, expected, color="gray", lw=1.6, ls="--", marker=".",
+          label=r"what the annealed gate $\epsilon_t$ expects (the design input)")
+ax_r.axvline(half + 0.5, color="k", lw=1.0, alpha=0.5)
+ax_r.text(half * 0.5, ax_r.get_ylim()[1] * 0.94, f"first half: {n_h1} moves",
+          ha="center", fontsize=11, color="C4", fontweight="bold")
+ax_r.text(half * 1.5, ax_r.get_ylim()[1] * 0.94, f"second half: {n_h2}",
+          ha="center", fontsize=11, color="C4", fontweight="bold")
+ax_r.set(xlabel="week of the closed loop (four-week blocks)",
+         ylabel=f"explore weeks in the block, summed over the {len(runs)} re-runs")
+ax_r.set_title("how often to move: where the annealed rate actually spent its moves\n"
+               f"(front-loaded; every move re-picks its step, and {share_big:.0f}% took the "
+               "larger one)", fontsize=12)
+ax_r.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), fontsize=9)
+lines.append(f"annealed realized moves: {n_moves} over {len(runs)} seeds "
+             f"({n_h1} in weeks 1-{half}, {n_h2} in weeks {half+1}-{T_WAVES}); "
+             f"{share_big:.0f}% took the 25% step")
 fig.suptitle("The two exploration dials: how far to move, and how often",
              fontsize=17, fontweight="bold")
-fig.savefig(f"{OUT}/move_size_annealing.png", dpi=160, bbox_inches="tight")
+fig.savefig(f"{OUT}/move_size_annealing.png", dpi=160, bbox_inches="tight", pad_inches=0.3)
 plt.close(fig)
 
 open(f"{NUMDIR}/move_size_panel.txt", "w").write("\n".join(lines))

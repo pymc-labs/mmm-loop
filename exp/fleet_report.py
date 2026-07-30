@@ -309,7 +309,7 @@ def dollar_axis(ax, frac_of_annual=True, top=True):
     """Twin a %-of-annual-oracle axis with the same scale read in dollars."""
     sec = ax.secondary_xaxis("top", functions=(lambda p: p / 100 * DOLLAR_ANCHOR / 1e6,
                                                lambda d: d * 1e6 / DOLLAR_ANCHOR * 100))
-    sec.set_xlabel(f"the same, in dollars on a ${DOLLAR_ANCHOR/1e6:.0f}M business ($M/yr)")
+    sec.set_xlabel(f"the same, in dollars on a \\${DOLLAR_ANCHOR/1e6:.0f}M business (\\$M/yr)")
     return sec
 
 
@@ -327,7 +327,7 @@ ax.set(xlabel="week of the closed loop",
 ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3)
 ax.set_title(f"Identification of the flagship channel across {N_SEEDS} re-runs",
              fontsize=17, fontweight="bold")
-fig.savefig(f"{OUT}/policy_comparison.png", dpi=160, bbox_inches="tight")
+fig.savefig(f"{OUT}/policy_comparison.png", dpi=160, bbox_inches="tight", pad_inches=0.3)
 plt.close(fig)
 
 # ---- fig-aimed: aimed_vs_unaimed -------------------------------------------
@@ -353,7 +353,7 @@ axes[1].set_title("where the recipient lands on its own curve")
 axes[1].legend()
 fig.suptitle(f"Where the exploration landed: aimed versus unaimed transfers "
              f"(pooled over {N_SEEDS} re-runs)", fontsize=18, fontweight="bold")
-fig.savefig(f"{OUT}/aimed_vs_unaimed.png", dpi=160, bbox_inches="tight")
+fig.savefig(f"{OUT}/aimed_vs_unaimed.png", dpi=160, bbox_inches="tight", pad_inches=0.3)
 plt.close(fig)
 
 # ---- fig-cost: regret_tradeoff, x in % of annual revenue + dollar axis ------
@@ -371,13 +371,13 @@ ax.set(xlabel="revenue given up over the year (% of annual revenue, log scale)",
        ylabel=r"terminal $94\%$ interval width on $\lambda_1$ (lower = sharper)")
 sec = ax.secondary_xaxis("top", functions=(lambda p: p / 100 * DOLLAR_ANCHOR / 1e6,
                                            lambda d: d * 1e6 / DOLLAR_ANCHOR * 100))
-sec.set_xlabel(f"the same cost in dollars on a ${DOLLAR_ANCHOR/1e6:.0f}M business ($M/yr)")
+sec.set_xlabel(f"the same cost in dollars on a \\${DOLLAR_ANCHOR/1e6:.0f}M business (\\$M/yr)")
 sec.set_xticks([0.3, 0.5, 0.75, 1, 2.5, 5, 8])
-sec.set_xticklabels(["$0.3M", "$0.5M", "$0.75M", "$1M", "$2.5M", "$5M", "$8M"])
+sec.set_xticklabels([r"\$0.3M", r"\$0.5M", r"\$0.75M", r"\$1M", r"\$2.5M", r"\$5M", r"\$8M"])
 ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, fontsize=9)
 ax.set_title("What each policy paid and what it learned (down-left is better)",
              fontsize=17, fontweight="bold")
-fig.savefig(f"{OUT}/regret_tradeoff.png", dpi=160, bbox_inches="tight")
+fig.savefig(f"{OUT}/regret_tradeoff.png", dpi=160, bbox_inches="tight", pad_inches=0.3)
 plt.close(fig)
 
 # ---- fig-payback: payback_curve, % ticks + dollar axis ----------------------
@@ -401,11 +401,11 @@ ax.set(xlabel="cumulative revenue given up to date (% of annual revenue)",
        ylabel=r"identification bought (% of the prior $\lambda_1$ width eliminated)")
 sec = ax.secondary_xaxis("top", functions=(lambda p: p / 100 * DOLLAR_ANCHOR / 1e3,
                                            lambda d: d * 1e3 / DOLLAR_ANCHOR * 100))
-sec.set_xlabel(f"the same, in dollars on a ${DOLLAR_ANCHOR/1e6:.0f}M business ($k/yr)")
+sec.set_xlabel(f"the same, in dollars on a \\${DOLLAR_ANCHOR/1e6:.0f}M business (\\$k/yr)")
 ax.legend(loc="lower right")
 ax.set_title("The payback curve: identification bought per point of revenue given up",
              fontsize=17, fontweight="bold")
-fig.savefig(f"{OUT}/payback_curve.png", dpi=160, bbox_inches="tight")
+fig.savefig(f"{OUT}/payback_curve.png", dpi=160, bbox_inches="tight", pad_inches=0.3)
 plt.close(fig)
 
 # ---- fig-dollars: dollars_payback ------------------------------------------
@@ -417,30 +417,30 @@ axd = axes[0]
 dollars = [float(np.median(RPCT["stationary"][p])) / 100 * DOLLAR_ANCHOR / 1e3 for p in pols]
 axd.bar(np.arange(3), dollars, 0.55, color=[COLORS[p] for p in pols])
 for xi, p, d in zip(range(3), pols, dollars):
-    axd.text(xi, d + 8, f"${d:,.0f}k\n({np.median(RPCT['stationary'][p]):.1f}%)", ha="center",
+    axd.text(xi, d + 8, f"\\${d:,.0f}k\n({np.median(RPCT['stationary'][p]):.1f}%)", ha="center",
              va="bottom", fontsize=8.5, color=COLORS[p], fontweight="bold")
     axd.text(xi, 6, f"{blur[p]:.0f}% blur\nremoved", ha="center", va="bottom",
              fontsize=7.5, color="white")
 axd.set_xticks(np.arange(3))
 axd.set_xticklabels(dnames, fontsize=8.5)
-axd.set_ylabel("annual revenue given up ($k/yr)")
+axd.set_ylabel(r"annual revenue given up (\$k/yr)")
 axd.set_ylim(0, max(dollars) * 1.35)
 rot = float(np.median(RPCT["stationary"]["spread"]))
-axd.set_title(f"What each loop costs on ${DOLLAR_ANCHOR/1e6:.0f}M/yr\n"
+axd.set_title(f"What each loop costs on \\${DOLLAR_ANCHOR/1e6:.0f}M/yr\n"
               f"(constant rotation is off-scale: {rot:.0f}% = "
-              f"${rot/100*DOLLAR_ANCHOR/1e6:.1f}M/yr, never run it)", fontsize=9)
+              f"\\${rot/100*DOLLAR_ANCHOR/1e6:.1f}M/yr, never run it)", fontsize=9)
 axd.spines[["top", "right"]].set_visible(False)
 axr = axes[1]
 scales = [10_000_000, 50_000_000, 200_000_000]
 prem = [premium_pts / 100 * sc / 1e3 for sc in scales]
 axr.bar(np.arange(3), prem, 0.55, color=COLORS["directed 0.10"])
 for xi, pr in zip(range(3), prem):
-    axr.text(xi, pr + max(prem) * 0.02, f"${pr:,.0f}k/yr", ha="center", va="bottom",
+    axr.text(xi, pr + max(prem) * 0.02, f"\\${pr:,.0f}k/yr", ha="center", va="bottom",
              fontsize=9, color=COLORS["directed 0.10"], fontweight="bold")
 axr.set_xticks(np.arange(3))
-axr.set_xticklabels([f"${sc/1e6:.0f}M" for sc in scales])
+axr.set_xticklabels([f"\\${sc/1e6:.0f}M" for sc in scales])
 axr.set_xlabel("annual revenue through the modeled channels")
-axr.set_ylabel("extra cost of directed exploration ($k/yr)")
+axr.set_ylabel(r"extra cost of directed exploration (\$k/yr)")
 axr.set_ylim(0, max(prem) * 1.25)
 axr.set_title(f"The premium to keep learning: {premium_pts:.1f} points of revenue\n"
               f"buys about half the model's blur removed instead of a quarter", fontsize=9)
@@ -462,7 +462,7 @@ sec = ax.secondary_yaxis("right", functions=(lambda s: 100 * s / BUDGET,
                                              lambda p: p / 100 * BUDGET))
 sec.set_ylabel("% of the weekly budget")
 ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=3, fontsize=8)
-fig.savefig(f"{OUT}/gem_spend.png", dpi=150, bbox_inches="tight")
+fig.savefig(f"{OUT}/gem_spend.png", dpi=150, bbox_inches="tight", pad_inches=0.3)
 plt.close(fig)
 
 # ---- fig-earn / fig-shock: cumulative share with a dollar axis --------------
@@ -480,9 +480,9 @@ for w, fname, vline in (("gem", "earn_curve.png", None), ("shock", "shock_trajec
            ylabel="cumulative revenue, % of the oracle to date")
     sec = ax.secondary_yaxis("right", functions=(lambda p: p / 100 * DOLLAR_ANCHOR / 1e6,
                                                  lambda d: d * 1e6 / DOLLAR_ANCHOR * 100))
-    sec.set_ylabel(f"annual run-rate on a ${DOLLAR_ANCHOR/1e6:.0f}M business ($M/yr)")
+    sec.set_ylabel(f"annual run-rate on a \\${DOLLAR_ANCHOR/1e6:.0f}M business (\\$M/yr)")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=3, fontsize=8)
-    fig.savefig(f"{OUT}/{fname}", dpi=150, bbox_inches="tight")
+    fig.savefig(f"{OUT}/{fname}", dpi=150, bbox_inches="tight", pad_inches=0.3)
     plt.close(fig)
 
 # ---- fig-dollars-hard: dollars_bar (gem) ------------------------------------
@@ -493,10 +493,10 @@ ax.bar(range(len(bars)), vals, color=[COLORS[la] for la in bars])
 ax.axhline(0, color="k", lw=0.8)
 ax.set_xticks(range(len(bars)))
 ax.set_xticklabels([f"{la}\n({GLOSS[la]})" for la in bars], rotation=30, ha="right", fontsize=7.5)
-ax.set(ylabel=f"extra annual revenue vs greedy ($M on a ${DOLLAR_ANCHOR/1e6:.0f}M business)")
+ax.set(ylabel=f"extra annual revenue vs greedy (\\$M on a \\${DOLLAR_ANCHOR/1e6:.0f}M business)")
 for i, v in enumerate(vals):
-    ax.text(i, v + 0.2, f"${v:.1f}M", ha="center", fontsize=8)
-fig.savefig(f"{OUT}/dollars_bar.png", dpi=150, bbox_inches="tight")
+    ax.text(i, v + 0.2, f"\\${v:.1f}M", ha="center", fontsize=8)
+fig.savefig(f"{OUT}/dollars_bar.png", dpi=150, bbox_inches="tight", pad_inches=0.3)
 plt.close(fig)
 
 # ================================ write out ==================================
