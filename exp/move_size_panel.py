@@ -128,13 +128,13 @@ lines.append(f"  a one-week-in-ten cadence turns a {cost_pct[int(np.argmin(np.ab
              f"weekly cost into roughly "
              f"{cost_pct[int(np.argmin(np.abs(deltas-0.25*BUDGET)))]/10:.1f}% of annual revenue")
 
-fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(15, 6.6), layout="constrained")
+fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(15, 6.8), layout="constrained")
 ax_l.plot(100 * deltas / BUDGET, gain_n, color="C0", lw=2.2,
           label="what the best move at that size would teach (posterior information gain)")
 ax_cost = ax_l.twinx()
 ax_cost.plot(100 * deltas / BUDGET, cost_pct, color="C3", lw=2.2,
              label="what it would cost that week (posterior-mean revenue given up)")
-ax_cost.set_ylabel("expected revenue given up in an explore week (% of the week)", color="C3")
+ax_cost.set_ylabel("revenue given up that week (% of the week)", color="C3")
 ax_cost.grid(None)
 for frac in (0.10, 0.25):
     ax_l.axvline(100 * frac, color="gray", ls=":")
@@ -146,7 +146,7 @@ ax_l.set_title("how far to move: what a bigger slice teaches, and what it costs\
                "(computed from the model's own posterior, no answer key)", fontsize=12)
 hl, ll = ax_l.get_legend_handles_labels()
 hc, lc = ax_cost.get_legend_handles_labels()
-ax_l.legend(hl + hc, ll + lc, loc="upper center", bbox_to_anchor=(0.5, -0.13), fontsize=9)
+fig.legend(hl + hc, ll + lc, loc="outside lower left", fontsize=9)
 
 # Right panel: the moves the annealed policy actually made. Plotting the gate
 # schedule on its own would be a tautology -- eps_t is a deterministic input, so
@@ -174,17 +174,17 @@ ax_r.text(half * 0.5, ax_r.get_ylim()[1] * 0.94, f"first half: {n_h1} moves",
 ax_r.text(half * 1.5, ax_r.get_ylim()[1] * 0.94, f"second half: {n_h2}",
           ha="center", fontsize=11, color="C4", fontweight="bold")
 ax_r.set(xlabel="week of the closed loop (four-week blocks)",
-         ylabel=f"explore weeks in the block, summed over the {len(runs)} re-runs")
+         ylabel=f"explore weeks per block, all {len(runs)} re-runs")
 ax_r.set_title("how often to move: where the annealed rate actually spent its moves\n"
                f"(front-loaded; every move re-picks its step, and {share_big:.0f}% took the "
                "larger one)", fontsize=12)
-ax_r.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), fontsize=9)
+fig.legend(*ax_r.get_legend_handles_labels(), loc="outside lower right", fontsize=9)
 lines.append(f"annealed realized moves: {n_moves} over {len(runs)} seeds "
              f"({n_h1} in weeks 1-{half}, {n_h2} in weeks {half+1}-{T_WAVES}); "
              f"{share_big:.0f}% took the 25% step")
 fig.suptitle("The two exploration dials: how far to move, and how often",
              fontsize=17, fontweight="bold")
-fig.savefig(f"{OUT}/move_size_annealing.png", dpi=160, bbox_inches="tight", pad_inches=0.3)
+fig.savefig(f"{OUT}/move_size_annealing.png", dpi=160)
 plt.close(fig)
 
 open(f"{NUMDIR}/move_size_panel.txt", "w").write("\n".join(lines))
