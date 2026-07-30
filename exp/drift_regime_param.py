@@ -494,6 +494,39 @@ _menu_env = os.environ.get("POLICY_MENU_JSON", "")
 if _menu_env:
     POLICY_MENU = {k: tuple(v) for k, v in json.loads(_menu_env).items()}
 ACTIVE = ["greedy", "eps-greedy 0.10", "directed 0.10", "ucb k1.5", "ucb k3.0"]
+
+# One colour per intensity variant, so no two plotted policies share a line
+# colour. Keyed on the POLICY_MENU labels (not the bare family names) because
+# the figures plot label-by-label.
+POLICY_COLORS = {
+    "greedy": "C7",
+    "eps-greedy 0.10": "C1",
+    "eps-greedy 0.20": "C8",
+    "eps-greedy 0.40": "C5",
+    "directed 0.10": "C3",
+    "directed 0.20": "C9",
+    "directed 0.40": "C4",
+    "ucb k1.5": "C0",
+    "ucb k3.0": "C6",
+    "spread": "C2",
+}
+_FALLBACK_CYCLE = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"]
+
+
+def policy_color(label):
+    """Stable colour for a policy label, distinct for labels not in the table.
+
+    POLICY_MENU can be overridden via POLICY_MENU_JSON, so unknown labels are
+    assigned deterministically off the label's menu position rather than all
+    collapsing onto one shared fallback colour.
+    """
+    if label in POLICY_COLORS:
+        return POLICY_COLORS[label]
+    unknown = [k for k in POLICY_MENU if k not in POLICY_COLORS]
+    idx = unknown.index(label) if label in unknown else len(unknown)
+    return _FALLBACK_CYCLE[idx % len(_FALLBACK_CYCLE)]
+
+
 CUM_ORACLE = np.cumsum([r_oracle_at(t) for t in range(T_WAVES)])
 GEM_DISCOVERED = 0.10 * BUDGET
 DRIFT_BAND = (max(0, DRIFT_CENTER - DRIFT_WIDTH), min(T_WAVES, DRIFT_CENTER + DRIFT_WIDTH))
@@ -570,15 +603,13 @@ def _shade_drift(ax):
 
 def make_figures(res, ledger):
     import matplotlib.pyplot as plt
-    colors = {"greedy": "C7", "thompson": "C0", "eps-greedy 0.10": "C1",
-              "directed 0.10": "C3", "spread": "C2", "ucb": "C4"}
     waves = np.arange(1, T_WAVES + 1)
 
     # 1) three-act trajectory: cumulative revenue as % of oracle-to-date
     fig, ax = plt.subplots(figsize=(11, 5.5))
     for lbl in ACTIVE:
         share = 100.0 * (1.0 - res[lbl]["cum_regret"] / CUM_ORACLE)
-        ax.plot(waves, share, color=colors.get(lbl, "C8"), label=lbl, lw=2)
+        ax.plot(waves, share, color=policy_color(lbl), label=lbl, lw=2)
     ax.axhline(100, color="gray", ls=":", label="oracle")
     ax.set(xlabel="wave (week of the closed loop)",
            ylabel="cumulative revenue, % of oracle to date")
@@ -597,7 +628,7 @@ def make_figures(res, ledger):
         if lbl == "greedy":
             continue
         extra = (g_cr - res[lbl]["cum_regret"]) * USD_PER_UNIT / 1e6
-        ax.plot(waves, extra, color=colors.get(lbl, "C8"), label=lbl, lw=2)
+        ax.plot(waves, extra, color=policy_color(lbl), label=lbl, lw=2)
     ax.axhline(0, color="k", lw=0.8)
     ax.set(xlabel="wave", ylabel="cumulative extra revenue vs greedy, $M")
     ax.set_title("Exploration pays a premium early, then earns it back as the truth drifts",
@@ -611,7 +642,7 @@ def make_figures(res, ledger):
     fig, ax = plt.subplots(figsize=(11, 5.5))
     for lbl in ACTIVE:
         drift_spend = res[lbl]["spend"][:, DRIFT_CHANNELS].sum(axis=1)
-        ax.plot(waves, drift_spend, color=colors.get(lbl, "C8"), label=lbl, lw=2)
+        ax.plot(waves, drift_spend, color=policy_color(lbl), label=lbl, lw=2)
     ax.set(xlabel="wave", ylabel=f"weekly spend on drifting channels {[CHANNELS[c] for c in DRIFT_CHANNELS]}")
     ax.set_title("Greedy starves the emerging channels; explorers ramp in as they rise",
                  fontsize=13, fontweight="bold")
@@ -732,16 +763,14 @@ def run_sweep(n_seeds):
 
 def _sweep_trajectory_figure(traj_median):
     import matplotlib.pyplot as plt
-    colors = {"greedy": "C7", "thompson": "C0", "eps-greedy 0.10": "C1",
-              "directed 0.10": "C3", "spread": "C2", "ucb": "C4"}
     waves = np.arange(1, T_WAVES + 1)
     fig, ax = plt.subplots(figsize=(11, 5.5))
     for lbl in traj_median:
         m = np.array(traj_median[lbl]["share_median"])
         lo = np.array(traj_median[lbl]["share_q25"])
         hi = np.array(traj_median[lbl]["share_q75"])
-        ax.plot(waves, m, color=colors.get(lbl, "C8"), label=lbl, lw=2)
-        ax.fill_between(waves, lo, hi, color=colors.get(lbl, "C8"), alpha=0.15)
+        ax.plot(waves, m, color=policy_color(lbl), label=lbl, lw=2)
+        ax.fill_between(waves, lo, hi, color=policy_color(lbl), alpha=0.15)
     ax.axhline(100, color="gray", ls=":")
     ax.set(xlabel="wave", ylabel="cumulative revenue, % of oracle to date")
     ax.set_title(f"Smooth-drift trajectory, {N_DRIFT}-channel, median across seeds (IQR band)",
