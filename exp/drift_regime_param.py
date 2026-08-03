@@ -596,9 +596,12 @@ def main():
 
 
 def _shade_drift(ax):
-    ax.axvspan(DRIFT_BAND[0], DRIFT_BAND[1], color="k", alpha=0.05)
-    ax.axvline(DRIFT_CENTER, color="k", ls="--", lw=1.0)
-    ax.text(DRIFT_CENTER + 0.4, ax.get_ylim()[0], "truth drifting", fontsize=9)
+    """The ramp is evaluated at the 0-based wave index t, while the figures label
+    weeks 1..T_WAVES (wave t is week t+1), so the band and its midpoint sit one
+    week later in figure coordinates than in DRIFT_CENTER's own units."""
+    ax.axvspan(DRIFT_BAND[0] + 1, DRIFT_BAND[1] + 1, color="k", alpha=0.05)
+    ax.axvline(DRIFT_CENTER + 1, color="k", ls="--", lw=1.0)
+    ax.text(DRIFT_CENTER + 1.4, ax.get_ylim()[0], "truth drifting", fontsize=9)
 
 
 def make_figures(res, ledger):

@@ -60,7 +60,11 @@ RESULT_DIR = os.environ.get("RESULT_DIR", "/home/appuser/results_shock")
 os.makedirs(RESULT_DIR, exist_ok=True)
 
 # --- shock knobs (tunable so the three-act shape can be dialed in fast) ---
-T_SHOCK = int(os.environ.get("T_SHOCK", "26"))
+T_SHOCK = int(os.environ.get("T_SHOCK", "26"))  # 0-based wave: first post-shock week
+# beta_at() keeps the pre-shock truth while t < T_SHOCK, so waves 0..T_SHOCK-1 are
+# pre-shock. Figures label weeks 1..T_WAVES (wave t is week t+1), so in figure
+# coordinates the truth changes on the boundary just after week T_SHOCK.
+SHOCK_EDGE = T_SHOCK + 0.5
 GEM_PRE_MULT = float(os.environ.get("GEM_PRE_MULT", "0.45"))   # modest gem early
 GEM_POST_MULT = float(os.environ.get("GEM_POST_MULT", "1.7"))  # gem surges at shock
 
@@ -487,8 +491,8 @@ def make_figures(res, ledger):
         share = 100.0 * (1.0 - res[lbl]["cum_regret"] / CUM_ORACLE)
         ax.plot(waves, share, color=colors[lbl], label=lbl, lw=2)
     ax.axhline(100, color="gray", ls=":", label="oracle")
-    ax.axvline(T_SHOCK, color="k", ls="--", lw=1.2)
-    ax.text(T_SHOCK + 0.4, ax.get_ylim()[0] + 1, "shock: gem surges", fontsize=10)
+    ax.axvline(SHOCK_EDGE, color="k", ls="--", lw=1.2)
+    ax.text(SHOCK_EDGE + 0.4, ax.get_ylim()[0] + 1, "shock: gem surges", fontsize=10)
     ax.set(xlabel="wave (week of the closed loop)",
            ylabel="cumulative revenue, % of oracle to date")
     ax.set_title("Three acts: greedy leads, explorers overtake, shock, greedy collapses",
@@ -506,8 +510,8 @@ def make_figures(res, ledger):
         extra = (g_cr - res[lbl]["cum_regret"]) * USD_PER_UNIT / 1e6
         ax.plot(waves, extra, color=colors[lbl], label=lbl, lw=2)
     ax.axhline(0, color="k", lw=0.8)
-    ax.axvline(T_SHOCK, color="k", ls="--", lw=1.2)
-    ax.text(T_SHOCK + 0.4, 0, "shock", fontsize=10)
+    ax.axvline(SHOCK_EDGE, color="k", ls="--", lw=1.2)
+    ax.text(SHOCK_EDGE + 0.4, 0, "shock", fontsize=10)
     ax.set(xlabel="wave", ylabel="cumulative extra revenue vs greedy, $M")
     ax.set_title("Exploration pays a premium early, then earns it back after the shock",
                  fontsize=14, fontweight="bold")
@@ -519,7 +523,7 @@ def make_figures(res, ledger):
     fig, ax = plt.subplots(figsize=(11, 5.5))
     for lbl in ACTIVE:
         ax.plot(waves, res[lbl]["spend"][:, GEM], color=colors[lbl], label=lbl, lw=2)
-    ax.axvline(T_SHOCK, color="k", ls="--", lw=1.2)
+    ax.axvline(SHOCK_EDGE, color="k", ls="--", lw=1.2)
     ax.set(xlabel="wave", ylabel=f"weekly spend on the gem ({CHANNELS[GEM]})")
     ax.set_title("Greedy never funds the gem; explorers ramp in and hold through the shock",
                  fontsize=14, fontweight="bold")
@@ -614,8 +618,8 @@ def _sweep_trajectory_figure(traj_median):
         ax.plot(waves, m, color=colors[lbl], label=lbl, lw=2)
         ax.fill_between(waves, lo, hi, color=colors[lbl], alpha=0.15)
     ax.axhline(100, color="gray", ls=":")
-    ax.axvline(T_SHOCK, color="k", ls="--", lw=1.2)
-    ax.text(T_SHOCK + 0.4, ax.get_ylim()[0] + 1, "shock: gem surges", fontsize=10)
+    ax.axvline(SHOCK_EDGE, color="k", ls="--", lw=1.2)
+    ax.text(SHOCK_EDGE + 0.4, ax.get_ylim()[0] + 1, "shock: gem surges", fontsize=10)
     ax.set(xlabel="wave", ylabel="cumulative revenue, % of oracle to date")
     ax.set_title("Three-act trajectory, median across seeds (IQR band)",
                  fontsize=14, fontweight="bold")

@@ -53,6 +53,13 @@ os.makedirs(NUMDIR, exist_ok=True)
 
 DOLLAR_ANCHOR = 50_000_000
 GEM = 2  # the hidden-gem / dark channel index (ch3)
+# The shock world switches the truth on a 0-based wave index: exp/shock_regime.py
+# uses the pre-shock ceiling while t < T_SHOCK, so waves 0..25 are pre-shock and
+# wave 26 is the first post-shock week. Figures here label weeks 1..T, i.e. wave t
+# is week t+1, so the last pre-shock week is 26 and the first post-shock week is 27.
+# The change therefore belongs on the boundary between them, not on week 26 itself.
+T_SHOCK = int(os.environ.get("T_SHOCK", "26"))  # 0-based wave of the first post-shock week
+SHOCK_EDGE = T_SHOCK + 0.5  # same instant in the 1-based week coordinates of the figures
 
 # ---- ONE canonical label set, used by every figure, table and sentence -------
 # The engine's bare keys are the two variants that need disambiguating:
@@ -471,7 +478,8 @@ fig.legend(loc="outside lower center", ncol=3, fontsize=8)
 save(fig, f"{OUT}/gem_spend.png", dpi=150)
 
 # ---- fig-earn / fig-shock: cumulative share with a dollar axis --------------
-for w, fname, vline in (("gem", "earn_curve.png", None), ("shock", "shock_trajectory.png", 26)):
+for w, fname, vline in (("gem", "earn_curve.png", None),
+                        ("shock", "shock_trajectory.png", SHOCK_EDGE)):
     fig, ax = plt.subplots(figsize=(8.0, 4.8))
     for la in NAMES:
         ax.plot(waves, SHARE[w][la], **sty(la))
@@ -479,7 +487,8 @@ for w, fname, vline in (("gem", "earn_curve.png", None), ("shock", "shock_trajec
                label="oracle" + (" (moving)" if w == "shock" else ""))
     if vline:
         ax.axvline(vline, color="k", lw=1.0, alpha=0.5)
-        ax.text(vline + 0.4, ax.get_ylim()[0] + 3, "mid-year shock (wk 26)", fontsize=8,
+        ax.text(vline + 0.4, ax.get_ylim()[0] + 3,
+                f"mid-year shock (after wk {T_SHOCK})", fontsize=8,
                 rotation=90, va="bottom")
     ax.set(xlabel="week of the closed loop",
            ylabel="cumulative revenue (% of oracle to date)")
