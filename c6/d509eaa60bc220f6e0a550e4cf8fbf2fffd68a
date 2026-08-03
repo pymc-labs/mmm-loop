@@ -1,0 +1,27 @@
+exp/drift_regime.py
+  s_acd2ea736ee4aa::t_0730edf1591e8e 559-564
+exp/drift_regime_param.py
+  s_acd2ea736ee4aa::t_4233452a2d71dd 599-604
+exp/shock_regime.py
+  s_acd2ea736ee4aa::t_139449b302e6eb 63-67,494-495,513-514,526,621-622
+exp/check_paper_numbers.py
+  s_acd2ea736ee4aa::t_24cf5840d283d5 21,32-57,96-142
+exp/fleet_report.py
+  s_acd2ea736ee4aa::t_67c551e95ce64e 56-62,481-482,490-491
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "c6d509eaa60bc220f6e0a550e4cf8fbf2fffd68a",
+  "prompts": {},
+  "sessions": {
+    "s_acd2ea736ee4aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ef0d191c-d7aa-4b2b-a72a-e7c826a7f87f",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
