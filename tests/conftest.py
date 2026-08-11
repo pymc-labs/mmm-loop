@@ -102,6 +102,8 @@ def synthetic_runs(stationary_regime: worlds.Regime) -> list[dict[str, dict]]:
             regret = r_oracle - revenue
             explored = rng.random(T_WAVES) < (0.1 if k >= 2 else 0.0)
             u_t = np.where(explored, rng.choice([0.10, 0.25], T_WAVES), 0.0)
+            move = np.full((T_WAVES, 2), -1, dtype=int)
+            move[explored] = rng.integers(0, n_ch, (int(explored.sum()), 2))
             runs[label] = {
                 "spend": rng.uniform(10.0, 200.0, (T_WAVES, n_ch)),
                 "ci_lambda": np.abs(rng.normal(60.0 - 2.0 * k, 5.0, (T_WAVES, n_ch))),
@@ -113,7 +115,7 @@ def synthetic_runs(stationary_regime: worlds.Regime) -> list[dict[str, dict]]:
                 "eps_t": np.full(T_WAVES, 0.10 if k >= 2 else 0.0),
                 "u_t": u_t,
                 "explored": explored,
-                "move": rng.integers(-1, n_ch, (T_WAVES, 2)),
+                "move": move,
                 "x_log": rng.uniform(10.0, 200.0, (T_WAVES, n_ch)),
                 "y_log": rng.normal(100.0, 25.0, (T_WAVES, n_ch)),
             }

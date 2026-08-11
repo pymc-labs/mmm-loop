@@ -1,0 +1,371 @@
+{
+  "meta": {
+    "n_seeds": 20,
+    "waves": 52,
+    "dollar_anchor_usd": 50000000,
+    "prior_width_lambda1": 108.21,
+    "annual_oracle": {
+      "stationary": 40803.1,
+      "gem": 43635.5,
+      "shock": 45809.1
+    },
+    "canonical_names": [
+      "greedy",
+      "thompson matched",
+      "ucb matched",
+      "eps-greedy 0.10",
+      "thompson aggressive",
+      "annealed directed",
+      "directed 0.10",
+      "spread"
+    ],
+    "gem_oracle_spend": 150.0,
+    "move_size_panel": {
+      "history_weeks": 13,
+      "knee_delta": 6.0,
+      "knee_frac_of_budget": 0.01,
+      "steps": {
+        "0.10": {
+          "gain_share_pct": 17.7,
+          "weekly_cost_pct": 1.33
+        },
+        "0.25": {
+          "gain_share_pct": 75.3,
+          "weekly_cost_pct": 13.67
+        }
+      }
+    },
+    "provenance": "8-policy fleet from mmm_loop, 20 seeds x 3 worlds, tune=draws=200; regenerate with 'pixi run report'"
+  },
+  "stationary": {
+    "policies": {
+      "greedy": {
+        "width_med": 79.3,
+        "width_iqr": [
+          75.8,
+          87.2
+        ],
+        "regret_pct_med": 0.82,
+        "dollars_given_up_M": 0.411,
+        "blur_removed_pct": 27.0,
+        "dials": {
+          "explore_rate": 0.0,
+          "large_step_share": null,
+          "eps_mean": 0.0
+        }
+      },
+      "thompson matched": {
+        "width_med": 77.4,
+        "width_iqr": [
+          65.7,
+          83.7
+        ],
+        "regret_pct_med": 0.99,
+        "dollars_given_up_M": 0.496,
+        "blur_removed_pct": 28.0,
+        "dials": {
+          "explore_rate": 0.1067,
+          "large_step_share": 3.6,
+          "eps_mean": 0.1,
+          "moves_total": 111,
+          "moves_first_half": 57,
+          "moves_second_half": 54
+        }
+      },
+      "ucb matched": {
+        "width_med": 72.4,
+        "width_iqr": [
+          67.2,
+          85.1
+        ],
+        "regret_pct_med": 0.89,
+        "dollars_given_up_M": 0.445,
+        "blur_removed_pct": 33.0,
+        "dials": {
+          "explore_rate": 0.1029,
+          "large_step_share": 0.0,
+          "eps_mean": 0.1,
+          "moves_total": 107,
+          "moves_first_half": 54,
+          "moves_second_half": 53
+        }
+      },
+      "eps-greedy 0.10": {
+        "width_med": 68.4,
+        "width_iqr": [
+          57.5,
+          75.9
+        ],
+        "regret_pct_med": 1.02,
+        "dollars_given_up_M": 0.509,
+        "blur_removed_pct": 37.0,
+        "dials": {
+          "explore_rate": 0.1067,
+          "large_step_share": 38.74,
+          "eps_mean": 0.1,
+          "moves_total": 111,
+          "moves_first_half": 57,
+          "moves_second_half": 54
+        }
+      },
+      "thompson aggressive": {
+        "width_med": 58.4,
+        "width_iqr": [
+          54.5,
+          64.9
+        ],
+        "regret_pct_med": 1.36,
+        "dollars_given_up_M": 0.679,
+        "blur_removed_pct": 46.0,
+        "dials": {
+          "explore_rate": 0.0,
+          "large_step_share": null,
+          "eps_mean": 0.0
+        }
+      },
+      "annealed directed": {
+        "width_med": 57.2,
+        "width_iqr": [
+          50.3,
+          72.6
+        ],
+        "regret_pct_med": 1.09,
+        "dollars_given_up_M": 0.544,
+        "blur_removed_pct": 47.0,
+        "dials": {
+          "explore_rate": 0.0808,
+          "large_step_share": 94.05,
+          "eps_mean": 0.08,
+          "moves_total": 84,
+          "moves_first_half": 61,
+          "moves_second_half": 23
+        }
+      },
+      "directed 0.10": {
+        "width_med": 54.6,
+        "width_iqr": [
+          46.6,
+          58.7
+        ],
+        "regret_pct_med": 1.17,
+        "dollars_given_up_M": 0.584,
+        "blur_removed_pct": 50.0,
+        "dials": {
+          "explore_rate": 0.1029,
+          "large_step_share": 97.2,
+          "eps_mean": 0.1,
+          "moves_total": 107,
+          "moves_first_half": 54,
+          "moves_second_half": 53
+        }
+      },
+      "spread": {
+        "width_med": 48.9,
+        "width_iqr": [
+          42.6,
+          55.5
+        ],
+        "regret_pct_med": 16.68,
+        "dollars_given_up_M": 8.342,
+        "blur_removed_pct": 55.0,
+        "dials": {
+          "explore_rate": 0.0,
+          "large_step_share": null,
+          "eps_mean": 0.0
+        }
+      }
+    },
+    "counts": {
+      "directed_tighter_than_eps": 18,
+      "directed_tighter_than_greedy": 19,
+      "eps_tighter_than_greedy": 15,
+      "ucb_tighter_than_greedy": 16,
+      "matched_tighter_than_greedy": 14,
+      "annealed_tighter_than_greedy": 19,
+      "directed_tighter_than_matched": 18,
+      "annealed_tighter_than_directed": 9,
+      "annealed_cheaper_than_directed": 17,
+      "ucb_cheaper_than_greedy": 4,
+      "matched_earns_more_than_directed": 15,
+      "aggressive_earns_more_than_eps": 1,
+      "aggressive_earns_more_than_directed": 5,
+      "directed_family_sharpest_of_active": 14,
+      "greedy_blurriest_of_active": 8
+    },
+    "pcts": {
+      "directed_vs_eps_pct_tighter": 21.0,
+      "directed_vs_greedy_pct_tighter": 31.0,
+      "directed_vs_matched_pct_tighter": 31.0,
+      "spread_vs_greedy_pct_tighter": 35.0
+    },
+    "premium_pts_directed_vs_greedy": 0.35,
+    "premium_usd_50M": 173053,
+    "payback_year_end": {
+      "greedy": [
+        0.82,
+        27.0
+      ],
+      "directed 0.10": [
+        1.17,
+        50.0
+      ]
+    },
+    "payback_year_end_usd_k": {
+      "greedy": 411,
+      "directed 0.10": 584
+    },
+    "decision_ok_worst_pct": 100.0,
+    "aimed": {
+      "eps-greedy 0.10": {
+        "explore_weeks": 111,
+        "into_dark_pct": 14,
+        "bend_band_pct": 53
+      },
+      "directed 0.10": {
+        "explore_weeks": 107,
+        "into_dark_pct": 36,
+        "bend_band_pct": 9
+      }
+    }
+  },
+  "gem": {
+    "policies": {
+      "greedy": {
+        "regret_pct_med": 33.57,
+        "extra_M_vs_greedy": 0.0,
+        "beats_greedy": 0,
+        "width_med": 95.6,
+        "final_share_pct": 66.4
+      },
+      "thompson matched": {
+        "regret_pct_med": 13.73,
+        "extra_M_vs_greedy": 9.91,
+        "beats_greedy": 17,
+        "width_med": 74.4,
+        "final_share_pct": 86.3
+      },
+      "ucb matched": {
+        "regret_pct_med": 3.37,
+        "extra_M_vs_greedy": 15.1,
+        "beats_greedy": 19,
+        "width_med": 75.1,
+        "final_share_pct": 96.6
+      },
+      "eps-greedy 0.10": {
+        "regret_pct_med": 32.84,
+        "extra_M_vs_greedy": 1.07,
+        "beats_greedy": 14,
+        "width_med": 76.1,
+        "final_share_pct": 67.2
+      },
+      "thompson aggressive": {
+        "regret_pct_med": 2.97,
+        "extra_M_vs_greedy": 15.3,
+        "beats_greedy": 20,
+        "width_med": 72.3,
+        "final_share_pct": 97.0
+      },
+      "annealed directed": {
+        "regret_pct_med": 2.87,
+        "extra_M_vs_greedy": 15.27,
+        "beats_greedy": 20,
+        "width_med": 66.2,
+        "final_share_pct": 97.1
+      },
+      "directed 0.10": {
+        "regret_pct_med": 3.46,
+        "extra_M_vs_greedy": 15.03,
+        "beats_greedy": 19,
+        "width_med": 60.5,
+        "final_share_pct": 96.5
+      },
+      "spread": {
+        "regret_pct_med": 10.48,
+        "extra_M_vs_greedy": 11.54,
+        "beats_greedy": 20,
+        "width_med": 57.4,
+        "final_share_pct": 89.5
+      }
+    },
+    "funds_gem": {
+      "greedy": 0,
+      "thompson matched": 15,
+      "ucb matched": 19,
+      "eps-greedy 0.10": 10,
+      "thompson aggressive": 20,
+      "annealed directed": 20,
+      "directed 0.10": 19,
+      "spread": 20
+    }
+  },
+  "shock": {
+    "policies": {
+      "greedy": {
+        "regret_pct_med": 36.72,
+        "extra_M_vs_greedy": 0.0,
+        "beats_greedy": 0,
+        "width_med": 94.3,
+        "final_share_pct": 63.3
+      },
+      "thompson matched": {
+        "regret_pct_med": 8.79,
+        "extra_M_vs_greedy": 13.97,
+        "beats_greedy": 18,
+        "width_med": 62.1,
+        "final_share_pct": 91.2
+      },
+      "ucb matched": {
+        "regret_pct_med": 8.66,
+        "extra_M_vs_greedy": 14.76,
+        "beats_greedy": 19,
+        "width_med": 57.7,
+        "final_share_pct": 91.3
+      },
+      "eps-greedy 0.10": {
+        "regret_pct_med": 25.08,
+        "extra_M_vs_greedy": 6.55,
+        "beats_greedy": 16,
+        "width_med": 72.3,
+        "final_share_pct": 74.9
+      },
+      "thompson aggressive": {
+        "regret_pct_med": 7.12,
+        "extra_M_vs_greedy": 14.77,
+        "beats_greedy": 20,
+        "width_med": 58.6,
+        "final_share_pct": 92.9
+      },
+      "annealed directed": {
+        "regret_pct_med": 13.23,
+        "extra_M_vs_greedy": 11.74,
+        "beats_greedy": 20,
+        "width_med": 56.2,
+        "final_share_pct": 86.8
+      },
+      "directed 0.10": {
+        "regret_pct_med": 12.06,
+        "extra_M_vs_greedy": 12.31,
+        "beats_greedy": 19,
+        "width_med": 51.2,
+        "final_share_pct": 87.9
+      },
+      "spread": {
+        "regret_pct_med": 12.15,
+        "extra_M_vs_greedy": 12.29,
+        "beats_greedy": 20,
+        "width_med": 54.0,
+        "final_share_pct": 87.9
+      }
+    },
+    "funds_gem": {
+      "greedy": 0,
+      "thompson matched": 16,
+      "ucb matched": 19,
+      "eps-greedy 0.10": 11,
+      "thompson aggressive": 20,
+      "annealed directed": 20,
+      "directed 0.10": 19,
+      "spread": 20
+    }
+  }
+}

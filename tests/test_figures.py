@@ -1,0 +1,129 @@
+"""Tests of the figure generators and the clip-detecting saver."""
+
+import matplotlib.figure
+import matplotlib.pyplot as plt
+import numpy as np
+import pytest
+
+from mmm_loop import evaluate, figures
+from mmm_loop.constants import PRIOR_WIDTH_LAMBDA1_RECORDED
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _style():
+    figures.style()
+
+
+@pytest.fixture(scope="module")
+def stat_synthetic(synthetic_runs, stationary_regime) -> evaluate.StationaryReduction:
+    return evaluate.reduce_stationary(
+        synthetic_runs, stationary_regime, prior_width=PRIOR_WIDTH_LAMBDA1_RECORDED
+    )
+
+
+@pytest.fixture(scope="module")
+def gem_synthetic(synthetic_runs, gem_regime) -> evaluate.RegimeReduction:
+    return evaluate.reduce_regime(synthetic_runs, gem_regime)
+
+
+@pytest.fixture(scope="module")
+def shock_synthetic(
+    stationary_regime, shock_regime, synthetic_runs
+) -> evaluate.RegimeReduction:
+    # Synthetic records lack the logged oracle; add a plausible moving path.
+    seeds = []
+    for runs in synthetic_runs:
+        seed_runs = {}
+        for la, rec in runs.items():
+            rec = dict(rec)
+            rec["oracle"] = np.where(
+                np.arange(52) < 26,
+                shock_regime.oracle_pre[1],
+                shock_regime.oracle_post[1],
+            )
+            seed_runs[la] = rec
+        seeds.append(seed_runs)
+    return evaluate.reduce_regime(seeds, shock_regime)
+
+
+@pytest.fixture(scope="module")
+def panel_synthetic(eta_draws_synthetic, stationary_regime) -> evaluate.MoveSizePanel:
+    return evaluate.move_size_curves(eta_draws_synthetic, stationary_regime)
+
+
+def test_paper_figure_roster() -> None:
+    assert len(figures.PAPER_FIGURES) == 14
+    assert set(figures.COLORS) == set(evaluate.NAMES)
+    assert set(figures.GLOSS) == set(evaluate.NAMES)
+
+
+def test_stationary_paper_figures(
+    stat_synthetic, panel_synthetic, stationary_regime
+) -> None:
+    for fig in (
+        figures.saturation_curves(stationary_regime),
+        figures.policy_comparison(stat_synthetic),
+        figures.aimed_vs_unaimed(stat_synthetic, stationary_regime),
+        figures.regret_tradeoff(stat_synthetic),
+        figures.payback_curve(stat_synthetic),
+        figures.dollars_payback(stat_synthetic),
+        figures.move_size_annealing(stat_synthetic, panel_synthetic, stationary_regime),
+    ):
+        assert isinstance(fig, matplotlib.figure.Figure)
+        plt.close(fig)
+
+
+def test_regime_paper_figures(
+    gem_synthetic, shock_synthetic, gem_regime, shock_regime
+) -> None:
+    for fig in (
+        figures.gem_spend(gem_synthetic, gem_regime),
+        figures.earn_curve(gem_synthetic),
+        figures.dollars_bar(gem_synthetic),
+        figures.shock_trajectory(shock_synthetic, shock_regime),
+    ):
+        assert isinstance(fig, matplotlib.figure.Figure)
+        plt.close(fig)
+
+
+def test_appendix_figures(stationary_regime, eta_draws_synthetic) -> None:
+    for fig in (
+        figures.curve_probe_schematic(),
+        figures.informativeness(stationary_regime, eta_draws_synthetic),
+        figures.learning_band_collapse(stationary_regime),
+    ):
+        assert isinstance(fig, matplotlib.figure.Figure)
+        plt.close(fig)
+
+
+def test_notebook_figures(
+    stationary_regime, gem_regime, shock_regime, synthetic_runs
+) -> None:
+    demo = {la: synthetic_runs[0][la] for la in ("greedy", "directed 0.10")}
+    for fig in (
+        figures.prior_vs_truth(stationary_regime),
+        figures.measurement_decay(demo, PRIOR_WIDTH_LAMBDA1_RECORDED),
+        figures.optimizer_vs_oracle([100.0] * 6, stationary_regime),
+        figures.shock_schedule(shock_regime),
+        figures.demo_gem_spend(demo, gem_regime),
+    ):
+        assert isinstance(fig, matplotlib.figure.Figure)
+        plt.close(fig)
+
+
+class TestSaveFigure:
+    def test_saves_clean_figure(self, tmp_path) -> None:
+        fig, ax = plt.subplots(figsize=(6, 4))
+        ax.plot([0, 1], [0, 1])
+        ax.set_xlabel("x")
+        out = tmp_path / "clean.png"
+        figures.save_figure(fig, out)
+        assert out.is_file()
+
+    def test_rejects_clipped_label(self, tmp_path) -> None:
+        fig, ax = plt.subplots(figsize=(3, 2))
+        ax.plot([0, 1], [0, 1])
+        ax.set_ylabel("a label far longer than this tiny figure is tall " * 4)
+        with pytest.raises(RuntimeError, match="do not fit"):
+            figures.save_figure(fig, tmp_path / "clipped.png")
+        assert not (tmp_path / "clipped.png").exists()
