@@ -52,7 +52,7 @@ def test_writes_every_paper_figure(report_out) -> None:
 def test_prior_width_defaults_to_recorded(report_out) -> None:
     _, numbers = report_out
     payload = json.loads((numbers / "fleet_numbers.json").read_text())
-    assert payload["meta"]["prior_width_lambda1"] == 108.21
+    assert payload["meta"]["prior_width_lambda1"] == 112.87
 
 
 def test_missing_frozen_draws_is_a_clear_error(tmp_path) -> None:

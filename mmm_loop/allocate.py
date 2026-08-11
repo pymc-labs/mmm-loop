@@ -10,7 +10,10 @@ with the analytic jacobian from the shared component graph. Because S-shaped
 channels (:math:`\\alpha > 1`) create disjoint basins (a channel below its
 threshold looks locally worthless), the solver runs a small start battery on
 multi-start waves: warm start, fair share, S-channels defunded, and S-channels
-funded just past their half-saturation.
+funded just past their half-saturation. Truth-side oracle solves additionally
+bracket every defund-subset basin of the S-channels (``oracle_battery=True``),
+because the global optimum can defund one S-channel while funding another;
+policy-side solves keep the small battery so committed trajectories are stable.
 
 References
 ----------
@@ -45,6 +48,7 @@ def slsqp_allocate(
     warm: NDArray[np.float64] | None = None,
     multi_start: bool = False,
     maxiter: int = 50,
+    oracle_battery: bool = False,
 ) -> tuple[NDArray[np.float64], np.floating]:
     """One-shot allocation: argmax of the posterior-mean steady-state response.
 
@@ -62,6 +66,14 @@ def slsqp_allocate(
         when ``warm`` is None.
     maxiter : int, default 50
         SLSQP iteration cap per start.
+    oracle_battery : bool, default False
+        Additionally bracket every defund-subset basin of the S-channels.
+        With more than one S-shaped channel the profitable basin can defund
+        one S-channel while funding another (its average return sits below
+        the water level even where its marginal return matches), and the
+        small battery's all-or-none S-channel starts never enter that basin.
+        Truth-side oracle solves must pass True; policy-side solves must NOT,
+        so that committed fleet trajectories stay byte-identical.
 
     Returns
     -------
@@ -105,6 +117,20 @@ def slsqp_allocate(
                     s_curve, 0.0, 1.0 / max(1, (~s_curve).sum())
                 )
                 starts.append(np.clip(high, s_min, budget))
+            if oracle_battery:
+                # mixed basins: defund each proper subset of the S-channels,
+                # fund the remaining S-channels just past half-saturation, and
+                # spread the rest over the concave channels
+                s_idx = np.flatnonzero(s_curve)
+                concave_share = np.where(~s_curve, 1.0 / max(1, (~s_curve).sum()), 0.0)
+                for bits in range(1, 2 ** len(s_idx) - 1):
+                    defund = np.zeros(n, dtype=bool)
+                    defund[s_idx] = [bool(bits >> i & 1) for i in range(len(s_idx))]
+                    mixed = np.where(s_curve & ~defund, 1.2 * lam, 0.0)
+                    rest = budget - mixed.sum()
+                    if rest <= 0:
+                        continue
+                    starts.append(np.clip(mixed + rest * concave_share, s_min, budget))
     # A solve that exits unsuccessfully can report a lower objective while
     # violating the budget constraint, so successful exits outrank failed ones;
     # failed solves are a fallback only, and only when their constraint holds.
@@ -135,17 +161,32 @@ def slsqp_allocate(
     return best.x, -best.fun
 
 
-def oracle_allocation(world: World) -> tuple[NDArray[np.float64], np.floating]:
+def oracle_allocation(
+    world: World, beta: NDArray[np.float64] | None = None
+) -> tuple[NDArray[np.float64], np.floating]:
     """Oracle allocation and revenue under the true parameters.
 
     Parameters
     ----------
     world : World
         The world whose truth to optimize against.
+    beta : numpy.ndarray, optional
+        True-ceiling override. A shocked regime never runs at ``world.beta``
+        (its truth is ``beta_pre`` before the shock and ``beta_post`` after),
+        so for shocked regimes pass ``regime.beta_at(t)`` here, or use
+        ``regime.oracle_at(t)`` directly; the default is only meaningful for
+        static worlds.
 
     Returns
     -------
     tuple
-        ``(s_oracle, r_oracle)`` from a full multi-start solve.
+        ``(s_oracle, r_oracle)`` from a full multi-start solve with the
+        oracle battery.
     """
-    return slsqp_allocate(world.eta_true, world.budget, multi_start=True, maxiter=200)
+    if beta is None:
+        eta = world.eta_true
+    else:
+        eta = np.stack([np.log(beta), np.log(world.alpha), np.log(world.lam)], axis=-1)
+    return slsqp_allocate(
+        eta, world.budget, multi_start=True, maxiter=200, oracle_battery=True
+    )

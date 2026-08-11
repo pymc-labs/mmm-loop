@@ -21,7 +21,12 @@ BUDGET = 600.0
 """Weekly media budget in spend units (1 unit is roughly $1.6k on the paper's $50M anchor)."""
 
 SIGMA_OBS = 25.0
-"""Observation noise standard deviation of weekly revenue, in revenue units."""
+"""Observation noise standard deviation of weekly PER-CHANNEL revenue.
+
+In revenue units; the loop draws one independent ``Normal(0, SIGMA_OBS)``
+per channel per week, so the implied aggregate-revenue noise is
+``SIGMA_OBS * sqrt(n_channels)``.
+"""
 
 T_WAVES = 52
 """Number of weekly decision waves in one simulated year."""
@@ -45,7 +50,13 @@ TRANSFER_STEP_FRACS = (0.10, 0.25)
 """Budget-neutral transfer step sizes offered to gated policies, as budget fractions."""
 
 MULTI_START_WAVES = frozenset({0, 13, 26, 39})
-"""Waves on which the allocator runs its full multi-start basin battery."""
+"""Waves on which the allocator runs its full multi-start basin battery.
+
+Note this quarterly grid contains wave 26, the shock regime's default
+``t_shock``: the plan gets its full basin battery on exactly the wave the
+truth jumps. Moving the shock off a quarter boundary changes the allocator's
+search quality at the shock and would confound a shock-timing comparison.
+"""
 
 SIGMA_MASKED = 1e6
 """Likelihood sigma used to mask not-yet-observed waves out of the refit model."""
@@ -74,18 +85,25 @@ SWEEP_CHAINS = 4
 N_SWEEP_SEEDS = 20
 """Number of replications per world in the fleet sweep."""
 
-GEM_DISCOVERED_FRAC = 0.10
-"""Terminal gem spend above this budget fraction counts as having found the gem."""
+GEM_FUNDED_MEAN_FRAC = 0.02
+"""Wave-mean gem spend above this budget fraction counts as funding the gem.
+
+The reducer's ``funds_gem`` criterion: mean weekly gem spend over the year
+above ``GEM_FUNDED_MEAN_FRAC * BUDGET`` (12 units on the 600 budget). The
+paper's "N of 20 runs" gem-funding counts are insensitive to this threshold
+anywhere between 2% and 15% of the budget.
+"""
 
 PRIOR_WIDTH_LAMBDA1_RECORDED = 108.21
-"""Recorded prior :math:`94\\%` width of ``lambda_1`` used by the fleet report.
+"""Historical MCMC estimate of the prior :math:`94\\%` width of ``lambda_1``.
 
 Measured once on the fleet box from a ``tune = draws = 200``, 4-chain prior fit
-at seed 1000 (a Monte Carlo estimate with roughly :math:`\\pm 5\\%` standard
-error, not an exact quantity). It is frozen here because the committed
-``data/fleet/fleet_numbers.json`` and the paper's blur-removed percentages are
-derived from this exact value; recomputing it is opt-in via
-``python -m mmm_loop.report --recompute-prior-width``.
+at seed 1000: a Monte Carlo estimate with roughly :math:`\\pm 5\\%` standard
+error, and about :math:`4\\%` below the exact lognormal closed form (112.87,
+``Regime.prior_width_lambda1``) that the report now uses as the blur-removed
+denominator. Kept only as provenance for artifacts produced before the switch;
+``python -m mmm_loop.report --recompute-prior-width`` re-measures the MCMC
+estimate as a cross-check.
 """
 
 

@@ -20,10 +20,11 @@ greedy loop's 13-week history at seed ``MOVE_SIZE_SEED``; MCMC is
 platform-sensitive, so the draws are frozen like the fleet itself and the
 default report runs no MCMC at all). ``--refit-move-size`` re-measures the
 panel and rewrites the frozen draws. The prior width of ``lambda_1`` defaults
-to the recorded ``PRIOR_WIDTH_LAMBDA1_RECORDED`` (the value the committed
-artifacts and the paper are anchored to); ``--recompute-prior-width``
-re-measures it with a fresh MCMC prior fit (a Monte Carlo estimate, so expect
-small shifts).
+to the exact lognormal closed form (``Regime.prior_width_lambda1``), which
+anchors every blur-removed percentage; ``--recompute-prior-width`` measures
+the same quantity with a fresh MCMC prior fit as a cross-check (a Monte Carlo
+estimate, so expect small shifts; the historical recorded estimate is
+``PRIOR_WIDTH_LAMBDA1_RECORDED``).
 """
 
 import argparse
@@ -151,13 +152,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--prior-width",
         type=float,
-        default=PRIOR_WIDTH_LAMBDA1_RECORDED,
-        help="prior 94%% width of lambda_1 (default: the recorded value)",
+        default=None,
+        help="prior 94%% width of lambda_1 (default: the exact closed form)",
     )
     parser.add_argument(
         "--recompute-prior-width",
         action="store_true",
-        help="re-measure the prior width with a fresh MCMC prior fit",
+        help="cross-check the prior width with a fresh MCMC prior fit",
     )
     args = parser.parse_args(argv)
 
@@ -168,13 +169,16 @@ def main(argv: list[str] | None = None) -> int:
     shock_regime = worlds.shock()
 
     prior_width = args.prior_width
+    if prior_width is None:
+        prior_width = stationary_regime.prior_width_lambda1
     if args.recompute_prior_width:
         from mmm_loop.estimate import prior_width_lambda1
 
         prior_width = prior_width_lambda1(stationary_regime)
         print(
             f"recomputed prior width on lambda_1: {prior_width:.2f} "
-            f"(recorded: {PRIOR_WIDTH_LAMBDA1_RECORDED})",
+            f"(exact closed form: {stationary_regime.prior_width_lambda1:.2f}, "
+            f"recorded MCMC estimate: {PRIOR_WIDTH_LAMBDA1_RECORDED})",
             flush=True,
         )
 

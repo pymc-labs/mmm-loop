@@ -28,6 +28,15 @@ where :math:`h` is the unit-ceiling Hill response. A channel with target zero
 takes its ceiling from ``betas_direct`` instead, set so its maximal marginal
 ROAS stays below :math:`\\mu^*` and complementary slackness parks it at zero.
 
+The KKT construction enforces only the FIRST-ORDER conditions, so the targets
+are a stationary point of the oracle problem but not necessarily its global
+optimum: an S-shaped channel (:math:`\\alpha > 1`) funded below the level where
+its average return matches :math:`\\mu^*` is worth defunding entirely even
+though its marginal return matches. The stationary world's targets are
+globally optimal; the gem and shock worlds' are not (their true oracle defunds
+the last S-channel and reallocates), which is why ``oracle_pre``/``oracle_post``
+solve with the oracle battery rather than trusting the targets.
+
 References
 ----------
 .. [1] ``docs/simulation_design.md``, sections 2 and 3, for the world design.
@@ -41,7 +50,7 @@ from functools import cached_property
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from mmm_loop.constants import BUDGET, L_ADSTOCK, PRIOR_SD, SIGMA_OBS, T_WAVES
+from mmm_loop.constants import BUDGET, L_ADSTOCK, PRIOR_SD, SIGMA_OBS, T_WAVES, Z94
 
 GEM_CHANNEL = 2
 """Index of ch3: the never-probed channel in every regime (the gem where it is secretly strong)."""
@@ -199,7 +208,11 @@ class Regime:
         from mmm_loop.allocate import slsqp_allocate
 
         s, r = slsqp_allocate(
-            self.eta_true_at(0), self.world.budget, multi_start=True, maxiter=200
+            self.eta_true_at(0),
+            self.world.budget,
+            multi_start=True,
+            maxiter=200,
+            oracle_battery=True,
         )
         return s, float(r)
 
@@ -215,6 +228,7 @@ class Regime:
             self.world.budget,
             multi_start=True,
             maxiter=200,
+            oracle_battery=True,
         )
         return s, float(r)
 
@@ -241,6 +255,21 @@ class Regime:
         if self.burn_in_at_prior_mean:
             return np.tile(self.s_prior_mean, (L_ADSTOCK + 1, 1))
         return np.full((L_ADSTOCK + 1, n_ch), self.world.budget / n_ch)
+
+    @property
+    def prior_width_lambda1(self) -> float:
+        """Exact prior :math:`94\\%` central-interval width of ``lambda_1``.
+
+        The lognormal closed form :math:`2 e^{m} \\sinh(z s)` for the flagship
+        channel (the same formula as
+        :func:`mmm_loop.estimate.ci_width_lambda_prior`, kept here so the
+        report needs no PyMC import). This is the blur-removed denominator;
+        the recorded MCMC estimate ``PRIOR_WIDTH_LAMBDA1_RECORDED`` sits about
+        :math:`4\\%` below it and is kept only as provenance.
+        """
+        m = float(self.prior.m0[0, 2])
+        s = float(self.prior.sd[0, 2])
+        return float(np.exp(m + Z94 * s) - np.exp(m - Z94 * s))
 
     @property
     def annual_oracle_units(self) -> float:
@@ -450,7 +479,9 @@ def gem() -> Regime:
     """The trapped-greedy regime: a hidden gem behind a wrong-and-wide prior.
 
     One channel (ch3, the gem) is truly the most efficient: concave, low
-    half-saturation, high ceiling, a quarter of the oracle budget. The prior
+    half-saturation, high ceiling, just over a quarter of the oracle budget
+    (the calibration targets put it at 150 of 600, and the certified global
+    oracle reallocates to about 161 by defunding the last S-channel). The prior
     believes it weak and expensive, with widened uncertainty, and the adstock
     burn-in is seeded at the prior-mean allocation, so greedy funds the gem at
     roughly zero, never observes it, and never self-corrects.
@@ -533,7 +564,10 @@ def calibration_report(regime: Regime) -> dict[str, float]:
     dict of str to float
         Oracle and prior-mean gem spends, the trap thresholds, oracle wave
         revenue (pre and post where the regime shocks), and the true versus
-        believed gem ceiling.
+        believed gem ceiling. The funded/parked thresholds here are notebook
+        narrative levels for the ORACLE's gem spend; the reducer's per-run
+        gem-funding criterion is the separate
+        ``constants.GEM_FUNDED_MEAN_FRAC`` (wave-mean spend of a policy).
     """
     gem_ch = regime.gem_channel
     report = {

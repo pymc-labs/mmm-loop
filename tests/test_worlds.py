@@ -140,8 +140,8 @@ def test_annual_oracle_units(
 ) -> None:
     # The fleet report's recorded dollar anchors, one per world.
     assert stationary_regime.annual_oracle_units == pytest.approx(40803.1, abs=0.5)
-    assert gem_regime.annual_oracle_units == pytest.approx(43635.5, abs=0.5)
-    assert shock_regime.annual_oracle_units == pytest.approx(45809.1, abs=0.5)
+    assert gem_regime.annual_oracle_units == pytest.approx(43880.3, abs=0.5)
+    assert shock_regime.annual_oracle_units == pytest.approx(45848.0, abs=0.5)
     assert shock_regime.annual_oracle_units == pytest.approx(
         26 * shock_regime.oracle_pre[1] + (T_WAVES - 26) * shock_regime.oracle_post[1]
     )

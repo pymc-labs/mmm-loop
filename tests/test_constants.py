@@ -25,7 +25,7 @@ def test_frozen_values() -> None:
     assert constants.SWEEP_DRAWS == 200
     assert constants.SWEEP_CHAINS == 4
     assert constants.N_SWEEP_SEEDS == 20
-    assert constants.GEM_DISCOVERED_FRAC == 0.10
+    assert constants.GEM_FUNDED_MEAN_FRAC == 0.02
     assert constants.PRIOR_WIDTH_LAMBDA1_RECORDED == 108.21
 
 

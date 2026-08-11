@@ -749,6 +749,7 @@ def dollars_bar(red: RegimeReduction) -> matplotlib.figure.Figure:
         [f"{la}\n({GLOSS[la]})" for la in bars], rotation=30, ha="right", fontsize=7.5
     )
     ax.set(ylabel=r"extra annual revenue vs greedy (\$M/yr)")
+    ax.set_ylim(top=max(vals) * 1.12)  # headroom for the value labels
     for i, v in enumerate(vals):
         ax.text(i, v + 0.2, f"\\${v:.1f}M", ha="center", fontsize=8)
     return fig

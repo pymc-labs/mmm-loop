@@ -29,7 +29,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from mmm_loop.artifacts import canonicalize
-from mmm_loop.constants import ANNUAL_REVENUE_USD
+from mmm_loop.constants import ANNUAL_REVENUE_USD, GEM_FUNDED_MEAN_FRAC
 from mmm_loop.explore import ANNEAL_STEP_U
 from mmm_loop.response import hill
 from mmm_loop.worlds import Regime
@@ -112,20 +112,23 @@ def _canonical(runs: list[dict[str, dict]]) -> list[dict[str, dict]]:
 
 
 def oracle_path(runs: list[dict[str, dict]], regime: Regime) -> NDArray[np.float64]:
-    """Per-wave oracle revenue of a world, from its own run records.
+    """Per-wave oracle revenue of a world, from the regime's certified oracle.
 
-    Moving-truth (shock) worlds read the logged ``oracle`` array; static
-    worlds reconstruct the constant path from the identity
-    ``sum(revenue) + cum_regret[-1] == T * oracle``. Fresh runs log the
-    oracle for every regime, but the static worlds of the committed fleet
-    tarball predate that key, so the reconstruction branch stays.
+    Built from ``regime.oracle_at`` rather than from the stored ``regret`` /
+    ``cum_regret`` / ``oracle`` arrays: the committed fleet tarball predates
+    the oracle start-battery fix, so its stored oracle-side arrays embed a
+    suboptimal (locally optimal) gem/shock oracle. Every reduction therefore
+    recomputes regret from the stored ``revenue`` (the noiseless realized
+    response, which is oracle-free) against this path; see
+    :func:`_cum_regret`.
 
     Parameters
     ----------
     runs : list of dict
-        The world's per-seed records (bare or canonical labels).
+        The world's per-seed records (bare or canonical labels); used only
+        for the wave count.
     regime : Regime
-        Distinguishes moving-truth worlds.
+        Supplies the (possibly moving) oracle.
 
     Returns
     -------
@@ -136,10 +139,26 @@ def oracle_path(runs: list[dict[str, dict]], regime: Regime) -> NDArray[np.float
     if r0 is None:
         raise ValueError("oracle_path needs the greedy record of the first seed")
     t = int(np.asarray(r0["revenue"]).shape[0])
-    if regime.t_shock is not None:
-        return np.asarray(r0["oracle"], dtype=float)
-    total = float(np.sum(r0["revenue"])) + float(np.asarray(r0["cum_regret"])[-1])
-    return np.full(t, total / t)
+    return np.array([regime.oracle_at(w)[1] for w in range(t)])
+
+
+def _cum_regret(
+    seeds: list[dict[str, dict]], oracle: NDArray[np.float64]
+) -> dict[str, NDArray[np.float64]]:
+    """Per-seed cumulative-regret paths recomputed against the regime oracle.
+
+    ``cumsum(oracle - revenue)`` reproduces the loop's stored ``cum_regret``
+    exactly (to 1e-10 across the whole committed fleet) whenever the oracle
+    matches the one the loop ran with, and corrects it when the stored arrays
+    embed a stale oracle. ``decision_ok`` is the one stored oracle-derived
+    array that cannot be recomputed this way (the reported plan is not in the
+    records); it is only ever quoted for the stationary world, whose oracle
+    the battery fix provably does not change.
+    """
+    return {
+        la: np.stack([np.cumsum(oracle - np.asarray(r[la]["revenue"])) for r in seeds])
+        for la in NAMES
+    }
 
 
 def _per_seed(runs: list[dict[str, dict]], extract) -> dict[str, NDArray[np.float64]]:
@@ -170,8 +189,8 @@ def reduce_stationary(
         figure's landing positions).
     prior_width : float
         The prior :math:`94\\%` width of ``lambda_1`` anchoring the
-        blur-removed axis (use the recorded
-        ``PRIOR_WIDTH_LAMBDA1_RECORDED``).
+        blur-removed axis (use the exact closed form,
+        ``regime.prior_width_lambda1``).
 
     Returns
     -------
@@ -183,7 +202,8 @@ def reduce_stationary(
     annual = float(oracle.sum())
     t_waves = len(oracle)
     width = _per_seed(seeds, lambda r: r["ci_lambda"][-1, 0])
-    regret = _per_seed(seeds, lambda r: float(np.asarray(r["cum_regret"])[-1]))
+    cum = _cum_regret(seeds, oracle)
+    regret = {la: cum[la][:, -1] for la in NAMES}
     rpct = {la: 100.0 * regret[la] / annual for la in NAMES}
     extra_m = _dollars(regret, annual)
     width_traj = {
@@ -266,7 +286,7 @@ def reduce_stationary(
 
     payback = {}
     for la in ("greedy", "directed 0.10"):
-        xs = np.stack([100.0 * np.asarray(r[la]["cum_regret"]) / annual for r in seeds])
+        xs = 100.0 * cum[la] / annual
         ys = np.stack(
             [100.0 * (1.0 - r[la]["ci_lambda"][:, 0] / prior_width) for r in seeds]
         )
@@ -274,7 +294,9 @@ def reduce_stationary(
     blur = {
         la: float(np.median(100.0 * (1.0 - width[la] / prior_width))) for la in NAMES
     }
-    premium_pts = float(np.median(rpct["directed 0.10"]) - np.median(rpct["greedy"]))
+    # Paired per-seed median, the same convention as _dollars and the gem/shock
+    # extra_M_vs_greedy figures (all policies share a seed's noise stream).
+    premium_pts = float(np.median(rpct["directed 0.10"] - rpct["greedy"]))
     ok_min = min(
         float(r[la]["decision_ok"].mean())
         for la in ACTIVE
@@ -339,7 +361,8 @@ def reduce_regime(runs: list[dict[str, dict]], regime: Regime) -> RegimeReductio
     gem_ch = regime.gem_channel
     budget = regime.world.budget
     width = _per_seed(seeds, lambda r: r["ci_lambda"][-1, 0])
-    regret = _per_seed(seeds, lambda r: float(np.asarray(r["cum_regret"])[-1]))
+    cum = _cum_regret(seeds, oracle)
+    regret = {la: cum[la][:, -1] for la in NAMES}
     rpct = {la: 100.0 * regret[la] / annual for la in NAMES}
     extra_m = _dollars(regret, annual)
     gem_spend_med = {
@@ -365,7 +388,7 @@ def reduce_regime(runs: list[dict[str, dict]], regime: Regime) -> RegimeReductio
                 np.stack([np.asarray(r[la]["spend"])[:, gem_ch] for r in seeds]).mean(
                     axis=1
                 )
-                > 0.02 * budget
+                > GEM_FUNDED_MEAN_FRAC * budget
             )
         )
         for la in NAMES
@@ -409,10 +432,13 @@ def dollars_ledger(
     """
     annual_units = regime.annual_oracle_units
     usd_per_unit = ANNUAL_REVENUE_USD / annual_units
-    greedy_cr = float(np.asarray(runs["greedy"]["cum_regret"])[-1])
+    # Regret is recomputed from the oracle-free revenue log rather than read
+    # from the stored cum_regret, so records produced before the oracle
+    # battery fix reduce against the corrected oracle too.
+    greedy_cr = annual_units - float(np.sum(np.asarray(runs["greedy"]["revenue"])))
     rows = {}
     for label, record in runs.items():
-        cr = float(np.asarray(record["cum_regret"])[-1])
+        cr = annual_units - float(np.sum(np.asarray(record["revenue"])))
         rows[label] = {
             "cum_regret_units": cr,
             "regret_pct_of_oracle": 100.0 * cr / annual_units,

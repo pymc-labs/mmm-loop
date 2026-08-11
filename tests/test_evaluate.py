@@ -176,23 +176,23 @@ class TestReproductionGuard:
 
     def test_headline_numbers(self, regenerated) -> None:
         gem = regenerated["gem"]["policies"]
-        assert gem["greedy"]["regret_pct_med"] == 33.57
-        assert gem["directed 0.10"]["regret_pct_med"] == 3.46
-        assert gem["annealed directed"]["regret_pct_med"] == 2.87
-        assert gem["thompson aggressive"]["regret_pct_med"] == 2.97
-        assert gem["ucb matched"]["regret_pct_med"] == 3.37
-        assert gem["thompson matched"]["regret_pct_med"] == 13.73
-        assert gem["eps-greedy 0.10"]["regret_pct_med"] == 32.84
-        assert gem["spread"]["regret_pct_med"] == 10.48
-        assert gem["directed 0.10"]["extra_M_vs_greedy"] == 15.03
-        assert gem["spread"]["extra_M_vs_greedy"] == 11.54
-        assert regenerated["shock"]["policies"]["greedy"]["regret_pct_med"] == 36.72
+        assert gem["greedy"]["regret_pct_med"] == 33.94
+        assert gem["directed 0.10"]["regret_pct_med"] == 4.0
+        assert gem["annealed directed"]["regret_pct_med"] == 3.41
+        assert gem["thompson aggressive"]["regret_pct_med"] == 3.52
+        assert gem["ucb matched"]["regret_pct_med"] == 3.91
+        assert gem["thompson matched"]["regret_pct_med"] == 14.21
+        assert gem["eps-greedy 0.10"]["regret_pct_med"] == 33.21
+        assert gem["spread"]["regret_pct_med"] == 10.98
+        assert gem["directed 0.10"]["extra_M_vs_greedy"] == 14.94
+        assert gem["spread"]["extra_M_vs_greedy"] == 11.48
+        assert regenerated["shock"]["policies"]["greedy"]["regret_pct_med"] == 36.77
         stationary = regenerated["stationary"]
-        assert stationary["premium_usd_50M"] == 173053
+        assert stationary["premium_usd_50M"] == 177808
         assert regenerated["gem"]["funds_gem"]["greedy"] == 0
         assert regenerated["gem"]["funds_gem"]["thompson matched"] == 15
         assert regenerated["gem"]["funds_gem"]["eps-greedy 0.10"] == 10
 
     def test_annual_oracle_anchors(self, regenerated) -> None:
         annual = regenerated["meta"]["annual_oracle"]
-        assert annual == {"stationary": 40803.1, "gem": 43635.5, "shock": 45809.1}
+        assert annual == {"stationary": 40803.1, "gem": 43880.3, "shock": 45848.0}

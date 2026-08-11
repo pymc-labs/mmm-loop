@@ -231,7 +231,7 @@ The package extraction has happened; the `mmm_loop` package, not the notebook, i
 
 - `mmm_loop/response.py`: Hill saturation and geometric adstock, compiled once from the pymc-marketing component graphs.
 - `mmm_loop/worlds.py`: the world/prior/regime definitions with the three named presets (stationary, gem, shock).
-- `mmm_loop/allocate.py`: the one-shot SLSQP allocation with its multi-start basin battery, and the oracle.
+- `mmm_loop/allocate.py`: the one-shot SLSQP allocation with its multi-start basin battery, and the oracle (truth-side solves add a per-subset S-channel battery, because the global optimum can defund one S-channel while funding another; the calibration targets satisfy only the first-order KKT conditions, so in the gem and shock worlds the certified oracle differs from the targets).
 - `mmm_loop/explore.py`: the eight budget policies (greedy, spread, eps-greedy, directed, annealed directed, matched UCB, matched Thompson, aggressive Thompson) with their pinned canonical order and rng contract.
 - `mmm_loop/estimate.py`: the masked-likelihood Hill refit model and the lazily compiled nutpie sampler.
 - `mmm_loop/loop.py`: the closed plan/act/observe/refit loop.
