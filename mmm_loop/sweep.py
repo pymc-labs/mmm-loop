@@ -41,7 +41,7 @@ from mmm_loop.constants import (
     SWEEP_TUNE,
 )
 from mmm_loop.estimate import RefitSampler, Sampler
-from mmm_loop.explore import POLICY_MENU
+from mmm_loop.explore import POLICY_MENU, POLICY_ORDER
 from mmm_loop.loop import RunRecord, run_loop
 from mmm_loop.worlds import Regime
 
@@ -108,7 +108,8 @@ def run_seed(
     if sampler is None:
         sampler = RefitSampler(regime)
     runs: dict[str, RunRecord] = {}
-    for k, (label, (policy, eps)) in enumerate(POLICY_MENU.items()):
+    for k, label in enumerate(POLICY_ORDER):
+        policy, eps = POLICY_MENU[label]
         seed_base, noise_seed, act_seed = sweep_seeds(k, seed_index)
         runs[label] = run_loop(
             regime,

@@ -105,8 +105,10 @@ def slsqp_allocate(
                     s_curve, 0.0, 1.0 / max(1, (~s_curve).sum())
                 )
                 starts.append(np.clip(high, s_min, budget))
-    best_s: NDArray[np.float64] | None = None
-    best_val: np.floating = np.float64(np.inf)
+    # A solve that exits unsuccessfully can report a lower objective while
+    # violating the budget constraint, so successful exits outrank failed ones;
+    # failed solves are a fallback only, and only when their constraint holds.
+    results = []
     for x0 in starts:
         x0 = x0 * (budget / x0.sum())  # project the start onto the budget plane
         res = minimize(
@@ -119,10 +121,18 @@ def slsqp_allocate(
             constraints=constraints,
             options={"maxiter": maxiter, "ftol": 1e-9},
         )
-        if res.fun < best_val:
-            best_val, best_s = res.fun, res.x
-    assert best_s is not None  # the start list is never empty
-    return best_s, -best_val
+        results.append(res)
+    successful = [res for res in results if res.success]
+    pool = successful or [
+        res for res in results if abs(np.sum(res.x) - budget) <= 1e-6 * budget
+    ]
+    if not pool:
+        raise RuntimeError(
+            "SLSQP failed on every start and no failed solve satisfies the "
+            f"budget constraint (budget={budget})"
+        )
+    best = min(pool, key=lambda res: res.fun)
+    return best.x, -best.fun
 
 
 def oracle_allocation(world: World) -> tuple[NDArray[np.float64], np.floating]:

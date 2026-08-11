@@ -1,7 +1,7 @@
 [project]
 authors = [{name = "pymc-labs", email = "info@pymc-labs.com"}]
 dependencies = []
-description = "Add a short description here"
+description = "Closed-loop MMM budget-allocation simulations behind the exploration white paper"
 name = "mmm_loop"
 requires-python = ">= 3.12"
 version = "0.1.0"

@@ -93,7 +93,7 @@ def test_record_schema_budget_and_bounds(
 
 
 def test_spread_rejected_by_engine(eta_draws_synthetic: np.ndarray) -> None:
-    with pytest.raises(AssertionError, match="spread"):
+    with pytest.raises(ValueError, match="spread"):
         _apply("spread", 0.0, np.random.default_rng(0), eta_draws=eta_draws_synthetic)
 
 

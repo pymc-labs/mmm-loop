@@ -1,4 +1,4 @@
-"""Tests of the figure generators and the clip-detecting saver."""
+"""Tests of the figure generators and the clip- and overlap-detecting saver."""
 
 import matplotlib.figure
 import matplotlib.pyplot as plt
@@ -57,58 +57,79 @@ def test_paper_figure_roster() -> None:
     assert set(figures.GLOSS) == set(evaluate.NAMES)
 
 
-def test_stationary_paper_figures(
-    stat_synthetic, panel_synthetic, stationary_regime
-) -> None:
-    for fig in (
-        figures.saturation_curves(stationary_regime),
-        figures.policy_comparison(stat_synthetic),
-        figures.aimed_vs_unaimed(stat_synthetic, stationary_regime),
-        figures.regret_tradeoff(stat_synthetic),
-        figures.payback_curve(stat_synthetic),
-        figures.dollars_payback(stat_synthetic),
-        figures.move_size_annealing(stat_synthetic, panel_synthetic, stationary_regime),
-    ):
+def _save_all(figs: dict, tmp_path) -> None:
+    """Route every generated figure through the clip/overlap guard."""
+    for name, fig in figs.items():
         assert isinstance(fig, matplotlib.figure.Figure)
-        plt.close(fig)
+        figures.save_figure(fig, tmp_path / f"{name}.png")
+
+
+def test_stationary_paper_figures(
+    stat_synthetic, panel_synthetic, stationary_regime, tmp_path
+) -> None:
+    _save_all(
+        {
+            "saturation_curves": figures.saturation_curves(stationary_regime),
+            "policy_comparison": figures.policy_comparison(stat_synthetic),
+            "aimed_vs_unaimed": figures.aimed_vs_unaimed(
+                stat_synthetic, stationary_regime
+            ),
+            "regret_tradeoff": figures.regret_tradeoff(stat_synthetic),
+            "payback_curve": figures.payback_curve(stat_synthetic),
+            "dollars_payback": figures.dollars_payback(stat_synthetic),
+            "move_size_annealing": figures.move_size_annealing(
+                stat_synthetic, panel_synthetic, stationary_regime
+            ),
+        },
+        tmp_path,
+    )
 
 
 def test_regime_paper_figures(
-    gem_synthetic, shock_synthetic, gem_regime, shock_regime
+    gem_synthetic, shock_synthetic, gem_regime, shock_regime, tmp_path
 ) -> None:
-    for fig in (
-        figures.gem_spend(gem_synthetic, gem_regime),
-        figures.earn_curve(gem_synthetic),
-        figures.dollars_bar(gem_synthetic),
-        figures.shock_trajectory(shock_synthetic, shock_regime),
-    ):
-        assert isinstance(fig, matplotlib.figure.Figure)
-        plt.close(fig)
+    _save_all(
+        {
+            "gem_spend": figures.gem_spend(gem_synthetic, gem_regime),
+            "earn_curve": figures.earn_curve(gem_synthetic),
+            "dollars_bar": figures.dollars_bar(gem_synthetic),
+            "shock_trajectory": figures.shock_trajectory(shock_synthetic, shock_regime),
+        },
+        tmp_path,
+    )
 
 
-def test_appendix_figures(stationary_regime, eta_draws_synthetic) -> None:
-    for fig in (
-        figures.curve_probe_schematic(),
-        figures.informativeness(stationary_regime, eta_draws_synthetic),
-        figures.learning_band_collapse(stationary_regime),
-    ):
-        assert isinstance(fig, matplotlib.figure.Figure)
-        plt.close(fig)
+def test_appendix_figures(stationary_regime, eta_draws_synthetic, tmp_path) -> None:
+    _save_all(
+        {
+            "curve_probe_schematic": figures.curve_probe_schematic(),
+            "informativeness": figures.informativeness(
+                stationary_regime, eta_draws_synthetic
+            ),
+            "learning_band_collapse": figures.learning_band_collapse(stationary_regime),
+        },
+        tmp_path,
+    )
 
 
 def test_notebook_figures(
-    stationary_regime, gem_regime, shock_regime, synthetic_runs
+    stationary_regime, gem_regime, shock_regime, synthetic_runs, tmp_path
 ) -> None:
     demo = {la: synthetic_runs[0][la] for la in ("greedy", "directed 0.10")}
-    for fig in (
-        figures.prior_vs_truth(stationary_regime),
-        figures.measurement_decay(demo, PRIOR_WIDTH_LAMBDA1_RECORDED),
-        figures.optimizer_vs_oracle([100.0] * 6, stationary_regime),
-        figures.shock_schedule(shock_regime),
-        figures.demo_gem_spend(demo, gem_regime),
-    ):
-        assert isinstance(fig, matplotlib.figure.Figure)
-        plt.close(fig)
+    _save_all(
+        {
+            "prior_vs_truth": figures.prior_vs_truth(stationary_regime),
+            "measurement_decay": figures.measurement_decay(
+                demo, PRIOR_WIDTH_LAMBDA1_RECORDED
+            ),
+            "optimizer_vs_oracle": figures.optimizer_vs_oracle(
+                [100.0] * 6, stationary_regime
+            ),
+            "shock_schedule": figures.shock_schedule(shock_regime),
+            "demo_gem_spend": figures.demo_gem_spend(demo, gem_regime),
+        },
+        tmp_path,
+    )
 
 
 class TestSaveFigure:
@@ -127,3 +148,23 @@ class TestSaveFigure:
         with pytest.raises(RuntimeError, match="do not fit"):
             figures.save_figure(fig, tmp_path / "clipped.png")
         assert not (tmp_path / "clipped.png").exists()
+
+    def test_rejects_overlapping_labels(self, tmp_path) -> None:
+        fig, ax = plt.subplots(figsize=(6, 4))
+        ax.plot([0, 1], [0, 1])
+        ax.text(0.5, 0.5, "first label", transform=ax.transAxes)
+        ax.text(0.5, 0.5, "second label", transform=ax.transAxes)
+        with pytest.raises(RuntimeError, match="overlap"):
+            figures.save_figure(fig, tmp_path / "overlap.png")
+        assert not (tmp_path / "overlap.png").exists()
+
+    def test_tolerates_adjacent_labels_and_legends(self, tmp_path) -> None:
+        fig, ax = plt.subplots(figsize=(6, 4))
+        ax.plot([0, 1], [0, 1], label="a line")
+        ax.plot([0, 1], [1, 0], label="another line")
+        ax.legend()
+        ax.text(0.1, 0.1, "left", transform=ax.transAxes)
+        ax.text(0.3, 0.1, "right", transform=ax.transAxes)
+        out = tmp_path / "adjacent.png"
+        figures.save_figure(fig, out)
+        assert out.is_file()

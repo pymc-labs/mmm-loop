@@ -6,7 +6,7 @@ Provenance by figure:
 
 - `saturation_curves.png`: the world's true Hill curves and oracle operating points, computed from `mmm_loop.worlds.stationary()`.
 - `policy_comparison.png`, `aimed_vs_unaimed.png`, `regret_tradeoff.png`, `payback_curve.png`, `dollars_payback.png`: deterministic reductions of the stationary fleet (20 seeds x 8 policies).
-- `move_size_annealing.png`, `informativeness.png`: need one fresh MCMC refit (the posterior after 13 weeks of the greedy plan, seed 20260730, `tune = draws = 500`); `pixi run report --skip-mcmc` leaves them untouched.
+- `move_size_annealing.png`, `informativeness.png`: reduce the frozen posterior draws `data/fleet/move_size_eta_panel.npz` (the posterior after 13 weeks of the greedy plan, seed 20260730, `tune = draws = 500`); `pixi run report --refit-move-size` re-measures those draws with MCMC.
 - `gem_spend.png`, `earn_curve.png`, `dollars_bar.png`: reductions of the gem fleet; the oracle line in `gem_spend` is computed from the regime, never hardcoded.
 - `shock_trajectory.png`: reduction of the shock fleet, with the change-of-truth marker on the boundary after the last pre-shock week.
 - `curve_probe_schematic.png`, `learning_band_collapse.png`: illustrative figures computed by `mmm_loop.figures` (a seeded plausible-curve family and an exact grid posterior); no simulation artifacts involved.

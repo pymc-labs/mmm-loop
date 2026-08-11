@@ -1,5 +1,6 @@
 """The white paper claims guard, promoted to CI."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -62,3 +63,44 @@ def test_split_sections_keys() -> None:
     sections = paper.split_sections(QMD.read_text())
     assert any("Reproducibility" in k for k in sections)
     assert any("Thompson sampling puzzle" in k for k in sections)
+
+
+class TestClaimsAreDataBuilt:
+    """The guard must be built from the number sheets, not hardcoded English."""
+
+    def test_null_move_size_panel_is_a_clear_error(self, tmp_path) -> None:
+        fleet = json.loads(FLEET_JSON.read_text())
+        fleet["meta"]["move_size_panel"] = None
+        mutated = tmp_path / "fleet_numbers.json"
+        mutated.write_text(json.dumps(fleet))
+        with pytest.raises(ValueError, match="move_size_panel"):
+            paper.check_claims(QMD, mutated, BAU_JSON, OPE_JSON)
+
+    def test_blur_ratio_claim_follows_the_datum(self, tmp_path) -> None:
+        # Drift the ratio to 8.0: the built phrase becomes "roughly eight
+        # times" and the claim must fail against the unchanged prose.
+        bau = json.loads(BAU_JSON.read_text())
+        bau["width_ratio_worst_best"] = 8.0
+        mutated = tmp_path / "bau_numbers.json"
+        mutated.write_text(json.dumps(bau))
+        results = paper.check_claims(QMD, FLEET_JSON, mutated, OPE_JSON)
+        failed = {c.label for c in results if not c.ok}
+        assert "bau blur ratio" in failed
+
+    def test_out_of_vocabulary_ratio_raises(self, tmp_path) -> None:
+        bau = json.loads(BAU_JSON.read_text())
+        bau["width_ratio_worst_best"] = 37.0
+        mutated = tmp_path / "bau_numbers.json"
+        mutated.write_text(json.dumps(bau))
+        with pytest.raises(ValueError, match="no prose word"):
+            paper.check_claims(QMD, FLEET_JSON, mutated, OPE_JSON)
+
+    def test_decision_quality_gate_reads_the_datum(self, tmp_path) -> None:
+        # "every week of every re-run" is asserted only while the datum is
+        # exactly 100; a drop must fail loudly, not keep the claim green.
+        fleet = json.loads(FLEET_JSON.read_text())
+        fleet["stationary"]["decision_ok_worst_pct"] = 97.0
+        mutated = tmp_path / "fleet_numbers.json"
+        mutated.write_text(json.dumps(fleet))
+        with pytest.raises(ValueError, match="decision_ok_worst_pct"):
+            paper.check_claims(QMD, mutated, BAU_JSON, OPE_JSON)

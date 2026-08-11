@@ -112,8 +112,18 @@ def test_move_size_curves(eta_draws_synthetic, stationary_regime) -> None:
     assert panel.gain_share.max() == pytest.approx(1.0)
     assert np.all(panel.cost_pct >= -1e-9)
     assert len(panel.deltas) == len(panel.chosen)
-    assert 0 < panel.knee_delta <= 0.30 * stationary_regime.world.budget
     assert set(panel.step_stats) == {"0.10", "0.25"}
+
+
+def test_move_size_meta_schema(eta_draws_synthetic, stationary_regime) -> None:
+    # No knee field: the gain curve is convex in the slice size, so a single
+    # best-gain-per-cost point would be a grid-edge artifact (see the
+    # move_size_curves docstring); the menu steps carry the summary.
+    panel = evaluate.move_size_curves(eta_draws_synthetic, stationary_regime)
+    meta = evaluate.move_size_meta(panel, 13)
+    assert set(meta) == {"history_weeks", "steps"}
+    assert meta["history_weeks"] == 13
+    assert meta["steps"] == panel.step_stats
 
 
 @pytest.fixture(scope="module")
@@ -125,7 +135,7 @@ def committed() -> dict:
 
 @pytest.fixture(scope="module")
 def regenerated(fleet_root, committed) -> dict:
-    from mmm_loop import worlds
+    from mmm_loop import report, worlds
 
     stationary_regime = worlds.stationary()
     gem_regime = worlds.gem()
@@ -141,12 +151,20 @@ def regenerated(fleet_root, committed) -> dict:
     shock_red = evaluate.reduce_regime(
         artifacts.load_world(fleet_root, "shock"), shock_regime
     )
+    # The move-size block reduces the frozen posterior draws, so the payload
+    # comparison below covers it too (no injection of the committed values).
+    if not report.MOVE_SIZE_DRAWS_PATH.is_file():
+        pytest.skip(
+            f"frozen move-size draws not committed: {report.MOVE_SIZE_DRAWS_PATH}"
+        )
+    panel = evaluate.move_size_curves(report.load_move_size_draws(), stationary_regime)
     return evaluate.fleet_payload(
         stat,
         gem_red,
         shock_red,
         gem_oracle_spend=float(gem_regime.oracle_pre[0][gem_regime.gem_channel]),
-        move_size=committed["meta"]["move_size_panel"],  # needs MCMC; injected
+        move_size=evaluate.move_size_meta(panel, report.MOVE_SIZE_HISTORY_WEEKS),
+        dark_channel=stationary_regime.gem_channel,
     )
 
 

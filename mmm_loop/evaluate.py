@@ -50,7 +50,13 @@ ACTIVE = [la for la in NAMES if la != "spread"]
 """The seven policies that follow the model (spread ignores it)."""
 
 AIMED_POLICIES = ("eps-greedy 0.10", "directed 0.10")
-"""The matched pair of the aimed-versus-unaimed comparison."""
+"""The paired-by-seed duo of the aimed-versus-unaimed comparison.
+
+They share world and noise seeds but not ``rng_act`` streams: the two sit in
+different consumption classes of the :mod:`mmm_loop.explore` table, so they
+explore on different weeks. The stream-matched partners are directed with ucb
+and eps-greedy with matched Thompson.
+"""
 
 
 @dataclass(frozen=True, eq=False)
@@ -100,16 +106,19 @@ class RegimeReduction:
 def _canonical(runs: list[dict[str, dict]]) -> list[dict[str, dict]]:
     seeds = [canonicalize(r) for r in runs]
     for r in seeds:
-        assert set(r) == set(NAMES), sorted(r)
+        if set(r) != set(NAMES):
+            raise ValueError(f"unexpected policy roster in run records: {sorted(r)}")
     return seeds
 
 
 def oracle_path(runs: list[dict[str, dict]], regime: Regime) -> NDArray[np.float64]:
     """Per-wave oracle revenue of a world, from its own run records.
 
-    The shock worker logged the moving oracle; static worlds reconstruct the
-    constant path from the identity
-    ``sum(revenue) + cum_regret[-1] == T * oracle``.
+    Moving-truth (shock) worlds read the logged ``oracle`` array; static
+    worlds reconstruct the constant path from the identity
+    ``sum(revenue) + cum_regret[-1] == T * oracle``. Fresh runs log the
+    oracle for every regime, but the static worlds of the committed fleet
+    tarball predate that key, so the reconstruction branch stays.
 
     Parameters
     ----------
@@ -124,7 +133,8 @@ def oracle_path(runs: list[dict[str, dict]], regime: Regime) -> NDArray[np.float
         Oracle revenue per wave, shape ``(T,)``.
     """
     r0 = runs[0].get("greedy")
-    assert r0 is not None
+    if r0 is None:
+        raise ValueError("oracle_path needs the greedy record of the first seed")
     t = int(np.asarray(r0["revenue"]).shape[0])
     if regime.t_shock is not None:
         return np.asarray(r0["oracle"], dtype=float)
@@ -422,7 +432,6 @@ class MoveSizePanel:
     gain_share: NDArray[np.float64]
     cost_pct: NDArray[np.float64]
     chosen: list[tuple[int, int]]
-    knee_delta: float
     s_plan: NDArray[np.float64]
     step_stats: dict[str, dict[str, float]]
 
@@ -458,8 +467,13 @@ def move_size_curves(
     Returns
     -------
     MoveSizePanel
-        Normalized information-gain and cost curves over the feasible sizes,
-        the knee (best gain per unit cost), and the menu-step summaries.
+        Normalized information-gain and cost curves over the feasible sizes
+        and the menu-step summaries. No single "knee" is reported: the gain
+        curve is convex in the slice size (a bigger probe teaches
+        disproportionately more, and costs even more disproportionately), so
+        a best-gain-per-cost point either diverges to the smallest grid
+        point or needs an arbitrary cost floor; the two menu steps are the
+        decision-relevant summaries.
     """
     from mmm_loop.allocate import slsqp_allocate
 
@@ -499,7 +513,6 @@ def move_size_curves(
     deltas_used = np.array(usable)
     gain_share = np.array(gain_raw) / np.max(gain_raw)
     cost = np.array(cost_pct)
-    knee = int(np.argmax(gain_share / np.maximum(cost, 1e-9)))
     step_stats = {}
     for frac in (0.10, 0.25):
         i = int(np.argmin(np.abs(deltas_used - frac * budget)))
@@ -512,10 +525,27 @@ def move_size_curves(
         gain_share=gain_share,
         cost_pct=cost,
         chosen=chosen,
-        knee_delta=float(deltas_used[knee]),
         s_plan=s_plan,
         step_stats=step_stats,
     )
+
+
+def move_size_meta(panel: MoveSizePanel, history_weeks: int) -> dict[str, Any]:
+    """Reduce a :class:`MoveSizePanel` to the ``meta.move_size_panel`` block.
+
+    Parameters
+    ----------
+    panel : MoveSizePanel
+        The slice-size sweep.
+    history_weeks : int
+        Posterior vintage of the panel (recorded as provenance).
+
+    Returns
+    -------
+    dict
+        The json block of ``fleet_numbers.json``.
+    """
+    return {"history_weeks": history_weeks, "steps": panel.step_stats}
 
 
 def fleet_payload(
@@ -525,6 +555,7 @@ def fleet_payload(
     *,
     gem_oracle_spend: float,
     move_size: dict[str, Any] | None,
+    dark_channel: int = 2,
 ) -> dict[str, Any]:
     """Assemble the ``fleet_numbers.json`` payload from the reduced worlds.
 
@@ -540,8 +571,11 @@ def fleet_payload(
         The gem regime's oracle spend on the gem channel (for the trap
         figure's caption).
     move_size : dict, optional
-        ``MoveSizePanel.step_stats`` plus the knee, or None when the panel's
-        refit was skipped.
+        The :func:`move_size_meta` block, or None when the panel is
+        unavailable.
+    dark_channel : int, default 2
+        The channel the data leaves dark (the aimed block's target); pass
+        ``regime.gem_channel``.
 
     Returns
     -------
@@ -602,9 +636,12 @@ def fleet_payload(
             "aimed": {
                 la: {
                     "explore_weeks": int(len(recip)),
-                    "into_dark_pct": round(100 * float(np.mean(recip == 2))),
+                    "into_dark_pct": round(100 * float(np.mean(recip == dark_channel))),
                     "bend_band_pct": round(
-                        100 * float(np.mean(np.abs(h[recip != 2] - 0.5) <= 0.2))
+                        100
+                        * float(np.mean(np.abs(h[recip != dark_channel] - 0.5) <= 0.2))
+                        if np.any(recip != dark_channel)
+                        else 0.0
                     ),
                 }
                 for la, (recip, h) in stationary.land.items()

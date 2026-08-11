@@ -100,16 +100,30 @@ def _drawn_texts(fig: matplotlib.figure.Figure) -> list:
 
     Tick labels for locations the axis limits exclude stay alive as artists
     at stale positions; they are never drawn, so they must not count as
-    clipped.
+    clipped. Staleness is judged in display space (is the label's center
+    inside the axes span, plus a pixel of slack?) because a secondary axis
+    reports its tick locations in its own units, which the parent's view
+    interval cannot be compared against.
     """
     from matplotlib.text import Text
 
     stale = set()
+    axes = list(fig.axes)
     for ax in fig.axes:
-        for axis in (ax.xaxis, ax.yaxis):
-            lo, hi = sorted(axis.get_view_interval())
-            for loc, label in zip(axis.get_ticklocs(), axis.get_ticklabels()):
-                if not lo <= loc <= hi:
+        # Secondary axes live in child_axes, not fig.axes; without this their
+        # undrawn tick labels would be checked at stale positions.
+        axes.extend(getattr(ax, "child_axes", []))
+    for ax in axes:
+        bb = ax.get_window_extent()
+        for axis, lo, hi in (
+            (ax.xaxis, bb.x0, bb.x1),
+            (ax.yaxis, bb.y0, bb.y1),
+        ):
+            along_x = axis is ax.xaxis
+            for label in axis.get_ticklabels():
+                e = label.get_window_extent()
+                center = (e.x0 + e.x1) / 2 if along_x else (e.y0 + e.y1) / 2
+                if not lo - 1 <= center <= hi + 1:
                     stale.add(id(label))
     return [
         t
@@ -118,16 +132,61 @@ def _drawn_texts(fig: matplotlib.figure.Figure) -> list:
     ]
 
 
+_OVERLAP_FRAC = 0.20
+"""Pairwise overlap tolerance: flag when the bbox intersection exceeds this
+fraction of the smaller bbox's area (mere adjacency of tick labels is fine)."""
+
+
+def _overlapping_pairs(texts: list[Any]) -> list[tuple[str, str]]:
+    """Label pairs whose drawn bboxes materially overlap.
+
+    A pair counts only when the intersection exceeds ``_OVERLAP_FRAC`` of the
+    smaller bbox's area, so tick labels that merely touch stay legal. Two
+    exemptions: a pair with the same text at (near) the same position renders
+    as one label (twin axes redraw the shared axis's ticks in place), and
+    rotated text is skipped entirely because its axis-aligned bbox overstates
+    the drawn glyphs.
+    """
+    extents = []
+    for t in texts:
+        if t.get_rotation() % 180 != 0:
+            continue
+        e = t.get_window_extent()
+        if e.width <= 0 or e.height <= 0:
+            continue
+        extents.append((t, e))
+    bad = []
+    for a in range(len(extents)):
+        ta, ea = extents[a]
+        for b in range(a + 1, len(extents)):
+            tb, eb = extents[b]
+            ix = min(ea.x1, eb.x1) - max(ea.x0, eb.x0)
+            iy = min(ea.y1, eb.y1) - max(ea.y0, eb.y0)
+            if ix <= 0 or iy <= 0:
+                continue
+            if (
+                ta.get_text() == tb.get_text()
+                and abs(ea.x0 - eb.x0) <= 1
+                and abs(ea.y0 - eb.y0) <= 1
+            ):
+                continue
+            smaller = min(ea.width * ea.height, eb.width * eb.height)
+            if ix * iy > _OVERLAP_FRAC * smaller:
+                bad.append((ta.get_text(), tb.get_text()))
+    return bad
+
+
 def save_figure(
     fig: matplotlib.figure.Figure, path: Path | str, dpi: int = 160
 ) -> None:
-    """Save a figure, or fail loudly if any of its labels fall off the canvas.
+    """Save a figure, or fail loudly on a clipped or overlapping label.
 
     Constrained layout sizes the axes so labels fit, but it cannot shrink a
     label longer than the figure is tall and it does not see secondary axes
-    at all; both failures are silent clips. Every paper figure goes through
-    here so a clipped or overlapping label is a build error instead of
-    something a reader spots in the PDF.
+    at all; both failures are silent clips. Two labels drawn over each other
+    are just as unreadable and no layout engine reports them. Every paper
+    figure goes through here so a clipped or overlapping label is a build
+    error instead of something a reader spots in the PDF.
 
     Parameters
     ----------
@@ -141,12 +200,18 @@ def save_figure(
     Raises
     ------
     RuntimeError
-        If any drawn label straddles the canvas edge.
+        If any drawn label straddles the canvas edge, or two drawn labels
+        overlap by more than ``_OVERLAP_FRAC`` of the smaller one's bbox
+        (legend-internal pairs excluded; the legend lays its own texts out).
     """
+    from matplotlib.legend import Legend
+    from matplotlib.text import Text
+
     fig.canvas.draw()
     canvas = fig.bbox
     clipped = []
-    for t in _drawn_texts(fig):
+    texts = _drawn_texts(fig)
+    for t in texts:
         e = t.get_window_extent()
         overflows = (
             e.x0 < canvas.x0 - 1
@@ -154,13 +219,18 @@ def save_figure(
             or e.x1 > canvas.x1 + 1
             or e.y1 > canvas.y1 + 1
         )
-        # A label that straddles an edge is the bug. One that sits wholly off
-        # the canvas is a tick a secondary axis reports in its own units, which
-        # _drawn_texts cannot match against the parent's view interval.
+        # A label that straddles an edge is the bug; one sitting wholly off
+        # the canvas is an undrawn artist _drawn_texts could not classify.
         if overflows and canvas.overlaps(e):
             clipped.append(t.get_text())
     if clipped:
         raise RuntimeError(f"{path}: these labels do not fit the canvas: {clipped}")
+    legend_texts = {
+        id(t) for legend in fig.findobj(Legend) for t in legend.findobj(Text)
+    }
+    overlapping = _overlapping_pairs([t for t in texts if id(t) not in legend_texts])
+    if overlapping:
+        raise RuntimeError(f"{path}: these label pairs overlap: {overlapping}")
     fig.savefig(path, dpi=dpi)
     plt.close(fig)
 
@@ -1023,8 +1093,8 @@ def optimizer_vs_oracle(
     ax.set_xlabel("channel")
     ax.set_ylabel("weekly spend allocated (budget units)")
     ax.set_title(
-        "Allocation under a weakly identified posterior: hedged, and away from the oracle",
-        fontsize=15,
+        "Allocation under a weakly identified posterior:\nhedged, and away from the oracle",
+        fontsize=14,
         fontweight="bold",
     )
     ax.legend()

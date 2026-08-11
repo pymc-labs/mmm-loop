@@ -1,5 +1,7 @@
 """Tests of the artifact format and the committed fleet."""
 
+import tarfile
+
 import numpy as np
 import pytest
 
@@ -21,8 +23,33 @@ def test_canonicalize_mapping() -> None:
 def test_load_seed_rejects_wrong_roster(tmp_path) -> None:
     bad = {"greedy": {}}
     artifacts.save_seed(tmp_path / "seed_0.pkl", bad)
-    with pytest.raises(AssertionError, match="roster"):
+    with pytest.raises(ValueError, match="roster"):
         artifacts.load_seed(tmp_path / "seed_0.pkl")
+
+
+class TestEnsureFleet:
+    def test_interrupted_extraction_is_not_trusted(self, tmp_path) -> None:
+        # A partial cache (world directories but no sentinel) must re-extract.
+        if not artifacts.FLEET_TARBALL.is_file():
+            pytest.skip("fleet tarball not available")
+        root = tmp_path / "cache"
+        artifacts.ensure_fleet(root)
+        probe = root / "gem" / "seed_0.pkl"
+        (root / ".extract-complete").unlink()
+        probe.unlink()
+        artifacts.ensure_fleet(root)
+        assert probe.is_file()
+        assert (root / ".extract-complete").is_file()
+
+    def test_rejects_path_traversal(self, tmp_path) -> None:
+        evil = tmp_path / "evil.tar.gz"
+        payload = tmp_path / "payload.bin"
+        payload.write_bytes(b"boom")
+        with tarfile.open(evil, "w:gz") as tar:
+            tar.add(payload, arcname="../escaped.bin")
+        with pytest.raises(ValueError, match="escapes"):
+            artifacts.ensure_fleet(tmp_path / "extract-root", tarball=evil)
+        assert not (tmp_path / "escaped.bin").exists()
 
 
 class TestCommittedFleet:

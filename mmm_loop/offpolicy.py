@@ -108,7 +108,13 @@ class OffPolicyResult:
 
     @property
     def spread_ratio(self) -> float:
-        """IPS spread over DR spread (how much steadier DR is)."""
+        """IPS spread over DR spread (how much steadier DR is).
+
+        Infinity when the DR estimates are exactly constant across
+        replications (a degenerate log, not a division error).
+        """
+        if self.dr_std == 0.0:
+            return float("inf")
         return self.ips_std / self.dr_std
 
     @property
@@ -203,10 +209,12 @@ def evaluate_fund_dark_rule(
             prop_recon = (
                 eps_behavior / len(feas) if r["explored"][t] else 1.0 - eps_behavior
             )
-            assert np.isclose(prop_recon, r["propensity"][t]), (
-                "logged propensity does not reproduce from the log",
-                t,
-            )
+            if not np.isclose(prop_recon, r["propensity"][t]):
+                raise ValueError(
+                    f"logged propensity does not reproduce from the log at "
+                    f"wave {t}: reconstructed {prop_recon}, "
+                    f"logged {r['propensity'][t]}"
+                )
             s_targets = []
             for i, j, step in feas:
                 if j == target:
@@ -214,7 +222,10 @@ def evaluate_fund_dark_rule(
                     s_a[i] -= step
                     s_a[j] += step
                     s_targets.append(s_a)
-            assert s_targets, "no feasible transfer into the target channel"
+            if not s_targets:
+                raise ValueError(
+                    f"no feasible transfer into the target channel at wave {t}"
+                )
             eta_t = np.asarray(r["eta_mean"][t], dtype=float)
             q_pi = (1.0 - eps_behavior) * _rev_under(eta_t, s_plan)[
                 0

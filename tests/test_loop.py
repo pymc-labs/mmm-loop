@@ -28,6 +28,7 @@ RECORD_KEYS = {
     "rev_obs",
     "n_feasible",
     "propensity",
+    "oracle",
 }
 
 
@@ -39,7 +40,8 @@ def test_record_schema_and_shapes(stationary_regime, stub_sampler_factory) -> No
         sampler=stub_sampler_factory(stationary_regime, n_waves),
         n_waves=n_waves,
     )
-    assert set(out) == RECORD_KEYS  # no "oracle" key outside the shock regime
+    assert set(out) == RECORD_KEYS  # fresh runs log the oracle in every regime
+    assert np.all(out["oracle"] == out["oracle"][0])  # constant outside shock
     assert out["spend"].shape == (n_waves, 6)
     assert out["ci_lambda"].shape == (n_waves, 6)
     assert out["move"].shape == (n_waves, 2)

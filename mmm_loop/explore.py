@@ -270,7 +270,8 @@ def apply_policy(
         "n_feasible": 0,
     }
 
-    assert policy != "spread", "spread is a fixed design; the world loop applies it"
+    if policy == "spread":
+        raise ValueError("spread is a fixed design; the world loop applies it")
     if policy == "greedy":
         return s_act, record
     if policy == "thompson":

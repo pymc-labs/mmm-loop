@@ -82,9 +82,8 @@ def load_seed(path: Path) -> dict[str, dict]:
     """
     with open(path, "rb") as f:
         runs = pickle.load(f)
-    assert set(runs) == set(POLICY_ORDER), (
-        f"unexpected policy roster in {path}: {sorted(runs)}"
-    )
+    if set(runs) != set(POLICY_ORDER):
+        raise ValueError(f"unexpected policy roster in {path}: {sorted(runs)}")
     return runs
 
 
@@ -134,11 +133,15 @@ def ensure_fleet(root: Path | None = None, tarball: Path | None = None) -> Path:
     """
     tarball = FLEET_TARBALL if tarball is None else tarball
     root = REPO_ROOT / "results" / "fleet-cache" if root is None else root
-    if all((root / world).is_dir() for world in FLEET_WORLDS):
+    # The sentinel is written last, so an interrupted extraction (world
+    # directories present but incomplete) is re-extracted instead of trusted.
+    sentinel = root / ".extract-complete"
+    if sentinel.is_file() and sentinel.read_text().strip() == tarball.name:
         return root
     if not tarball.is_file():
         raise FileNotFoundError(f"fleet tarball not found: {tarball}")
     root.mkdir(parents=True, exist_ok=True)
+    resolved_root = root.resolve()
     with tarfile.open(tarball, "r:gz") as tar:
         for member in tar.getmembers():
             if not member.isfile():
@@ -147,8 +150,14 @@ def ensure_fleet(root: Path | None = None, tarball: Path | None = None) -> Path:
             if relative.parts and relative.parts[0] == "results":
                 relative = Path(*relative.parts[1:])
             target = root / relative
+            if not target.resolve().is_relative_to(resolved_root):
+                raise ValueError(
+                    f"tar member escapes the extraction root: {member.name}"
+                )
             target.parent.mkdir(parents=True, exist_ok=True)
             source = tar.extractfile(member)
-            assert source is not None
+            if source is None:
+                raise ValueError(f"unreadable tar member: {member.name}")
             target.write_bytes(source.read())
+    sentinel.write_text(tarball.name + "\n")
     return root

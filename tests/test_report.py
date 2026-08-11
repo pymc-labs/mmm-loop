@@ -1,4 +1,4 @@
-"""End-to-end test of the fleet report CLI (no MCMC path)."""
+"""End-to-end test of the fleet report CLI (frozen-draws path, no MCMC)."""
 
 import json
 
@@ -6,11 +6,13 @@ import pytest
 
 from mmm_loop import figures, report
 
-MCMC_FIGURES = {"move_size_annealing", "informativeness"}
-
 
 @pytest.fixture(scope="module")
 def report_out(fleet_root, tmp_path_factory):
+    if not report.MOVE_SIZE_DRAWS_PATH.is_file():
+        pytest.skip(
+            f"frozen move-size draws not committed: {report.MOVE_SIZE_DRAWS_PATH}"
+        )
     figs = tmp_path_factory.mktemp("figs")
     numbers = tmp_path_factory.mktemp("numbers")
     code = report.main(
@@ -21,7 +23,6 @@ def report_out(fleet_root, tmp_path_factory):
             str(figs),
             "--numbers",
             str(numbers),
-            "--skip-mcmc",
         ]
     )
     assert code == 0
@@ -32,7 +33,8 @@ def test_writes_numbers_with_trailing_newline(report_out) -> None:
     _, numbers = report_out
     payload = json.loads((numbers / "fleet_numbers.json").read_text())
     assert payload["meta"]["n_seeds"] == 20
-    assert payload["meta"]["move_size_panel"] is None  # skipped without MCMC
+    # The frozen draws back the move-size block; it is never null.
+    assert payload["meta"]["move_size_panel"]["history_weeks"] == 13
     txt = (numbers / "fleet_numbers.txt").read_text()
     assert txt.endswith("\n")
     assert "===== GEM =====" in txt
@@ -41,13 +43,18 @@ def test_writes_numbers_with_trailing_newline(report_out) -> None:
     assert "gem final cumulative revenue share" in gem_block
 
 
-def test_writes_exactly_the_non_mcmc_paper_figures(report_out) -> None:
+def test_writes_every_paper_figure(report_out) -> None:
     figs, _ = report_out
     written = {p.stem for p in figs.glob("*.png")}
-    assert written == set(figures.PAPER_FIGURES) - MCMC_FIGURES
+    assert written == set(figures.PAPER_FIGURES)
 
 
 def test_prior_width_defaults_to_recorded(report_out) -> None:
     _, numbers = report_out
     payload = json.loads((numbers / "fleet_numbers.json").read_text())
     assert payload["meta"]["prior_width_lambda1"] == 108.21
+
+
+def test_missing_frozen_draws_is_a_clear_error(tmp_path) -> None:
+    with pytest.raises(FileNotFoundError, match="refit-move-size"):
+        report.load_move_size_draws(tmp_path / "absent.npz")

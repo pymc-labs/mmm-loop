@@ -4,20 +4,26 @@ Command line (via the pixi task, which pins the Agg matplotlib backend):
 
 .. code-block:: shell
 
-   pixi run report                 # numbers + all 14 paper figures
-   pixi run report --skip-mcmc     # skip the two figures needing a fresh refit
+   pixi run report                    # numbers + all 14 paper figures, no MCMC
+   pixi run report --refit-move-size  # re-measure the move-size posterior
 
 Reads the committed fleet (extracted on demand by
 :func:`mmm_loop.artifacts.ensure_fleet`), reduces the three worlds with
 :mod:`mmm_loop.evaluate`, writes ``data/fleet/fleet_numbers.{json,txt}``, and
 renders the paper figures of :data:`mmm_loop.figures.PAPER_FIGURES` into
-``docs/white_paper/figures/`` through the clip-detecting
+``docs/white_paper/figures/`` through the clip- and overlap-detecting
 :func:`mmm_loop.figures.save_figure`.
 
-The prior width of ``lambda_1`` defaults to the recorded
-``PRIOR_WIDTH_LAMBDA1_RECORDED`` (the value the committed artifacts and the
-paper are anchored to); ``--recompute-prior-width`` re-measures it with a
-fresh MCMC prior fit (a Monte Carlo estimate, so expect small shifts).
+The move-size panel and the informativeness figure reduce the committed
+posterior draws ``data/fleet/move_size_eta_panel.npz`` (one refit of the
+greedy loop's 13-week history at seed ``MOVE_SIZE_SEED``; MCMC is
+platform-sensitive, so the draws are frozen like the fleet itself and the
+default report runs no MCMC at all). ``--refit-move-size`` re-measures the
+panel and rewrites the frozen draws. The prior width of ``lambda_1`` defaults
+to the recorded ``PRIOR_WIDTH_LAMBDA1_RECORDED`` (the value the committed
+artifacts and the paper are anchored to); ``--recompute-prior-width``
+re-measures it with a fresh MCMC prior fit (a Monte Carlo estimate, so expect
+small shifts).
 """
 
 import argparse
@@ -34,6 +40,70 @@ MOVE_SIZE_HISTORY_WEEKS = 13
 
 MOVE_SIZE_SEED = 20260730
 """Refit seed of the move-size panel's posterior."""
+
+MOVE_SIZE_DRAWS_PATH = (
+    artifacts.REPO_ROOT / "data" / "fleet" / "move_size_eta_panel.npz"
+)
+"""The frozen move-size posterior draws (committed; see the module note)."""
+
+
+def load_move_size_draws(path: Path | None = None) -> np.ndarray:
+    """Load the frozen move-size posterior draws.
+
+    Parameters
+    ----------
+    path : pathlib.Path, optional
+        The npz file; None reads the committed :data:`MOVE_SIZE_DRAWS_PATH`.
+
+    Returns
+    -------
+    numpy.ndarray
+        Eta-space draws, shape ``(S, C, 3)``.
+    """
+    path = MOVE_SIZE_DRAWS_PATH if path is None else path
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"frozen move-size draws not found: {path}; regenerate with "
+            "'pixi run report --refit-move-size'"
+        )
+    with np.load(path) as data:
+        return np.asarray(data["eta_draws"], dtype=float)
+
+
+def refit_move_size_draws(
+    regime: worlds.Regime, greedy_run: dict, path: Path
+) -> np.ndarray:
+    """Re-measure the move-size posterior and freeze it to ``path``.
+
+    Parameters
+    ----------
+    regime : Regime
+        The stationary regime.
+    greedy_run : dict
+        Seed 0's greedy run record (supplies the 13-week history).
+    path : pathlib.Path
+        Destination npz.
+
+    Returns
+    -------
+    numpy.ndarray
+        The fresh eta draws, shape ``(S, C, 3)``.
+    """
+    from mmm_loop.estimate import RefitSampler
+
+    sampler = RefitSampler(regime)
+    eta_panel, _ = sampler.sample(
+        np.asarray(greedy_run["x_log"]),
+        np.asarray(greedy_run["y_log"]),
+        MOVE_SIZE_HISTORY_WEEKS,
+        MOVE_SIZE_SEED,
+        tune=500,
+        draws=500,
+        chains=4,
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, eta_draws=eta_panel)
+    return eta_panel
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -60,9 +130,24 @@ def main(argv: list[str] | None = None) -> int:
         help="extracted fleet root (default: extract the committed tarball)",
     )
     parser.add_argument(
-        "--figures", type=Path, default=Path("docs/white_paper/figures")
+        "--figures",
+        type=Path,
+        default=artifacts.REPO_ROOT / "docs" / "white_paper" / "figures",
     )
-    parser.add_argument("--numbers", type=Path, default=Path("data/fleet"))
+    parser.add_argument(
+        "--numbers", type=Path, default=artifacts.REPO_ROOT / "data" / "fleet"
+    )
+    parser.add_argument(
+        "--move-size-draws",
+        type=Path,
+        default=MOVE_SIZE_DRAWS_PATH,
+        help="frozen move-size posterior draws (npz)",
+    )
+    parser.add_argument(
+        "--refit-move-size",
+        action="store_true",
+        help="re-measure the move-size posterior with MCMC and rewrite the npz",
+    )
     parser.add_argument(
         "--prior-width",
         type=float,
@@ -73,11 +158,6 @@ def main(argv: list[str] | None = None) -> int:
         "--recompute-prior-width",
         action="store_true",
         help="re-measure the prior width with a fresh MCMC prior fit",
-    )
-    parser.add_argument(
-        "--skip-mcmc",
-        action="store_true",
-        help="skip the move-size and informativeness figures (they need a fresh refit)",
     )
     args = parser.parse_args(argv)
 
@@ -99,53 +179,34 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     print("reducing the three worlds ...", flush=True)
+    stationary_runs = artifacts.load_world(root, "stationary")
     stat = evaluate.reduce_stationary(
-        artifacts.load_world(root, "stationary"),
-        stationary_regime,
-        prior_width=prior_width,
+        stationary_runs, stationary_regime, prior_width=prior_width
     )
     gem_red = evaluate.reduce_regime(artifacts.load_world(root, "gem"), gem_regime)
     shock_red = evaluate.reduce_regime(
         artifacts.load_world(root, "shock"), shock_regime
     )
 
-    panel = None
-    eta_panel = None
-    if not args.skip_mcmc:
-        from mmm_loop.estimate import RefitSampler
-
+    if args.refit_move_size:
         print(
             "refitting the move-size panel posterior (500/500, one fit) ...", flush=True
         )
-        greedy0 = artifacts.load_world(root, "stationary")[0]["greedy"]
-        sampler = RefitSampler(stationary_regime)
-        eta_panel, _ = sampler.sample(
-            np.asarray(greedy0["x_log"]),
-            np.asarray(greedy0["y_log"]),
-            MOVE_SIZE_HISTORY_WEEKS,
-            MOVE_SIZE_SEED,
-            tune=500,
-            draws=500,
-            chains=4,
+        eta_panel = refit_move_size_draws(
+            stationary_regime, stationary_runs[0]["greedy"], args.move_size_draws
         )
-        panel = evaluate.move_size_curves(eta_panel, stationary_regime)
+        print(f"froze the draws to {args.move_size_draws}", flush=True)
+    else:
+        eta_panel = load_move_size_draws(args.move_size_draws)
+    panel = evaluate.move_size_curves(eta_panel, stationary_regime)
 
-    move_size_meta = None
-    if panel is not None:
-        move_size_meta = {
-            "history_weeks": MOVE_SIZE_HISTORY_WEEKS,
-            "knee_delta": round(panel.knee_delta, 1),
-            "knee_frac_of_budget": round(
-                panel.knee_delta / stationary_regime.world.budget, 3
-            ),
-            "steps": panel.step_stats,
-        }
     payload = evaluate.fleet_payload(
         stat,
         gem_red,
         shock_red,
         gem_oracle_spend=float(gem_regime.oracle_pre[0][gem_regime.gem_channel]),
-        move_size=move_size_meta,
+        move_size=evaluate.move_size_meta(panel, MOVE_SIZE_HISTORY_WEEKS),
+        dark_channel=stationary_regime.gem_channel,
     )
     evaluate.write_fleet_numbers(
         payload, args.numbers / "fleet_numbers.json", args.numbers / "fleet_numbers.txt"
@@ -168,18 +229,14 @@ def main(argv: list[str] | None = None) -> int:
         "learning_band_collapse": lambda: figures.learning_band_collapse(
             stationary_regime
         ),
-    }
-    if panel is not None and eta_panel is not None:
-        renders["move_size_annealing"] = lambda: figures.move_size_annealing(
+        "move_size_annealing": lambda: figures.move_size_annealing(
             stat, panel, stationary_regime
-        )
-        renders["informativeness"] = lambda: figures.informativeness(
+        ),
+        "informativeness": lambda: figures.informativeness(
             stationary_regime, eta_panel
-        )
-    skipped = [name for name in figures.PAPER_FIGURES if name not in renders]
+        ),
+    }
     for name in figures.PAPER_FIGURES:
-        if name not in renders:
-            continue
         path = args.figures / f"{name}.png"
         save_dpi = (
             150
@@ -188,8 +245,6 @@ def main(argv: list[str] | None = None) -> int:
         )
         figures.save_figure(renders[name](), path, dpi=save_dpi)
         print(f"  wrote {path}", flush=True)
-    if skipped:
-        print(f"skipped (need --skip-mcmc off): {skipped}", flush=True)
     return 0
 
 

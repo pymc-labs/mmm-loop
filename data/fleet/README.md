@@ -14,7 +14,10 @@ Seed 0 replays the featured runs' seeds. Note an earlier document on the archive
 
 Because MCMC trajectories are floating-point sensitive to platform and library builds, re-running the sweep on a different machine reproduces the qualitative results but not the bit-exact pickles; the committed tarball, not a re-run, is the reproduction contract. `prior_width_lambda1 = 108.21` (in `fleet_numbers.json` and `mmm_loop.constants.PRIOR_WIDTH_LAMBDA1_RECORDED`) was measured on the fleet box from a zero-observation refit at seed 1000 with the same reduced settings; it is a Monte Carlo estimate and is frozen rather than recomputed (opt-in: `pixi run report --recompute-prior-width`).
 
+The same platform-sensitivity argument covers the move-size panel: `move_size_eta_panel.npz` freezes the posterior draws behind the paper's two-dials analysis (one refit of seed 0's greedy history at 13 weeks, refit seed 20260730, 4 chains, `tune = draws = 500`, produced on the macOS development machine). `pixi run report` reduces these frozen draws deterministically, so the default report runs no MCMC at all and the whole `fleet_numbers.json` payload, the move-size block included, is covered by the reproduction guard. `pixi run report --refit-move-size` re-measures the panel and rewrites the npz (opt-in, like the prior width).
+
 ## Files
 
 - `mmm_fleet_raw_20260728.tar.gz`: the raw fleet (members `results/<world>/seed_<s>.pkl`; `mmm_loop.artifacts.ensure_fleet()` extracts it into the gitignored `results/fleet-cache/`).
-- `fleet_numbers.json` / `fleet_numbers.txt`: the reduced number sheet the paper quotes, written by `pixi run report`. A guard test (`tests/test_evaluate.py`) recomputes the reduction from the tarball and compares against the committed json on every CI run.
+- `move_size_eta_panel.npz`: the frozen posterior draws of the move-size panel (see Provenance).
+- `fleet_numbers.json` / `fleet_numbers.txt`: the reduced number sheet the paper quotes, written by `pixi run report`. A guard test (`tests/test_evaluate.py`) recomputes the reduction from the tarball and the frozen draws and compares against the committed json on every CI run.

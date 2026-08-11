@@ -60,11 +60,11 @@ class RunRecord(TypedDict):
     """One policy's year of loop outputs (a plain dict at runtime, pickle-safe).
 
     Array shapes use ``T`` for the number of waves and ``C`` for channels.
-    ``oracle`` is present only when the regime's truth moves (shock). The
-    last five keys are the off-policy logging hook (reported plan, realized
-    randomization, decision-time model state, observed outcome); records in
-    the committed fleet tarball predate them, and every reducer tolerates
-    their absence.
+    ``oracle`` and the last five keys (the off-policy logging hook: reported
+    plan, realized randomization, decision-time model state, observed
+    outcome) are ``NotRequired`` because records in the committed fleet
+    tarball predate them (there, ``oracle`` was only logged under shock);
+    fresh runs emit all of them, and every reducer tolerates their absence.
     """
 
     spend: np.ndarray
@@ -132,8 +132,8 @@ def run_loop(
         ``spend (T, C)``, ``ci_lambda (T, C)`` (3rd to 97th percentile width
         of each channel's half-saturation), ``revenue``, ``regret``,
         ``cum_regret``, ``decision_ok``, ``eps_t``, ``u_t``, ``explored``,
-        ``move (T, 2)``, ``x_log``, ``y_log``, the int ``divergences``, and,
-        only when the regime shocks, the per-wave ``oracle`` revenue.
+        ``move (T, 2)``, ``x_log``, ``y_log``, the int ``divergences``, the
+        per-wave ``oracle`` revenue, and the off-policy logging hook.
     """
     settings = loop_settings()
     mcmc_tune = settings.tune if mcmc_tune is None else mcmc_tune
@@ -293,7 +293,6 @@ def run_loop(
         "rev_obs": rev_obs,
         "n_feasible": n_feasible,
         "propensity": propensity,
+        "oracle": oracle,
     }
-    if regime.t_shock is not None:
-        out["oracle"] = oracle
     return out

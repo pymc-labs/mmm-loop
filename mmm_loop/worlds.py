@@ -182,7 +182,8 @@ class Regime:
         """True ceilings at wave ``t`` (constant unless the regime shocks)."""
         if self.t_shock is None:
             return self.world.beta
-        assert self.beta_pre is not None and self.beta_post is not None
+        if self.beta_pre is None or self.beta_post is None:
+            raise ValueError("a shocked regime must carry beta_pre and beta_post")
         return self.beta_pre if t < self.t_shock else self.beta_post
 
     def eta_true_at(self, t: int) -> NDArray[np.float64]:

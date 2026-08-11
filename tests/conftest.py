@@ -76,7 +76,7 @@ def stub_sampler_factory():
 @pytest.fixture(scope="session")
 def fleet_root(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """The committed fleet, extracted into a session-scoped temp directory."""
-    tarball = Path(__file__).resolve().parent.parent / artifacts.FLEET_TARBALL
+    tarball = artifacts.FLEET_TARBALL
     if not tarball.is_file():
         pytest.skip(f"fleet tarball not available: {tarball}")
     return artifacts.ensure_fleet(tmp_path_factory.mktemp("fleet"), tarball=tarball)

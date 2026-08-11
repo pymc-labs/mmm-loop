@@ -81,6 +81,30 @@ def _k(value_usd: float | int) -> str:
     return rf"\${round(value_usd / 1e3)}k"
 
 
+_RATIO_WORDS = {
+    2: "two",
+    3: "three",
+    4: "four",
+    5: "five",
+    6: "six",
+    7: "seven",
+    8: "eight",
+    9: "nine",
+    10: "ten",
+}
+
+
+def _times_word(value: float | int) -> str:
+    """The prose form of a rounded ratio, e.g. ``5.3`` becomes ``five``."""
+    rounded = round(value)
+    if rounded not in _RATIO_WORDS:
+        raise ValueError(
+            f"no prose word for a ratio of {value}; extend _RATIO_WORDS and "
+            "reword the paper"
+        )
+    return _RATIO_WORDS[rounded]
+
+
 def build_claims(
     fleet: dict[str, Any], bau: dict[str, Any], ope: dict[str, Any]
 ) -> list[tuple[str, str, str]]:
@@ -105,6 +129,18 @@ def build_claims(
     payback = stat["payback_year_end"]
     payback_usd = stat["payback_year_end_usd_k"]
     move = fleet["meta"]["move_size_panel"]
+    if move is None:
+        raise ValueError(
+            "fleet_numbers.json carries a null move_size_panel; regenerate "
+            "with 'pixi run report'"
+        )
+    if stat["decision_ok_worst_pct"] != 100.0:
+        raise ValueError(
+            "the paper claims every week of every re-run stayed within 5% of "
+            f"the oracle, but decision_ok_worst_pct is "
+            f"{stat['decision_ok_worst_pct']}; reword the decision-quality "
+            "passages"
+        )
     anchor = fleet["meta"]["dollar_anchor_usd"]
     premium = stat["premium_pts_directed_vs_greedy"]
 
@@ -112,7 +148,11 @@ def build_claims(
         # ---- the two-year BAU fit --------------------------------------
         ("bau capture", "Two years of clean data", _pct(bau["oracle_capture_pct"])),
         ("bau missing", "Two years of clean data", _pct(bau["missing_pct"])),
-        ("bau blur ratio", "Two years of clean data", "roughly five times"),
+        (
+            "bau blur ratio",
+            "Two years of clean data",
+            f"roughly {_times_word(bau['width_ratio_worst_best'])} times",
+        ),
         (
             "bau missing dollars",
             "What it costs in dollars",
@@ -174,10 +214,17 @@ def build_claims(
             rf"about $\${payback_usd['directed 0.10']}$k and greedy about "
             rf"$\${payback_usd['greedy']}$k",
         ),
+        # The "every week of every re-run" wording of the next two claims is
+        # gated above on decision_ok_worst_pct being exactly 100.
         (
             "decision quality",
             "What exploration costs, and when it pays back",
             r"within $5\%$ of the best achievable revenue in every week of every re-run",
+        ),
+        (
+            "decision quality repeated",
+            "Takeaways and next steps",
+            r"within $5\%$ of the best split in every week of every re-run",
         ),
         ("premium", "What it costs in dollars", _k(stat["premium_usd_50M"])),
         (

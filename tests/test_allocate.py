@@ -64,3 +64,50 @@ def test_oracle_matches_calibration_targets(stationary_regime: worlds.Regime) ->
     np.testing.assert_allclose(
         s_oracle, stationary_regime.world.targets, atol=0.01 * BUDGET
     )
+
+
+class TestSolveSelection:
+    """A failed SLSQP exit must not outrank a successful one on raw objective."""
+
+    @staticmethod
+    def _fake_result(fun: float, x: np.ndarray, success: bool):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(fun=np.float64(fun), x=x, success=success)
+
+    def test_successful_solve_outranks_lower_failed_one(
+        self, stationary_regime: worlds.Regime, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        good = self._fake_result(-100.0, np.full(6, BUDGET / 6), success=True)
+        # Lower objective, but a failed exit violating the budget constraint.
+        bad = self._fake_result(-999.0, np.full(6, BUDGET), success=False)
+        results = iter([bad, good, bad, bad])
+        monkeypatch.setattr(allocate, "minimize", lambda *args, **kwargs: next(results))
+        s, r = allocate.slsqp_allocate(
+            stationary_regime.world.eta_true, BUDGET, multi_start=True
+        )
+        np.testing.assert_array_equal(s, good.x)
+        assert r == 100.0
+
+    def test_failed_solves_fall_back_only_when_budget_holds(
+        self, stationary_regime: worlds.Regime, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        feasible = self._fake_result(-50.0, np.full(6, BUDGET / 6), success=False)
+        infeasible = self._fake_result(-999.0, np.full(6, BUDGET), success=False)
+        results = iter([infeasible, feasible, infeasible, infeasible])
+        monkeypatch.setattr(allocate, "minimize", lambda *args, **kwargs: next(results))
+        s, r = allocate.slsqp_allocate(
+            stationary_regime.world.eta_true, BUDGET, multi_start=True
+        )
+        np.testing.assert_array_equal(s, feasible.x)
+        assert r == 50.0
+
+    def test_raises_when_nothing_usable(
+        self, stationary_regime: worlds.Regime, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        infeasible = self._fake_result(-999.0, np.full(6, BUDGET), success=False)
+        monkeypatch.setattr(allocate, "minimize", lambda *args, **kwargs: infeasible)
+        with pytest.raises(RuntimeError, match="SLSQP failed"):
+            allocate.slsqp_allocate(
+                stationary_regime.world.eta_true, BUDGET, multi_start=True
+            )

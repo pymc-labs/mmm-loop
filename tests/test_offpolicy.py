@@ -131,7 +131,7 @@ def test_mismatched_only_run_counts_zero_matches(stationary_regime, plan) -> Non
 def test_propensity_mismatch_raises(stationary_regime, plan) -> None:
     log = _make_log(stationary_regime, [{"plan": plan}])
     log["propensity"][0] = 0.5  # inconsistent with the reconstructed 1 - eps
-    with pytest.raises(AssertionError, match="propensity"):
+    with pytest.raises(ValueError, match="propensity"):
         offpolicy.evaluate_fund_dark_rule([log], stationary_regime, eps_behavior=EPS)
 
 
@@ -150,6 +150,19 @@ def test_result_derived_properties() -> None:
     assert result.dr_std == pytest.approx(1.0)
     assert result.spread_ratio == pytest.approx(10.0)
     assert result.zero_match_runs == 1
+
+
+def test_spread_ratio_of_constant_dr_is_infinite() -> None:
+    result = offpolicy.OffPolicyResult(
+        true_runs=np.array([100.0, 100.0]),
+        ips_runs=np.array([90.0, 110.0]),
+        dr_runs=np.array([100.0, 100.0]),
+        ips_raw_runs=np.array([90.0, 110.0]),
+        dr_raw_runs=np.array([100.0, 100.0]),
+        matched_per_run=np.array([1, 1]),
+        max_weight=1.0,
+    )
+    assert result.spread_ratio == float("inf")
 
 
 def test_slim_record_projection(stationary_regime, plan) -> None:

@@ -22,8 +22,6 @@
     "gem_oracle_spend": 150.0,
     "move_size_panel": {
       "history_weeks": 13,
-      "knee_delta": 6.0,
-      "knee_frac_of_budget": 0.01,
       "steps": {
         "0.10": {
           "gain_share_pct": 17.7,
