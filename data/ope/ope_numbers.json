@@ -1,0 +1,20 @@
+{
+  "behavior": "eps-greedy 0.10",
+  "n_replications": 20,
+  "true_value": 775.2,
+  "ips_mean": 750.4,
+  "ips_std": 60.3,
+  "dr_mean": 776.4,
+  "dr_std": 9.0,
+  "spread_ratio": 6.7,
+  "ips_raw_mean": 750.5,
+  "ips_raw_std": 62.6,
+  "dr_raw_mean": 776.5,
+  "dr_raw_std": 9.4,
+  "matched_mean": 0.8,
+  "matched_min": 0,
+  "zero_match_runs": 10,
+  "max_weight": 5.0,
+  "dr_error_pct": 0.2,
+  "provenance": "python -m mmm_loop.offpolicy: stationary eps-greedy arm, fleet seed formulas (k=2), tune=draws=200, 4 chains; target = fund the dark channel"
+}

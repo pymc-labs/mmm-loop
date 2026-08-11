@@ -35,3 +35,7 @@ Use explicit name distributions like $\text{Normal}(\mu, \sigma)$ instead of $\m
 ### American English spelling
 
 Use American English spelling. Do not use British English spelling.
+
+## Package-first development
+
+All simulation logic lives in the `mmm_loop` package: worlds, allocator, policies, refit, loop, reductions, and figures. Notebooks and the white paper only call the package; do not define simulation logic, statistics, or figure-drawing functions inline in a notebook. The committed fleet artifacts in `data/fleet/` are the study's source of record: the reduction of that data to the paper's numbers is guarded by `tests/test_evaluate.py`, and the paper's prose is guarded against the frozen numbers by `tests/test_paper.py`. If you change a number-producing code path, regenerate with `pixi run report` (and `pixi run bau` for the two-year-fit numbers) and let the guards tell you what moved.

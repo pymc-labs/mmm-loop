@@ -1,7 +1,7 @@
 [project]
 authors = [{name = "pymc-labs", email = "info@pymc-labs.com"}]
 dependencies = []
-description = "Add a short description here"
+description = "Closed-loop MMM budget-allocation simulations behind the exploration white paper"
 name = "mmm_loop"
 requires-python = ">= 3.12"
 version = "0.1.0"
@@ -19,10 +19,11 @@ platforms = ["osx-arm64", "linux-64", "osx-64"]
 
 [tool.pixi.pypi-dependencies]
 mmm_loop = { path = ".", editable = true }
-pymc-marketing = { git = "https://github.com/pymc-labs/pymc-marketing.git", branch = "v1.0.0" }
+pymc-marketing = ">=1.0.0"
 
 [tool.pixi.dependencies]
 arviz = ">=1.2,<2"
+arviz-plots = "*"
 beartype = "*"
 ipykernel = "*"
 ipywidgets = "*"
@@ -37,8 +38,10 @@ polars = ">=1.0"
 pre-commit = "*"
 preliz = ">=0.26,<0.27"
 pymc = ">=6.0.0,<6.1.0"
+pymc-extras = "*"
 pytensor = ">=3.0.2,<3.1"
 python-dotenv = "*"
+quarto = "*"
 ruff = "*"
 scipy = "*"
 ty = "*"
@@ -53,3 +56,31 @@ minimal = { features = [], solve-group = "default" }
 
 [tool.pixi.feature.test.tasks]
 test = "pytest"
+test-slow = "pytest -m slow"
+test-all = "pytest -m ''"
+
+[tool.pixi.tasks.sweep]
+cmd = "python -m mmm_loop.sweep"
+env = { OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1", MKL_NUM_THREADS = "1", NUMEXPR_NUM_THREADS = "1", VECLIB_MAXIMUM_THREADS = "1", MPLBACKEND = "Agg" }
+
+[tool.pixi.tasks.report]
+cmd = "python -m mmm_loop.report"
+env = { MPLBACKEND = "Agg" }
+
+[tool.pixi.tasks.bau]
+cmd = "python -m mmm_loop.bau"
+env = { MPLBACKEND = "Agg" }
+
+[tool.pixi.tasks.ope]
+cmd = "python -m mmm_loop.offpolicy"
+env = { OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1", MKL_NUM_THREADS = "1", NUMEXPR_NUM_THREADS = "1", VECLIB_MAXIMUM_THREADS = "1", MPLBACKEND = "Agg" }
+
+[tool.pixi.tasks.paper]
+cmd = "quarto render docs/white_paper/white_paper.qmd"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = [
+  "slow: MCMC sampling tests (run with 'pixi run test-slow' or 'pixi run test-all')",
+]

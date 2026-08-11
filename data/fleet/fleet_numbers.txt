@@ -1,0 +1,65 @@
+fleet: 20 seeds x 8 policies x 3 worlds, 52 waves, engine=mmm_loop.explore
+annual oracle: stationary=40803.1, gem=43880.3, shock=45848.0
+prior 94% width on lambda_1 = 112.87
+dollar anchor = $50M annual revenue
+
+===== stationary: terminal 94% width on lambda_1 =====
+policy                    med    q25    q75  regret%   $M/yr
+greedy                   79.3   75.8   87.2     0.82    0.41
+thompson matched         77.4   65.7   83.7     0.99    0.50
+ucb matched              72.4   67.2   85.1     0.89    0.45
+eps-greedy 0.10          68.4   57.5   75.9     1.02    0.51
+thompson aggressive      58.4   54.5   64.9     1.36    0.68
+annealed directed        57.2   50.3   72.6     1.09    0.54
+directed 0.10            54.6   46.6   58.7     1.17    0.58
+spread                   48.9   42.6   55.5    16.68    8.34
+
+===== stationary win-counts (of 20) =====
+  directed_tighter_than_eps              18
+  directed_tighter_than_greedy           19
+  eps_tighter_than_greedy                15
+  ucb_tighter_than_greedy                16
+  matched_tighter_than_greedy            14
+  annealed_tighter_than_greedy           19
+  directed_tighter_than_matched          18
+  annealed_tighter_than_directed         9
+  annealed_cheaper_than_directed         17
+  ucb_cheaper_than_greedy                4
+  matched_earns_more_than_directed       15
+  aggressive_earns_more_than_eps         1
+  aggressive_earns_more_than_directed    5
+  directed_family_sharpest_of_active     14
+  greedy_blurriest_of_active             8
+  directed_vs_eps_pct_tighter            21%
+  directed_vs_greedy_pct_tighter         31%
+  directed_vs_matched_pct_tighter        31%
+  spread_vs_greedy_pct_tighter           35%
+  directed premium over greedy: 0.36 pts -> $178k on $50M
+  blur removed by policy: greedy=30%, thompson matched=31%, ucb matched=36%, eps-greedy 0.10=39%, thompson aggressive=48%, annealed directed=49%, directed 0.10=52%, spread=57%
+  worst decision_ok share (capped explorers + greedy): 100% of weeks
+
+===== GEM =====
+policy                  regret%  $M vs greedy  beats/20   width
+greedy                    33.94          0.00         0    95.6
+thompson matched          14.21          9.85        17    74.4
+ucb matched                3.91         15.01        19    75.1
+eps-greedy 0.10           33.21          1.07        14    76.1
+thompson aggressive        3.52         15.21        20    72.3
+annealed directed          3.41         15.18        20    66.2
+directed 0.10              4.00         14.94        19    60.5
+spread                    10.98         11.48        20    57.4
+  funds the gem (mean weekly spend > 2% of budget) in k/20 runs: greedy=0, thompson matched=15, ucb matched=19, eps-greedy 0.10=10, thompson aggressive=20, annealed directed=20, directed 0.10=19, spread=20
+  gem final cumulative revenue share of oracle: greedy=66%, thompson matched=86%, ucb matched=96%, eps-greedy 0.10=67%, thompson aggressive=96%, annealed directed=97%, directed 0.10=96%, spread=89%
+
+===== SHOCK =====
+policy                  regret%  $M vs greedy  beats/20   width
+greedy                    36.77          0.00         0    94.3
+thompson matched           8.87         13.96        18    62.1
+ucb matched                8.74         14.75        19    57.7
+eps-greedy 0.10           25.14          6.55        16    72.3
+thompson aggressive        7.20         14.75        20    58.6
+annealed directed         13.31         11.73        20    56.2
+directed 0.10             12.13         12.30        19    51.2
+spread                    12.22         12.27        20    54.0
+  funds the gem (mean weekly spend > 2% of budget) in k/20 runs: greedy=0, thompson matched=16, ucb matched=19, eps-greedy 0.10=11, thompson aggressive=20, annealed directed=20, directed 0.10=19, spread=20
+  shock final cumulative revenue share of oracle: greedy=63%, thompson matched=91%, ucb matched=91%, eps-greedy 0.10=75%, thompson aggressive=93%, annealed directed=87%, directed 0.10=88%, spread=88%
