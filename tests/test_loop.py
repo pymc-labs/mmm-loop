@@ -270,3 +270,14 @@ class TestOffPolicyLogging:
             n_waves=n_waves,
         )
         assert np.all(np.isnan(thompson["propensity"]))
+        # Matched Thompson's pick hinges on a random posterior draw, so the
+        # marginal propensity of its realized transfer is below eps_t and not
+        # cheaply computable: it must log NaN, never eps_t.
+        matched = run_loop(
+            stationary_regime,
+            "thompson_matched",
+            eps=0.8,
+            sampler=stub_sampler_factory(stationary_regime, n_waves),
+            n_waves=n_waves,
+        )
+        assert np.all(np.isnan(matched["propensity"]))

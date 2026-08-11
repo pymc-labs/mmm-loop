@@ -206,6 +206,28 @@ def test_directed_aims_at_uncertainty(stationary_regime) -> None:
     assert s_act[3] > FAIR_SHARE[3]
 
 
+def test_directed_scores_match_formula(eta_draws_synthetic: np.ndarray) -> None:
+    # Pin the directed information score numerically (not just directionally):
+    # sum_c log1p(Var_draws[r_c(candidate)] / sigma^2), argmax over the menu.
+    s_act, record = _apply(
+        "directed", 1.0, np.random.default_rng(31), eta_draws=eta_draws_synthetic
+    )
+    assert record["explored"]
+    feasible = explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, BUDGET)
+    cand = explore._candidate_grid(FAIR_SHARE, feasible)
+    from mmm_loop.response import hill
+
+    r_cand = hill(
+        np.clip(cand, 1e-3, None)[:, None, :],
+        np.exp(eta_draws_synthetic[None, :, :, 0]),
+        np.exp(eta_draws_synthetic[None, :, :, 1]),
+        np.exp(eta_draws_synthetic[None, :, :, 2]),
+    )
+    gain = np.log1p(r_cand.var(axis=1) / SIGMA_OBS**2).sum(axis=1)
+    expected = feasible[int(np.argmax(gain))]
+    assert record["move"] == (expected[0], expected[1])
+
+
 def test_ucb_scores_match_formula(eta_draws_synthetic: np.ndarray) -> None:
     s_act, record = _apply(
         "ucb_matched", 1.0, np.random.default_rng(31), eta_draws=eta_draws_synthetic

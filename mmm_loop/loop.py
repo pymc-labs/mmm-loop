@@ -223,25 +223,22 @@ def run_loop(
         n_feasible[t] = rec["n_feasible"]
         # Propensity of the realized action under the policy (rng-free
         # bookkeeping): the quantity off-policy evaluation consumes. The
-        # directed-family and matched picks are deterministic given the
-        # posterior (or the sampled draw), so conditional on the gate the
-        # chosen transfer has probability one; eps-greedy's uniform pick
-        # gives the classic eps / |menu| propensity. Aggressive Thompson
-        # acts off the menu entirely, so it has no propensity to log.
+        # directed-family and UCB picks are deterministic given the posterior,
+        # so conditional on the gate the chosen transfer has probability one;
+        # eps-greedy's uniform pick gives the classic eps / |menu| propensity.
+        # Matched Thompson's pick depends on a RANDOM posterior draw, so the
+        # marginal probability of its realized transfer is strictly below
+        # eps_t and is not cheaply computable; like aggressive Thompson
+        # (which acts off the menu entirely) it logs NaN.
         if policy == "eps_greedy":
             propensity[t] = (
                 rec["eps_t"] / rec["n_feasible"]
                 if rec["explored"]
                 else 1.0 - rec["eps_t"]
             )
-        elif policy in (
-            "directed",
-            "directed_anneal",
-            "thompson_matched",
-            "ucb_matched",
-        ):
+        elif policy in ("directed", "directed_anneal", "ucb_matched"):
             propensity[t] = rec["eps_t"] if rec["explored"] else 1.0 - rec["eps_t"]
-        elif policy == "thompson":
+        elif policy in ("thompson", "thompson_matched"):
             propensity[t] = np.nan
         # greedy and spread act deterministically: propensity stays 1.0
         history = np.vstack([history[1:], s_act[None, :]])

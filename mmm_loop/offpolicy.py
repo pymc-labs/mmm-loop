@@ -65,8 +65,10 @@ OPE_NUMBERS_PATH = OPE_DIR / "ope_numbers.json"
 
 BEHAVIOR_LABEL = "eps-greedy 0.10"
 """The behavior policy: the only explorer whose conditional pick is stochastic
-with a known propensity (the directed-family picks are deterministic given the
-posterior, which importance weighting cannot invert)."""
+with a KNOWN propensity. The directed-family and UCB picks are deterministic
+given the posterior, which importance weighting cannot invert; matched
+Thompson's pick is stochastic (it hinges on a random posterior draw) but its
+marginal propensity is not tractable, so its records log propensity NaN."""
 
 
 @dataclass(frozen=True, eq=False)
