@@ -1,0 +1,66 @@
+"""Tests of the SLSQP budget allocator."""
+
+import numpy as np
+import pytest
+
+from mmm_loop import allocate, response, worlds
+from mmm_loop.constants import BUDGET, S_MIN_FRAC
+
+REGIME_FIXTURES = ["stationary_regime", "gem_regime", "shock_regime"]
+
+
+@pytest.mark.parametrize("regime_name", REGIME_FIXTURES)
+def test_budget_constraint_and_bounds(
+    regime_name: str, request: pytest.FixtureRequest
+) -> None:
+    regime = request.getfixturevalue(regime_name)
+    s, r = allocate.slsqp_allocate(
+        regime.world.eta_true, BUDGET, multi_start=True, maxiter=200
+    )
+    assert s.sum() == pytest.approx(BUDGET, abs=1e-4)
+    assert np.all(s >= S_MIN_FRAC * BUDGET - 1e-12)
+    assert np.all(s <= BUDGET + 1e-12)
+    assert r > 0
+
+
+@pytest.mark.parametrize("regime_name", REGIME_FIXTURES)
+def test_warm_start_determinism(
+    regime_name: str, request: pytest.FixtureRequest
+) -> None:
+    regime = request.getfixturevalue(regime_name)
+    warm = np.full(6, BUDGET / 6)
+    s1, r1 = allocate.slsqp_allocate(regime.prior.m0, BUDGET, warm=warm)
+    s2, r2 = allocate.slsqp_allocate(regime.prior.m0, BUDGET, warm=warm)
+    np.testing.assert_array_equal(s1, s2)
+    assert r1 == r2
+
+
+def test_multi_start_beats_single_start_on_gem_prior(gem_regime: worlds.Regime) -> None:
+    # The trap depends on the basin battery: a single warm-started solve may
+    # strand an S-channel in the wrong basin.
+    warm = np.full(6, BUDGET / 6)
+    _, r_single = allocate.slsqp_allocate(gem_regime.prior.m0, BUDGET, warm=warm)
+    _, r_multi = allocate.slsqp_allocate(
+        gem_regime.prior.m0, BUDGET, multi_start=True, maxiter=200
+    )
+    assert r_multi >= r_single - 1e-9
+
+
+@pytest.mark.parametrize("regime_name", REGIME_FIXTURES)
+def test_oracle_beats_equal_split(
+    regime_name: str, request: pytest.FixtureRequest
+) -> None:
+    regime = request.getfixturevalue(regime_name)
+    w = regime.world
+    s_oracle, r_oracle = allocate.oracle_allocation(w)
+    r_equal = response.hill(np.full(6, BUDGET / 6), w.beta, w.alpha, w.lam).sum()
+    assert r_oracle >= r_equal - 1e-9
+    assert s_oracle.sum() == pytest.approx(BUDGET, abs=1e-4)
+
+
+def test_oracle_matches_calibration_targets(stationary_regime: worlds.Regime) -> None:
+    # The world was built so its oracle sits on the calibration targets.
+    s_oracle, _ = allocate.oracle_allocation(stationary_regime.world)
+    np.testing.assert_allclose(
+        s_oracle, stationary_regime.world.targets, atol=0.01 * BUDGET
+    )
