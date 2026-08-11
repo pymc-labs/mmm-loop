@@ -35,7 +35,7 @@ def test_every_claim_passes(results) -> None:
 
 def test_mutated_number_fails_the_right_claim(tmp_path) -> None:
     mutated = QMD.read_text().replace(
-        r"earns* about \$15.0 million", r"earns* about \$16.0 million"
+        r"earns* about \$14.9 million", r"earns* about \$16.0 million"
     )
     assert mutated != QMD.read_text()
     mutated_path = tmp_path / "white_paper.qmd"

@@ -142,7 +142,6 @@ def build_claims(
             "passages"
         )
     anchor = fleet["meta"]["dollar_anchor_usd"]
-    premium = stat["premium_pts_directed_vs_greedy"]
 
     claims: list[tuple[str, str, str]] = [
         # ---- the two-year BAU fit --------------------------------------
@@ -162,6 +161,12 @@ def build_claims(
             "bau capture repeated",
             "Takeaways and next steps",
             _pct(bau["oracle_capture_pct"]),
+        ),
+        # ---- the trap ---------------------------------------------------
+        (
+            "trap spread tighter",
+            "The trap",
+            f"about {_pct_int(pcts['spread_vs_greedy_pct_tighter'])} less uncertainty",
         ),
         # ---- stationary identification race ----------------------------
         (
@@ -196,6 +201,14 @@ def build_claims(
             )
             for la in pol
         ],
+        # ---- where the moves landed ------------------------------------
+        (
+            "aimed dark shares",
+            "Which policies keep the model learning",
+            rf"sent ${stat['aimed']['directed 0.10']['into_dark_pct']}\%$ of its moves "
+            "into that starved channel, against the random explorer's even-handed "
+            rf"${stat['aimed']['eps-greedy 0.10']['into_dark_pct']}\%$",
+        ),
         # ---- costs and payback -----------------------------------------
         (
             "greedy payback",
@@ -215,18 +228,42 @@ def build_claims(
             rf"$\${payback_usd['greedy']}$k",
         ),
         # The "every week of every re-run" wording of the next two claims is
-        # gated above on decision_ok_worst_pct being exactly 100.
+        # gated above on decision_ok_worst_pct being exactly 100. The datum is
+        # stationary-only (greedy fails the 5% bar in ~all gem/shock weeks by
+        # design), so both phrases must carry the stationary qualifier.
         (
             "decision quality",
             "What exploration costs, and when it pays back",
-            r"within $5\%$ of the best achievable revenue in every week of every re-run",
+            r"within $5\%$ of the best achievable revenue in every week of "
+            "every re-run in this stationary market",
         ),
         (
             "decision quality repeated",
             "Takeaways and next steps",
-            r"within $5\%$ of the best split in every week of every re-run",
+            r"within $5\%$ of the best split in every week of every re-run "
+            "of the stationary market",
         ),
         ("premium", "What it costs in dollars", _k(stat["premium_usd_50M"])),
+        (
+            "greedy dollars",
+            "What it costs in dollars",
+            rf"roughly \${payback_usd['greedy']}k a year",
+        ),
+        (
+            "directed dollars",
+            "What it costs in dollars",
+            rf"roughly \${payback_usd['directed 0.10']}k",
+        ),
+        (
+            "greedy pct in dollars section",
+            "What it costs in dollars",
+            f"about ${payback['greedy'][0]:.1f}" + r"\%$ of annual revenue",
+        ),
+        (
+            "directed pct in dollars section",
+            "What it costs in dollars",
+            f"about ${payback['directed 0.10'][0]:.1f}" + r"\%$",
+        ),
         (
             "greedy blur",
             "What it costs in dollars",
@@ -243,19 +280,28 @@ def build_claims(
             _k(pol["thompson matched"]["dollars_given_up_M"] * 1e6),
         ),
         (
+            "matched blur",
+            "What it costs in dollars",
+            f"removes ${pol['thompson matched']['blur_removed_pct']:.0f}"
+            + r"\%$ of the blur",
+        ),
+        (
             "rotation dollars",
             "What it costs in dollars",
             _million(pol["spread"]["regret_pct_med"] / 100 * anchor / 1e6),
         ),
+        # The ladder must scale the UNROUNDED premium (premium_usd_50M), not
+        # the display-rounded premium_pts: figures.dollars_payback labels its
+        # right panel from the unrounded value, and prose and figure must agree.
         (
             "premium at 10M",
             "What it costs in dollars",
-            _k(premium / 100 * 10_000_000),
+            _k(stat["premium_usd_50M"] / 5),
         ),
         (
             "premium at 200M",
             "What it costs in dollars",
-            _k(premium / 100 * 200_000_000),
+            _k(stat["premium_usd_50M"] * 4),
         ),
         # ---- the two dials ---------------------------------------------
         (
@@ -290,6 +336,12 @@ def build_claims(
             "Two dials: how often to move, and how far",
             f"${counts['annealed_tighter_than_directed']}$ of $20$ runs and cheaper in "
             f"${counts['annealed_cheaper_than_directed']}$",
+        ),
+        (
+            "annealed explore rate",
+            "Two dials: how often to move, and how far",
+            "explored in about "
+            f"{_pct_int(100 * pol['annealed directed']['dials']['explore_rate'])} of weeks",
         ),
         # ---- gem regime -------------------------------------------------
         (
@@ -361,6 +413,24 @@ def build_claims(
             f"${fleet['gem']['funds_gem']['thompson matched']}$ of $20$ runs",
         ),
         (
+            "gem greedy never funds",
+            "When exploration earns its keep",
+            f"never once funded the gem (${fleet['gem']['funds_gem']['greedy']}$ "
+            "of $20$ runs)",
+        ),
+        (
+            "gem eps stumbles",
+            "When exploration earns its keep",
+            f"in only ${fleet['gem']['funds_gem']['eps-greedy 0.10']}$ of the $20$ runs",
+        ),
+        (
+            "gem short dollars trio",
+            "When exploration earns its keep",
+            f"annealed directed ({_m_short(gem['annealed directed']['extra_M_vs_greedy'])}), "
+            f"aggressive Thompson ({_m_short(gem['thompson aggressive']['extra_M_vs_greedy'])}) "
+            f"and optimistic UCB ({_m_short(gem['ucb matched']['extra_M_vs_greedy'])})",
+        ),
+        (
             "gem greedy share",
             "When exploration earns its keep",
             f"near ${fleet['gem']['policies']['greedy']['final_share_pct']:.0f}"
@@ -402,6 +472,18 @@ def build_claims(
             "shock eps",
             "When the market moves",
             _million(shock["eps-greedy 0.10"]["extra_M_vs_greedy"]),
+        ),
+        (
+            "shock ucb",
+            "When the market moves",
+            _million(shock["ucb matched"]["extra_M_vs_greedy"])
+            + f" (${shock['ucb matched']['beats_greedy']}$ of $20$",
+        ),
+        (
+            "shock surge count",
+            "When the market moves",
+            f"captured the surge in ${fleet['shock']['funds_gem']['greedy']}$ "
+            "of $20$ runs",
         ),
         # ---- takeaways and appendix ------------------------------------
         (
