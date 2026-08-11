@@ -1,0 +1,20 @@
+{
+  "oracle_capture_pct": 94.5,
+  "missing_pct": 5.5,
+  "missing_usd_M": 2.8,
+  "mad_vs_oracle": 40.8,
+  "lambda_rel_width": [
+    16.47,
+    4.81,
+    3.35,
+    8.12,
+    6.66,
+    17.88
+  ],
+  "width_ratio_worst_best": 5.3,
+  "meta": {
+    "master_seed": 42,
+    "divergences": 0,
+    "provenance": "python -m mmm_loop.bau (full sampler settings)"
+  }
+}

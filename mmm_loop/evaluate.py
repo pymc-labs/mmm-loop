@@ -21,6 +21,7 @@ References
 .. [1] ``data/fleet/README.md`` for the fleet's provenance.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -376,7 +377,7 @@ def reduce_regime(runs: list[dict[str, dict]], regime: Regime) -> RegimeReductio
 
 
 def dollars_ledger(
-    runs: dict[str, dict], regime: Regime
+    runs: Mapping[str, Mapping[str, Any]], regime: Regime
 ) -> dict[str, dict[str, float]]:
     """Per-policy annual regret and dollars versus greedy, for one seed.
 

@@ -11,7 +11,7 @@ build multi-axes figures with ``layout="constrained"`` so labels never
 overlap the plot.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -916,8 +916,75 @@ def prior_vs_truth(regime: Regime, channel: int = 0) -> matplotlib.figure.Figure
     return fig
 
 
+def curve_recovery(
+    idata: Any, x_bau: Any, regime: Regime
+) -> tuple[matplotlib.figure.Figure, NDArray[np.float64]]:
+    """Fitted response curves against the truth, with :math:`94\\%` HDI bands.
+
+    The notebook's curve-level recovery figure: for each channel, the MMM's
+    posterior curves in original units against the true Hill curve, plus the
+    per-channel relative half-saturation interval widths (the "five times
+    blurrier" table's data).
+
+    Parameters
+    ----------
+    idata : arviz.InferenceData
+        The fitted MMM trace.
+    x_bau : pandas.DataFrame
+        The spend frame the MMM was fit on (fixes the scalers).
+    regime : Regime
+        Supplies the true curves.
+
+    Returns
+    -------
+    tuple
+        ``(fig, lam_rel_width)``.
+    """
+    import arviz as az
+
+    world = regime.world
+    m_c = x_bau[world.channels].max().to_numpy()
+    post = az.extract(
+        idata,
+        group="posterior",
+        var_names=["saturation_slope", "saturation_kappa", "saturation_beta"],
+        num_samples=500,
+        random_seed=1,
+    )
+    sat_slope = post["saturation_slope"].to_numpy()  # each is (channel, sample)
+    sat_kappa = post["saturation_kappa"].to_numpy()
+    sat_beta = post["saturation_beta"].to_numpy()
+    m_y = 1.0  # target scaler; the generator builds y in revenue units
+    s_grid = np.linspace(0.0, 350.0, 200)
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7), layout="constrained", sharex=True)
+    lam_rel_width = np.zeros(world.n_channels)
+    for c, ax in enumerate(axes.ravel()):
+        beta_hat = m_y * sat_beta[c][:, None]
+        alpha_hat = sat_slope[c][:, None]
+        lam_hat = sat_kappa[c][:, None] * m_c[c]
+        curves = hill(s_grid[None, :], beta_hat, alpha_hat, lam_hat)
+        band = az.hdi(curves.T, prob=0.94)
+        truth_curve = hill(s_grid, world.beta[c], world.alpha[c], world.lam[c])
+        ax.plot(s_grid, curves.mean(axis=0), label="MMM posterior mean")
+        ax.fill_between(s_grid, band[:, 0], band[:, 1], alpha=0.3, label=r"$94\%$ HDI")
+        ax.plot(s_grid, truth_curve, "k--", label="true Hill curve")
+        lam_lo, lam_hi = az.hdi(sat_kappa[c] * m_c[c], prob=0.94)
+        lam_rel_width[c] = (lam_hi - lam_lo) / world.lam[c]
+        ax.set_title(f"{world.channels[c]} " + rf"($\alpha={world.alpha[c]:.1f}$)")
+        if c == 0:
+            ax.legend()
+    fig.suptitle(
+        "Curve-level recovery: matched Hill MMM fit on business-as-usual data",
+        fontsize=18,
+        fontweight="bold",
+    )
+    fig.supxlabel(r"weekly channel spend $s_c$ (budget units)")
+    fig.supylabel(r"steady-state revenue contribution $r_c(s_c)$")
+    return fig, lam_rel_width
+
+
 def measurement_decay(
-    runs: dict[str, dict], stat_prior_width: float
+    runs: Mapping[str, Mapping[str, Any]], stat_prior_width: float
 ) -> matplotlib.figure.Figure:
     """Featured-run identification trajectories (the notebook's trap figure)."""
     fig, ax = plt.subplots(figsize=(11, 5.5))
@@ -991,7 +1058,9 @@ def shock_schedule(regime: Regime) -> matplotlib.figure.Figure:
     return fig
 
 
-def demo_gem_spend(runs: dict[str, dict], regime: Regime) -> matplotlib.figure.Figure:
+def demo_gem_spend(
+    runs: Mapping[str, Mapping[str, Any]], regime: Regime
+) -> matplotlib.figure.Figure:
     """Featured-run gem spend trajectories (notebook demo of the trap)."""
     oracle_gem = float(regime.oracle_pre[0][regime.gem_channel])
     t = len(next(iter(runs.values()))["revenue"])

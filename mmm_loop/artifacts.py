@@ -23,8 +23,11 @@ from mmm_loop.explore import POLICY_ORDER
 CANONICAL_LABELS = {"thompson": "thompson aggressive", "ucb": "ucb matched"}
 """Engine label to display label; all other labels are already canonical."""
 
-FLEET_TARBALL = Path("data/fleet/mmm_fleet_raw_20260728.tar.gz")
-"""The committed raw fleet, relative to the repository root."""
+REPO_ROOT = Path(__file__).resolve().parent.parent
+"""The repository root, anchored to the package location (works from any cwd)."""
+
+FLEET_TARBALL = REPO_ROOT / "data" / "fleet" / "mmm_fleet_raw_20260728.tar.gz"
+"""The committed raw fleet."""
 
 FLEET_WORLDS = ("stationary", "gem", "shock")
 """Worlds contained in the fleet tarball."""
@@ -130,7 +133,7 @@ def ensure_fleet(root: Path | None = None, tarball: Path | None = None) -> Path:
         Directory containing ``stationary/``, ``gem/``, and ``shock/``.
     """
     tarball = FLEET_TARBALL if tarball is None else tarball
-    root = Path("results/fleet-cache") if root is None else root
+    root = REPO_ROOT / "results" / "fleet-cache" if root is None else root
     if all((root / world).is_dir() for world in FLEET_WORLDS):
         return root
     if not tarball.is_file():

@@ -59,8 +59,8 @@ SEASON_AMPLITUDE = 80.0
 H_OPT = 8
 """Optimization horizon (weeks) of the budget-optimizer demo."""
 
-BAU_NUMBERS_PATH = Path("data/bau_numbers.json")
-"""Where the CLI freezes the paper's BAU-derived numbers."""
+BAU_NUMBERS_PATH = Path(__file__).resolve().parent.parent / "data" / "bau_numbers.json"
+"""Where the CLI freezes the paper's BAU-derived numbers (anchored to the repo root)."""
 
 
 def bau_rng() -> np.random.Generator:
@@ -263,6 +263,7 @@ def fit_bau_mmm(
         target_accept=0.95,
         random_seed=rng,
         progressbar=False,
+        nuts_sampler_kwargs={"progress_bar": False},
     )
     return mmm, idata
 
@@ -305,7 +306,7 @@ def lambda_relative_widths(
 
 def optimizer_capture(
     mmm: Any, x_bau: pd.DataFrame, regime: Regime, *, h_opt: int = H_OPT
-) -> dict[str, float | list[float]]:
+) -> dict[str, Any]:
     """Optimize the budget on the fitted posterior and score it on the truth.
 
     Runs pymc-marketing's ``BudgetOptimizerWrapper`` over an ``h_opt``-week
