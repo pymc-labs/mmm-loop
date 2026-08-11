@@ -227,18 +227,15 @@ The exploration policies do not need to be written from scratch either. `rovingb
 
 The repo already ships `pymc`, `pymc-marketing` 0.19.4, and `pandas` via pixi. The notebook additionally needs `numpy`, `scipy`, and `matplotlib`; add `matplotlib` and `scipy` to the pixi dependencies if not already resolved transitively. Keep the self-contained path to `numpy`, `scipy`, and `matplotlib` only. `pymc-marketing`, `rovingbandit`, and `conjugate` are for the faithful and comparison variants.
 
-The package extraction has happened; the `mmm_loop` package, not the notebook, is now the source of truth. As built:
+As reusable functions stabilize in the notebook, migrate them into the `mmm_loop` package so later work imports rather than copies:
 
-- `mmm_loop/response.py`: Hill saturation and geometric adstock, compiled once from the pymc-marketing component graphs.
-- `mmm_loop/worlds.py`: the world/prior/regime definitions with the three named presets (stationary, gem, shock).
-- `mmm_loop/allocate.py`: the one-shot SLSQP allocation with its multi-start basin battery, and the oracle.
-- `mmm_loop/explore.py`: the eight budget policies (greedy, spread, eps-greedy, directed, annealed directed, matched UCB, matched Thompson, aggressive Thompson) with their pinned canonical order and rng contract.
-- `mmm_loop/estimate.py`: the masked-likelihood Hill refit model and the lazily compiled nutpie sampler.
-- `mmm_loop/loop.py`: the closed plan/act/observe/refit loop.
-- `mmm_loop/sweep.py`, `mmm_loop/artifacts.py`: the multi-seed fleet CLI and the committed per-seed artifacts.
-- `mmm_loop/evaluate.py`, `mmm_loop/figures.py`, `mmm_loop/report.py`, `mmm_loop/paper.py`, `mmm_loop/bau.py`: reductions to the paper's numbers, every figure, the report CLI, the white-paper claims guard, and the two-year MMM demo.
+- `mmm_loop/response.py`: Hill saturation, geometric adstock, the known-`theta` simulator.
+- `mmm_loop/allocate.py`: the one-shot SLSQP allocation and the posterior-sampling wrapper.
+- `mmm_loop/explore.py`: the epsilon reference design and propensity logging (`e_{c,t}`).
+- `mmm_loop/estimate.py`: conjugate or linearized updates, delay correction, kernel deconvolution.
+- `mmm_loop/evaluate.py`: IPS, SNIPS, and DR off-policy evaluation.
 
-One planned item was repurposed: `evaluate.py` holds the fleet reductions rather than IPS/SNIPS/DR off-policy evaluation, and propensity logging beyond the per-wave gate record was not built. The loop's records log the acted allocation, the gate probability, and the outcome, so the off-policy evaluation layer remains natural follow-up work (see the white paper's appendix on reusing the exploration log).
+The notebook is the source of truth for v0; the package extraction is a follow-up, not a blocker.
 
 ## 7. Out of scope for v0
 
