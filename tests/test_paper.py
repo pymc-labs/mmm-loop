@@ -10,14 +10,15 @@ REPO = Path(__file__).resolve().parent.parent
 QMD = REPO / "docs" / "white_paper" / "white_paper.qmd"
 FLEET_JSON = REPO / "data" / "fleet" / "fleet_numbers.json"
 BAU_JSON = REPO / "data" / "bau_numbers.json"
+OPE_JSON = REPO / "data" / "ope" / "ope_numbers.json"
 
 
 @pytest.fixture(scope="module")
 def results() -> list[paper.Claim]:
-    for path in (QMD, FLEET_JSON, BAU_JSON):
+    for path in (QMD, FLEET_JSON, BAU_JSON, OPE_JSON):
         if not path.is_file():
             pytest.skip(f"{path} not committed yet")
-    return paper.check_claims(QMD, FLEET_JSON, BAU_JSON)
+    return paper.check_claims(QMD, FLEET_JSON, BAU_JSON, OPE_JSON)
 
 
 def test_registry_is_substantial(results) -> None:
@@ -38,7 +39,7 @@ def test_mutated_number_fails_the_right_claim(tmp_path) -> None:
     assert mutated != QMD.read_text()
     mutated_path = tmp_path / "white_paper.qmd"
     mutated_path.write_text(mutated)
-    results = paper.check_claims(mutated_path, FLEET_JSON, BAU_JSON)
+    results = paper.check_claims(mutated_path, FLEET_JSON, BAU_JSON, OPE_JSON)
     failed = {c.label for c in results if not c.ok}
     assert failed == {"gem directed dollars"}
 
@@ -52,7 +53,7 @@ def test_claims_are_section_anchored(tmp_path) -> None:
     moved = text.replace(sentence, "") + "\n\n## Orphan notes\n\n" + sentence + "\n"
     mutated_path = tmp_path / "white_paper.qmd"
     mutated_path.write_text(moved)
-    results = paper.check_claims(mutated_path, FLEET_JSON, BAU_JSON)
+    results = paper.check_claims(mutated_path, FLEET_JSON, BAU_JSON, OPE_JSON)
     failed = {c.label for c in results if not c.ok}
     assert "payback dollars" in failed
 

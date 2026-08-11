@@ -102,12 +102,18 @@ class PolicyRecord(TypedDict):
         ``(from_channel, to_channel)`` of the transfer, or ``(-1, -1)``.
     u_t : float
         Transfer size as a fraction of the budget, 0.0 if no exploration.
+    n_feasible : int
+        Size of the feasible transfer menu this wave (0 when the gate did not
+        fire or the policy carries no menu); with ``eps_t`` and ``explored``,
+        this reconstructs the realized action's propensity for off-policy
+        evaluation.
     """
 
     eps_t: float
     explored: bool
     move: tuple[int, int]
     u_t: float
+    n_feasible: int
 
 
 def anneal_eps(t: int, n_waves: int) -> float:
@@ -261,6 +267,7 @@ def apply_policy(
         "explored": False,
         "move": (-1, -1),
         "u_t": 0.0,
+        "n_feasible": 0,
     }
 
     assert policy != "spread", "spread is a fixed design; the world loop applies it"
@@ -284,6 +291,7 @@ def apply_policy(
         return s_act, record
 
     feasible = _feasible_transfers(s_report, pairs, steps, budget)
+    record["n_feasible"] = len(feasible)
     if not feasible:
         return s_act, record
 

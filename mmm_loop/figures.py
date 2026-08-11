@@ -1082,3 +1082,56 @@ def demo_gem_spend(
     )
     ax.legend()
     return fig
+
+
+def ope_comparison(result: Any) -> matplotlib.figure.Figure:
+    """IPS versus doubly robust estimates of the unrun rule (notebook figure).
+
+    One dot per replication for each estimator, against the rule's true value;
+    the picture behind the paper's "reusing the exploration log" appendix.
+
+    Parameters
+    ----------
+    result : mmm_loop.offpolicy.OffPolicyResult
+        The evaluated demo.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The comparison figure.
+    """
+    n = len(result.ips_runs)
+    x_jitter = np.linspace(-0.12, 0.12, n)
+    fig, ax = plt.subplots(figsize=(8.5, 5))
+    ax.scatter(
+        np.zeros(n) + x_jitter,
+        result.ips_runs,
+        color="C1",
+        alpha=0.75,
+        s=45,
+        label="IPS, one dot per replication",
+    )
+    ax.scatter(
+        np.ones(n) + x_jitter,
+        result.dr_runs,
+        color="C0",
+        alpha=0.75,
+        s=45,
+        label="doubly robust, one dot per replication",
+    )
+    ax.axhline(
+        result.true_value,
+        color="C3",
+        ls="--",
+        label=f"true value ({result.true_value:.0f})",
+    )
+    ax.set_xticks([0, 1], ["IPS", "doubly robust"])
+    ax.set_xlim(-0.6, 1.6)
+    ax.set(ylabel="estimated weekly steady-state revenue of the unrun rule")
+    ax.set_title(
+        "Scoring an unrun budget rule from the eps-greedy logs:\nIPS vs doubly robust",
+        fontsize=15,
+        fontweight="bold",
+    )
+    ax.legend()
+    return fig

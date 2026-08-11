@@ -23,6 +23,11 @@ RECORD_KEYS = {
     "move",
     "x_log",
     "y_log",
+    "s_report",
+    "eta_mean",
+    "rev_obs",
+    "n_feasible",
+    "propensity",
 }
 
 
@@ -188,3 +193,78 @@ def test_tiny_mcmc_shock_loop() -> None:
     )
     assert "oracle" in out
     assert out["oracle"][2] < out["oracle"][3]
+
+
+class TestOffPolicyLogging:
+    """The logging hook: plan, model state, realized randomization, outcome."""
+
+    def test_log_shapes_and_outcome(
+        self, stationary_regime, stub_sampler_factory
+    ) -> None:
+        n_waves = 8
+        out = run_loop(
+            stationary_regime,
+            "greedy",
+            sampler=stub_sampler_factory(stationary_regime, n_waves),
+            n_waves=n_waves,
+        )
+        assert out["s_report"].shape == (n_waves, 6)
+        assert out["eta_mean"].shape == (n_waves, 6, 3)
+        assert out["n_feasible"].dtype == int
+        np.testing.assert_allclose(out["rev_obs"], out["y_log"].sum(axis=1))
+        np.testing.assert_allclose(out["s_report"].sum(axis=1), BUDGET, rtol=1e-4)
+
+    def test_eps_greedy_propensities(
+        self, stationary_regime, stub_sampler_factory
+    ) -> None:
+        n_waves = 12
+        eps = 0.9
+        out = run_loop(
+            stationary_regime,
+            "eps_greedy",
+            eps=eps,
+            sampler=stub_sampler_factory(stationary_regime, n_waves),
+            n_waves=n_waves,
+        )
+        explored = out["explored"]
+        assert explored.any() and not explored.all()
+        np.testing.assert_allclose(
+            out["propensity"][explored], eps / out["n_feasible"][explored]
+        )
+        np.testing.assert_allclose(out["propensity"][~explored], 1.0 - eps)
+        assert np.all(out["n_feasible"][explored] > 0)
+
+    def test_directed_and_deterministic_propensities(
+        self, stationary_regime, stub_sampler_factory
+    ) -> None:
+        n_waves = 10
+        directed = run_loop(
+            stationary_regime,
+            "directed",
+            eps=0.8,
+            sampler=stub_sampler_factory(stationary_regime, n_waves),
+            n_waves=n_waves,
+        )
+        expected = np.where(directed["explored"], 0.8, 1.0 - 0.8)
+        np.testing.assert_allclose(directed["propensity"], expected)
+        greedy = run_loop(
+            stationary_regime,
+            "greedy",
+            sampler=stub_sampler_factory(stationary_regime, n_waves),
+            n_waves=n_waves,
+        )
+        np.testing.assert_array_equal(greedy["propensity"], 1.0)
+        spread = run_loop(
+            stationary_regime,
+            "spread",
+            sampler=stub_sampler_factory(stationary_regime, n_waves),
+            n_waves=n_waves,
+        )
+        np.testing.assert_array_equal(spread["propensity"], 1.0)
+        thompson = run_loop(
+            stationary_regime,
+            "thompson",
+            sampler=stub_sampler_factory(stationary_regime, n_waves),
+            n_waves=n_waves,
+        )
+        assert np.all(np.isnan(thompson["propensity"]))

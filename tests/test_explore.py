@@ -78,7 +78,7 @@ def test_record_schema_budget_and_bounds(
 ) -> None:
     rng = np.random.default_rng(0)
     s_act, record = _apply(policy, 1.0, rng, eta_draws=eta_draws_synthetic)
-    assert set(record) == {"eps_t", "explored", "move", "u_t"}
+    assert set(record) == {"eps_t", "explored", "move", "u_t", "n_feasible"}
     assert isinstance(record["explored"], bool)
     assert isinstance(record["move"], tuple) and len(record["move"]) == 2
     assert s_act.sum() == pytest.approx(BUDGET, abs=1e-4)
@@ -255,3 +255,20 @@ def test_spread_design_rotation() -> None:
     np.testing.assert_allclose(
         explore.spread_design_spend(6 * SPREAD_HOLD, 6, BUDGET), s0
     )
+
+
+def test_n_feasible_in_record(eta_draws_synthetic: np.ndarray) -> None:
+    _, gated = _apply(
+        "directed", 1.0, np.random.default_rng(3), eta_draws=eta_draws_synthetic
+    )
+    assert gated["n_feasible"] == len(
+        explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, BUDGET)
+    )
+    _, ungated = _apply(
+        "directed", 0.0, np.random.default_rng(3), eta_draws=eta_draws_synthetic
+    )
+    assert ungated["n_feasible"] == 0
+    _, none_menu = _apply(
+        "greedy", 0.0, np.random.default_rng(3), eta_draws=eta_draws_synthetic
+    )
+    assert none_menu["n_feasible"] == 0

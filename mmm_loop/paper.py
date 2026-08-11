@@ -82,7 +82,7 @@ def _k(value_usd: float | int) -> str:
 
 
 def build_claims(
-    fleet: dict[str, Any], bau: dict[str, Any]
+    fleet: dict[str, Any], bau: dict[str, Any], ope: dict[str, Any]
 ) -> list[tuple[str, str, str]]:
     """Build the registry of (label, section anchor, expected phrase).
 
@@ -385,18 +385,47 @@ def build_claims(
             "Reproducibility",
             f"${fleet['meta']['n_seeds']}$ seeds times $8$ policies times $3$ worlds",
         ),
+        # ---- the off-policy appendix ------------------------------------
+        (
+            "ope ips",
+            "reusing the exploration log",
+            rf"${ope['ips_mean']:.1f} \pm {ope['ips_std']:.1f}$ against a true "
+            rf"${ope['true_value']:.1f}$",
+        ),
+        (
+            "ope dr",
+            "reusing the exploration log",
+            rf"${ope['dr_mean']:.1f} \pm {ope['dr_std']:.1f}$",
+        ),
+        (
+            "ope spread ratio",
+            "reusing the exploration log",
+            rf"${ope['spread_ratio']:.1f}$ times steadier",
+        ),
+        (
+            "ope error",
+            "reusing the exploration log",
+            rf"${ope['dr_error_pct']:.1f}\%$",
+        ),
+        (
+            "ope zero matches",
+            "reusing the exploration log",
+            f"${ope['zero_match_runs']}$ of the ${ope['n_replications']}$ replications",
+        ),
     ]
     return claims
 
 
-def check_claims(qmd_path: Path, fleet_json: Path, bau_json: Path) -> list[Claim]:
+def check_claims(
+    qmd_path: Path, fleet_json: Path, bau_json: Path, ope_json: Path
+) -> list[Claim]:
     """Check every registered claim of the paper against the frozen numbers.
 
     Parameters
     ----------
     qmd_path : pathlib.Path
         The white paper source.
-    fleet_json, bau_json : pathlib.Path
+    fleet_json, bau_json, ope_json : pathlib.Path
         The committed number sheets.
 
     Returns
@@ -408,9 +437,10 @@ def check_claims(qmd_path: Path, fleet_json: Path, bau_json: Path) -> list[Claim
     qmd_text = qmd_path.read_text()
     fleet = json.loads(fleet_json.read_text())
     bau = json.loads(bau_json.read_text())
+    ope = json.loads(ope_json.read_text())
     sections = split_sections(qmd_text)
     results = []
-    for label, section_anchor, phrase in build_claims(fleet, bau):
+    for label, section_anchor, phrase in build_claims(fleet, bau, ope):
         matching = [
             title for title in sections if section_anchor.lower() in title.lower()
         ]
@@ -451,6 +481,7 @@ def main(argv: list[str] | None = None) -> int:
         REPO_ROOT / "docs" / "white_paper" / "white_paper.qmd",
         REPO_ROOT / "data" / "fleet" / "fleet_numbers.json",
         REPO_ROOT / "data" / "bau_numbers.json",
+        REPO_ROOT / "data" / "ope" / "ope_numbers.json",
     )
     failures = [c for c in results if not c.ok]
     for claim in results:

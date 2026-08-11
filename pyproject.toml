@@ -71,6 +71,10 @@ env = { MPLBACKEND = "Agg" }
 cmd = "python -m mmm_loop.bau"
 env = { MPLBACKEND = "Agg" }
 
+[tool.pixi.tasks.ope]
+cmd = "python -m mmm_loop.offpolicy"
+env = { OMP_NUM_THREADS = "1", OPENBLAS_NUM_THREADS = "1", MKL_NUM_THREADS = "1", NUMEXPR_NUM_THREADS = "1", VECLIB_MAXIMUM_THREADS = "1", MPLBACKEND = "Agg" }
+
 [tool.pixi.tasks.paper]
 cmd = "quarto render docs/white_paper/white_paper.qmd"
 

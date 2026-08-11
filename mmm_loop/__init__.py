@@ -33,6 +33,7 @@ __all__ = [
     "explore",
     "figures",
     "loop",
+    "offpolicy",
     "paper",
     "report",
     "response",

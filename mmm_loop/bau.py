@@ -263,7 +263,6 @@ def fit_bau_mmm(
         target_accept=0.95,
         random_seed=rng,
         progressbar=False,
-        nuts_sampler_kwargs={"progress_bar": False},
     )
     return mmm, idata
 

@@ -44,7 +44,12 @@ from mmm_loop.constants import (
     loop_settings,
 )
 from mmm_loop.estimate import RefitSampler, Sampler
-from mmm_loop.explore import apply_policy, spread_design_spend, transfer_menu
+from mmm_loop.explore import (
+    PolicyRecord,
+    apply_policy,
+    spread_design_spend,
+    transfer_menu,
+)
 from mmm_loop.response import adstock_now, hill
 from mmm_loop.worlds import Regime
 
@@ -55,7 +60,11 @@ class RunRecord(TypedDict):
     """One policy's year of loop outputs (a plain dict at runtime, pickle-safe).
 
     Array shapes use ``T`` for the number of waves and ``C`` for channels.
-    ``oracle`` is present only when the regime's truth moves (shock).
+    ``oracle`` is present only when the regime's truth moves (shock). The
+    last five keys are the off-policy logging hook (reported plan, realized
+    randomization, decision-time model state, observed outcome); records in
+    the committed fleet tarball predate them, and every reducer tolerates
+    their absence.
     """
 
     spend: np.ndarray
@@ -72,6 +81,11 @@ class RunRecord(TypedDict):
     x_log: np.ndarray
     y_log: np.ndarray
     oracle: NotRequired[np.ndarray]
+    s_report: NotRequired[np.ndarray]
+    eta_mean: NotRequired[np.ndarray]
+    rev_obs: NotRequired[np.ndarray]
+    n_feasible: NotRequired[np.ndarray]
+    propensity: NotRequired[np.ndarray]
 
 
 def run_loop(
@@ -156,6 +170,11 @@ def run_loop(
     u_arr = np.zeros(n_waves)
     explored = np.zeros(n_waves, dtype=bool)
     move = np.full((n_waves, 2), -1, dtype=int)
+    s_report_log = np.zeros((n_waves, n_ch))
+    eta_mean_log = np.zeros((n_waves, n_ch, 3))
+    rev_obs = np.zeros(n_waves)
+    n_feasible = np.zeros(n_waves, dtype=int)
+    propensity = np.ones(n_waves)
 
     eta_draws, n_div = sampler.sample(
         x_log, y_log, 0, seed_base, tune=mcmc_tune, draws=mcmc_draws, chains=chains
@@ -164,8 +183,9 @@ def run_loop(
     for t in range(n_waves):
         beta_t = regime.beta_at(t)
         r_oracle_t = regime.oracle_at(t)[1]
+        eta_mean = eta_draws.mean(axis=0)
         s_report, _ = slsqp_allocate(
-            eta_draws.mean(axis=0),
+            eta_mean,
             budget,
             warm=warm,
             multi_start=t in MULTI_START_WAVES,
@@ -173,7 +193,13 @@ def run_loop(
         warm = s_report
         if policy == "spread":
             s_act = spread_design_spend(t, n_ch, budget)
-            rec = {"eps_t": 0.0, "explored": False, "move": (-1, -1), "u_t": 0.0}
+            rec: PolicyRecord = {
+                "eps_t": 0.0,
+                "explored": False,
+                "move": (-1, -1),
+                "u_t": 0.0,
+                "n_feasible": 0,
+            }
         else:
             s_act, rec = apply_policy(
                 policy,
@@ -192,12 +218,39 @@ def run_loop(
         explored[t] = rec["explored"]
         move[t] = rec["move"]
         u_arr[t] = rec["u_t"]
+        s_report_log[t] = s_report
+        eta_mean_log[t] = eta_mean
+        n_feasible[t] = rec["n_feasible"]
+        # Propensity of the realized action under the policy (rng-free
+        # bookkeeping): the quantity off-policy evaluation consumes. The
+        # directed-family and matched picks are deterministic given the
+        # posterior (or the sampled draw), so conditional on the gate the
+        # chosen transfer has probability one; eps-greedy's uniform pick
+        # gives the classic eps / |menu| propensity. Aggressive Thompson
+        # acts off the menu entirely, so it has no propensity to log.
+        if policy == "eps_greedy":
+            propensity[t] = (
+                rec["eps_t"] / rec["n_feasible"]
+                if rec["explored"]
+                else 1.0 - rec["eps_t"]
+            )
+        elif policy in (
+            "directed",
+            "directed_anneal",
+            "thompson_matched",
+            "ucb_matched",
+        ):
+            propensity[t] = rec["eps_t"] if rec["explored"] else 1.0 - rec["eps_t"]
+        elif policy == "thompson":
+            propensity[t] = np.nan
+        # greedy and spread act deterministically: propensity stays 1.0
         history = np.vstack([history[1:], s_act[None, :]])
         x_t = adstock_now(history, world.delta)
         r_true = hill(x_t, beta_t, world.alpha, world.lam)
         y_t = r_true + rng_noise.normal(0.0, world.sigma, n_ch)
         x_log[t] = x_t
         y_log[t] = y_t
+        rev_obs[t] = y_t.sum()
         eta_draws, n_div = sampler.sample(
             x_log,
             y_log,
@@ -235,6 +288,11 @@ def run_loop(
         "move": move,
         "x_log": x_log,
         "y_log": y_log,
+        "s_report": s_report_log,
+        "eta_mean": eta_mean_log,
+        "rev_obs": rev_obs,
+        "n_feasible": n_feasible,
+        "propensity": propensity,
     }
     if regime.t_shock is not None:
         out["oracle"] = oracle
