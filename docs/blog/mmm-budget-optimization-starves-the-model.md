@@ -67,6 +67,10 @@ The money lands where the aim points. Directed exploration sent **36%** of its m
 
 <table>
   <caption>Final-week 94% interval width on the flagship channel's half-saturation point, median and inter-quartile range across 20 re-runs of the simulated year. Lower is sharper.</caption>
+  <colgroup>
+    <col style="width: 45%" />
+    <col style="width: 55%" />
+  </colgroup>
   <thead>
     <tr>
       <th>Budget policy</th>
@@ -191,6 +195,11 @@ Bound the downside directly rather than through the dials: cap the slice per cha
 
 <table>
   <caption>A starting guide to matching a budget exploration policy to your actual risk. The right choice is regime-matched, not maximal.</caption>
+  <colgroup>
+    <col style="width: 30%" />
+    <col style="width: 26%" />
+    <col style="width: 44%" />
+  </colgroup>
   <thead>
     <tr>
       <th>Your situation</th>
