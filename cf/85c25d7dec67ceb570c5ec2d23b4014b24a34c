@@ -1,0 +1,21 @@
+docs/blog/storytelling-logic.md
+  s_febc47d111d348::t_0829344a4fd4b8 1-87
+docs/blog/mmm-budget-optimization-starves-the-model.md
+  s_febc47d111d348::t_4de867121c7d99 1-310
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "cf85c25d7dec67ceb570c5ec2d23b4014b24a34c",
+  "prompts": {},
+  "sessions": {
+    "s_febc47d111d348": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88b6138f-f58c-49c5-beef-183c96ce2ebd",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
