@@ -1,0 +1,20 @@
+docs/blog/mmm-budget-optimization-starves-the-model.md
+  s_f6cf1dc4c79f94::t_092551c87467b3 70-73
+  s_f6cf1dc4c79f94::t_806293871a2fef 198-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "5c0ccfba3b083e815ca25802684631df15f17b70",
+  "prompts": {},
+  "sessions": {
+    "s_f6cf1dc4c79f94": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2877c7e1-d719-4f81-ac8b-f3f6a7f7b2e3",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
