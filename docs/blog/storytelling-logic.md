@@ -83,5 +83,10 @@ checks they can run on their own live model this quarter.
 
 ## Length
 
-Roughly 3,200 words plus five figures, which renders at about seven pages. The paper is
-around 12,000 words, so the blog is a quarter of it and forwards the rest.
+Roughly 4,200 words plus five figures and two tables. The paper is around 13,100 words, so
+the blog is under a third of it and forwards the rest.
+
+Page count depends entirely on the medium and is not a useful target here. The same file is
+about seven CMS screens, and ten pages when converted to a print PDF, because five
+full-width figures and two tables consume vertical space that a web page absorbs
+differently. Judge the length by word count.
