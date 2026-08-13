@@ -1,0 +1,28 @@
+docs/arxiv/README.md
+  s_bbd0c60c4afce7::t_c70b1ab6a1aeb2 17-22
+docs/arxiv/build.sh
+  s_bbd0c60c4afce7::t_1e22094ce1e1fa 14-20
+  s_bbd0c60c4afce7::t_269cbe7188224f 39
+docs/arxiv/build.py
+  s_bbd0c60c4afce7::t_0b111f41dfd90b 71-73
+docs/arxiv/.gitignore
+  s_bbd0c60c4afce7::t_764f155fe6a836 11
+docs/arxiv/main.tex
+  s_bbd0c60c4afce7::t_34d20327bd66c5 29-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "5dc86cd14a6be97e658829bda0612a1676bc7422",
+  "prompts": {},
+  "sessions": {
+    "s_bbd0c60c4afce7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9490ecba-2e6d-42bc-8d33-7310cd3281d3",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
