@@ -14,9 +14,12 @@ source of truth and this directory never diverges from it by hand-editing.
 | `build.py` | `white_paper.qmd` → `main.tex`, via pandoc. |
 | `build.sh` | `main.tex` → `main.pdf`, then stages `arxiv-submission.tar.gz`. |
 
-Figures are not duplicated here. `main.tex` resolves them through
-`\graphicspath` against `../white_paper/figures/` for an in-repo build, and
-against a flat `figures/` directory inside the submission tarball.
+Figures are not committed here. `main.tex` resolves them through
+`\graphicspath` against a flat `figures/` next to itself, which is the only
+layout arXiv can compile. `build.sh` copies the pngs from
+`../white_paper/figures/` into a gitignored `figures/` before compiling, so the
+local build exercises the same paths as the submission. No path in the source
+escapes the tarball root.
 
 ## Rebuilding
 

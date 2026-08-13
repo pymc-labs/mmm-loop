@@ -11,6 +11,13 @@ cd "$(dirname "$0")"
 
 command -v latexmk >/dev/null || { echo "latexmk not found" >&2; exit 1; }
 
+# main.tex resolves figures through a flat figures/ next to itself, which is the
+# only layout arXiv can compile. Mirror it locally so this build exercises the
+# same paths the submission does. Gitignored; the pngs live in ../white_paper.
+echo "==> staging figures/"
+mkdir -p figures
+cp ../white_paper/figures/*.png figures/
+
 echo "==> compiling main.tex"
 latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 
@@ -29,7 +36,7 @@ trap 'rm -rf "$STAGE"' EXIT
 
 mkdir -p "$STAGE/figures"
 cp main.tex references.bib main.bbl "$STAGE/"
-cp ../white_paper/figures/*.png "$STAGE/figures/"
+cp figures/*.png "$STAGE/figures/"
 
 tar -czf arxiv-submission.tar.gz -C "$STAGE" .
 echo "==> arxiv-submission.tar.gz ($(du -h arxiv-submission.tar.gz | cut -f1))"
