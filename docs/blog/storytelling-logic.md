@@ -53,16 +53,16 @@ profitable. So the flip is the hinge, and it lands at roughly the 60% mark.
 | Beat | Job it does | What carries it | In the paper |
 |:--|:--|:--|:--|
 | 1. Media mix models in one page | Make the whole post readable to a non-specialist before any claim is made: the four components, what a curve is, what an optimizer does, why an estimate is a range, and what the loop is | Baseline, adstock, saturation, controls; overlapping platform dashboards vs one revenue number; brand search as the curve anchor | Blog addition (paper assumes it) |
-| 2. At a glance, then the problem in one sentence | Give the skimmer the whole argument, then put a crack in the loop just described | The five bullets; the re-fit loop every reader already runs | Opening |
+| 2. At a glance | Give the skimmer the whole argument, then put a crack in the loop just described | Three bullets: the trap, aim-beats-amount plus its price, and the scope of the claim | Opening |
 | 3. Saturation curves: why one operating point is not enough | Make the mechanism physical: one point cannot trace a curve | The car at 60 mph; the probe schematic | What your MMM is really estimating |
 | 4. Two years of clean data, still blurry | Prove the problem exists before any loop runs | 94.5% captured, 5.5% = $2.8M/yr | Same section |
 | 5. The trap | Name the failure: uncertainty flatlines under greedy | ~35% less uncertainty from rotating spend | The trap |
-| 6. The same trap under other names | Prove the mechanism is not an MMM curiosity | Reject inference, recommenders, dose finding, drilling | Blog addition |
+| 6. The same trap under other names | Prove the mechanism is not an MMM curiosity | Reject inference (in full), recommenders and dose finding (one clause each) | Blog addition |
 | 7. Earning and learning: naming the problem | Give the reader the vocabulary, then scope the claim | Cycle diagram, concept table, the restaurant, what is and is not new | Blog addition (paper's framing, made explicit) |
 | 8. Aim beats amount | The sharpest single finding, and what separates us from off-the-shelf bandits | directed sharper than random in 18/20 runs | Paying a little to keep learning |
 | 9. What it costs | Answer the CMO question honestly, in dollars | $178k/yr premium on $50M; blur 52% vs 30% | What it costs in dollars |
 | 10. **The sign flip** | Reverse the ledger: wrong model, then moving market | $14.9M/yr over greedy; greedy funds it 0/20 | A harder regime |
-| 11. Where the line falls | Earn credibility by naming when exploration loses | frozen-fit: nobody wins; 12-channel: only UCB | Boundary-condition sweep |
+| 11. Where the line falls | Earn credibility by naming when exploration loses | frozen-fit: nobody wins; 12-channel: only UCB. One paragraph inside beat 10, no longer its own section | Boundary-condition sweep |
 | 12. Two dials and two free monitors | Convert the argument into something to do Monday | 10% slice = 1/6 of the information; 25% = 3/4 | Two dials |
 | 13. Which policy when | Let the reader self-select by environment | the guide table | Which policy, when |
 
@@ -160,18 +160,32 @@ benchmark win.
 7. **The arXiv link is a placeholder.** Marked so it can be swapped once the preprint has an
    ID.
 
+## Figure and table references
+
+Every figure and table is numbered and called out by number in the prose *before* it appears, in
+the section that discusses it: Figure 1 in the saturation section, Figure 2 in the trap, Figure 3
+and Table 1 when the problem is named, Table 2 with the aim-beats-amount ranking, Figure 4 with
+the cost, Figures 5 and 6 in the sign flip, Table 3 with the policy guide. The captions carry
+their own "Figure 3." prefix because the CMS does not number floats; the review renderer strips
+that prefix and lets LaTeX number them, so the printed numbers still match the prose.
+
 ## Length
 
-Roughly 5,550 words including table text, or 5,150 of running prose, plus six figures and three
-tables. That is after a deliberate trim from about 6,950: every beat, figure and table survives,
-and what went was redundancy between adjacent paragraphs, per-policy dollar breakdowns now
-summarised as a range, one FAQ entry, and two examples in lists that already carried three.
-Depth that a reader might want instead of a summary is pointed at the paper by name of section:
-*What the simulated loop is allowed to know*, *What it costs in dollars*, the boundary-condition
-sweep, *Which policy, when*, the Thompson sampling appendix and the exploration-log appendix.
+Roughly 4,470 words including table text, or 3,650 of running prose, plus six figures and three
+tables. That is after two trims, from about 6,950 and then from 4,590. All six figures and all
+three tables survive, and every beat survives, but the second trim did cost content rather than
+only redundancy: the boundary-condition section became a paragraph, one FAQ entry and the
+"problem in one sentence" paragraph went, Table 1 lost two rows (state and regret, both defined
+in prose), Table 2 shows six of the eight policies with the caption saying so, Table 3 merges two
+situations, and the cross-domain examples are one paragraph rather than four sentences.
 
-Page count depends on the medium and is not a useful target. Judge the length by word count.
-The print PDF runs longer than the CMS page, and it is figure-bound rather than word-bound: the
-six full-width figures and three tables occupy about a third of the printed pages, which is why a
-20% cut in words moved the PDF only from 15 pages to 14. Cutting further means cutting a figure
-or an insight, not prose.
+Depth a reader might want instead is pointed at the paper by name of section: *What the simulated
+loop is allowed to know*, *What it costs in dollars*, the boundary-condition sweep, *Which policy,
+when*, the Thompson sampling appendix and the exploration-log appendix.
+
+The print PDF is 8 pages. It is figure-bound rather than word-bound, so word cuts move it slowly:
+the six figures and three tables occupy roughly a quarter of the printed pages. Two render fixes
+did as much as the prose cuts. The SEO metadata block had never actually been stripped from the
+PDF, costing nearly a page, and floats were pinned with `[H]`, which leaves a band of white space
+whenever a float does not fit the remaining page. Floats now settle at the top or bottom of the
+same spread. Below about 3,500 words the next cut is a figure or an insight.

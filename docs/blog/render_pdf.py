@@ -44,9 +44,25 @@ HEADER = r"""
 \usepackage{caption}
 \captionsetup{font=small,labelfont=bf,skip=6pt}
 \usepackage[most]{tcolorbox}
+\usepackage{xurl}
 \raggedbottom
 \setlength{\emergencystretch}{3em}
-\setkeys{Gin}{width=0.86\linewidth,keepaspectratio}
+% Figures at ~0.48 of the measure. Wider than this and six charts alone eat three
+% pages, and every [H] float that no longer fits leaves a band of white space
+% above it, which is the thing the review keeps flagging.
+\setkeys{Gin}{width=0.48\linewidth,keepaspectratio}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\usepackage[compact]{titlesec}
+\titlespacing*{\section}{0pt}{1.2ex plus .2ex}{0.6ex}
+\titlespacing*{\subsection}{0pt}{1.0ex plus .2ex}{0.5ex}
+\setlength{\belowcaptionskip}{0pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
 """
 
 
@@ -73,10 +89,31 @@ def fetch_images(md: str, cache: Path) -> dict[str, str]:
     return mapping
 
 
+def dedupe_caption_numbers(html: str) -> str:
+    """Drop the manual "Figure 3." / "Table 2." prefix from captions.
+
+    The markdown numbers its own captions because the CMS does not, but LaTeX
+    numbers floats itself, so leaving them in renders "Figure 2: Figure 2. ...".
+    Float order in the file matches the manual numbers, so the printed numbers
+    still agree with every "Figure 3 shows" reference in the prose.
+    """
+    return re.sub(
+        r"<strong>(?:Figure|Table) \d+\.</strong>\s*", "", html
+    )
+
+
 def pin_floats(tex: str) -> str:
-    """Force every float to stay where the prose put it."""
-    tex = re.sub(r"\\begin\{figure\}(?!\[)", r"\\begin{figure}[H]", tex)
-    tex = re.sub(r"\\begin\{table\}(?!\[)", r"\\begin{table}[H]", tex)
+    """Keep every float in the section that discusses it, without white bands.
+
+    [H] pins a float absolutely, which is why earlier renders showed a figure
+    sitting under a third of a page of white space: if the float does not fit in
+    what is left, LaTeX breaks the page rather than shrink the gap. [htbp] with
+    the float fractions below lets it settle at the top or bottom of the same
+    spread instead, so the page fills. The prose numbers every figure and table,
+    so a float that moves by half a page is still findable.
+    """
+    tex = re.sub(r"\\begin\{figure\}(?!\[)", r"\\begin{figure}[htbp]", tex)
+    tex = re.sub(r"\\begin\{table\}(?!\[)", r"\\begin{table}[htbp]", tex)
     return tex
 
 
@@ -92,7 +129,10 @@ def main() -> None:
     images = fetch_images(md, CACHE)
 
     # Strip the SEO metadata block; it is production furniture, not prose.
-    md_body = re.split(r"\n---\n\s*##+ SEO Metadata", md)[0]
+    # The old pattern required a `---` rule before the heading, which the post
+    # does not have, so the block was silently rendering into every review PDF
+    # and costing most of a page.
+    md_body = re.split(r"\n#+ SEO Metadata", md)[0]
 
     for url, local in images.items():
         md_body = md_body.replace(url, local)
@@ -101,6 +141,7 @@ def main() -> None:
         ["pandoc", "-f", "markdown", "-t", "html", "--wrap=preserve"],
         input=md_body, capture_output=True, text=True, check=True,
     ).stdout
+    html = dedupe_caption_numbers(html)
 
     CACHE.mkdir(parents=True, exist_ok=True)
     header = CACHE / "header.tex"
