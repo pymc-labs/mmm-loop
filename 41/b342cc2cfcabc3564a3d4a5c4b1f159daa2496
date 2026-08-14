@@ -1,0 +1,39 @@
+docs/blog/earning-and-learning-in-media-mix-models.md
+  s_01d5a17e3ed4f4::t_03874156c941d7 230
+  s_01d5a17e3ed4f4::t_4367c558f0ed15 327
+  s_01d5a17e3ed4f4::t_bc1a3ad24bef43 232
+  s_01d5a17e3ed4f4::t_2183718f89d3a5 135
+  s_01d5a17e3ed4f4::t_61089a65468fd0 317-318
+  s_01d5a17e3ed4f4::t_7c83b6f7977ee2 51
+  s_01d5a17e3ed4f4::t_c11eb8b3b98922 128
+  s_01d5a17e3ed4f4::t_c0fd88e593af67 239
+  s_01d5a17e3ed4f4::t_bc377444174f55 75-76
+  s_01d5a17e3ed4f4::t_68fa783f3f98b4 11
+  s_01d5a17e3ed4f4::t_75373e8db7c5fe 84
+  s_01d5a17e3ed4f4::t_f72ede98f14f93 227
+  s_01d5a17e3ed4f4::t_758c33e706fbdb 209
+  s_01d5a17e3ed4f4::t_c876f37a955707 27
+  s_01d5a17e3ed4f4::t_33e8620a06dd42 40
+  s_01d5a17e3ed4f4::t_b1cee757bad358 138
+  s_01d5a17e3ed4f4::t_282c4de16880fa 77
+  s_01d5a17e3ed4f4::t_7abe67de409a6d 69
+  s_01d5a17e3ed4f4::t_ddfd1bd2961b92 17
+  s_01d5a17e3ed4f4::t_69c0fc639f4c00 126
+  s_01d5a17e3ed4f4::t_aa3e0dec26420e 294
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "41b342cc2cfcabc3564a3d4a5c4b1f159daa2496",
+  "prompts": {},
+  "sessions": {
+    "s_01d5a17e3ed4f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b8a811fb-f3ac-489e-9771-7f07e997dc0d",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
