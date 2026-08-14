@@ -1,0 +1,37 @@
+docs/blog/storytelling-logic.md
+  s_2b870fa4325de0::t_724d9d3bc3b323 238-254
+docs/blog/earning-and-learning-in-media-mix-models.md
+  s_2b870fa4325de0::t_8b60ea910c7a73 17
+  s_2b870fa4325de0::t_a1d41038f5944b 230
+  s_2b870fa4325de0::t_bdb16d45be8bb0 240
+  s_2b870fa4325de0::t_042b7bf5c5b67c 126
+  s_2b870fa4325de0::t_32919609b1875a 13
+  s_2b870fa4325de0::t_1ea40baf3dffd8 47
+  s_2b870fa4325de0::t_2a0ad53267e24e 71
+  s_2b870fa4325de0::t_7bc4246f817801 65
+  s_2b870fa4325de0::t_decba6d7726ae6 49
+  s_2b870fa4325de0::t_8dc96a42166272 69
+  s_2b870fa4325de0::t_473608eec1548e 218
+  s_2b870fa4325de0::t_2f518954dc8064 140
+  s_2b870fa4325de0::t_010387bca56b56 55
+  s_2b870fa4325de0::t_22d256f9907f47 15
+  s_2b870fa4325de0::t_c2d5fddd5382d7 200
+  s_2b870fa4325de0::t_47ad9a06d941db 11
+  s_2b870fa4325de0::t_cfe15237e834b9 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "4db8fe6d800d750929cbd729ee57948cfafa7c08",
+  "prompts": {},
+  "sessions": {
+    "s_2b870fa4325de0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "26f97ed8-2e5f-4256-9660-2f61f644fb1e",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
