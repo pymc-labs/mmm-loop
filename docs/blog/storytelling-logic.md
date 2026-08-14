@@ -115,8 +115,9 @@ OPE. Nothing is introduced by acronym alone.
 anchor, both harder environments, the two necessary conditions for exploration to pay, the
 two monitors, and the policy guide.
 
-**Compressed.** The eight policies become six named characters, each introduced with its
-real-world reference rather than its formula. The harder-regime dollar figures stay per policy
+**Compressed.** All eight policies are named and defined, each introduced with its
+real-world reference rather than its formula, and all eight appear in Table 2 and in the
+per-policy charts. The harder-regime dollar figures stay per policy
 as the paper reports them, since those numbers are one of the paper's insights, but the prose
 around them says the top four are a near-tie rather than ranking them.
 
@@ -197,8 +198,7 @@ Roughly 4,370 words including table text, or 4,030 of running prose, plus six fi
 tables. That is after three trims, from about 6,950, then 4,590, then this pass. All six figures
 and all three tables survive, and every beat survives, but the trims did cost content rather than
 only redundancy: the boundary-condition section became a paragraph, the "problem in one sentence"
-paragraph went, Table 1 lost two rows (state and regret, both defined in prose), Table 2 shows six
-of the eight policies with the caption saying so, Table 3 merges two situations, and the
+paragraph went, Table 1 lost two rows (state and regret, both defined in prose), Table 3 merges two situations, and the
 cross-domain examples are one paragraph rather than four sentences.
 
 The FAQ block is gone as of this pass, both entries. That is an SEO loss rather than an argument

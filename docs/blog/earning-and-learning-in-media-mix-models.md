@@ -115,7 +115,7 @@ With those three words in hand, Figure 3 redraws the quarterly loop from the top
 
 ## Paying a Little to Keep Learning: Aim Beats Amount
 
-If steady budgets are the problem, the fix is to vary spend on purpose, and the most useful finding is that **where** you move the budget matters more than **how much**. To isolate that, six of the eight policies we compared share one skeleton: re-fit, ask the optimizer for the recommended split, then about one week in ten move one slice of **10%** or **25%** of the weekly budget between a pair of channels, total spend unchanged and guardrails respected. Only the rule that picks the move differs, so any difference in what the model learns is down to aim rather than to how much budget moved. The two policies you have already met are the extremes that bracket them: **greedy** never moves, and **constant rotation** always does.
+If steady budgets are the problem, the fix is to vary spend on purpose, and the most useful finding is that **where** you move the budget matters more than **how much**. To isolate that, five of the eight policies we compared share one skeleton: re-fit, ask the optimizer for the recommended split, then about one week in ten move one slice of **10%** or **25%** of the weekly budget between a pair of channels, total spend unchanged and guardrails respected. Only the rule that picks the move differs, so any difference in what the model learns is down to aim rather than to how much budget moved. The two policies you have already met are the extremes that bracket them: **greedy** never moves, and **constant rotation** always does.
 
 Between those sit the four rules worth naming. **Random shifts**, the textbook epsilon-greedy (eps-greedy) rule, picks a move at random, so the data varies but nobody chose what to learn about. **Directed exploration** takes the move the model's plausible curves *disagree* about most, like a diagnostician ordering the one test whose result would most change the diagnosis, and scoring it needs nothing beyond the fitted posterior **[9][10]**. **Thompson sampling** draws one plausible version of the world and plays what would be best if it were true, the workhorse for web-experiment traffic **[3][4]**, while **optimistic exploration**, the upper confidence bound (UCB) rule, gives the benefit of the doubt to the option it knows least about **[5][6]**. Two of these get a second setting that comes up again later. **Annealed directed** explores often early and tapers off as the curves sharpen, on the logic that early weeks are where variation is worth most. **Aggressive Thompson** drops the cap on how much budget a single move may shift, trading a bounded downside for speed of reallocation. That is the eight.
 
@@ -124,7 +124,7 @@ Note where the two bandit rules sit. Both aim at *revenue*, taking moves that mi
 The results follow the aim, and Table 2 ranks them. Across 20 re-runs, directed moves of the same size and frequency as random ones ended the year sharper in **18 of 20 runs**, by about **21%** at the median, and directed exploration sent **36%** of its moves into the channel the loop otherwise leaves dark, against the random explorer's even-handed **14%**. Same slice, same count of moves. The only difference is the address.
 
 <table>
-  <caption><strong>Table 2.</strong> Final-week 94% interval width on the flagship channel's half-saturation point, median and inter-quartile range (IQR) across 20 re-runs. Lower is sharper. Six of the eight policies shown, all eight in the paper. Simulation outputs, not a benchmark ranking.</caption>
+  <caption><strong>Table 2.</strong> Final-week 94% interval width on the flagship channel's half-saturation point, median and inter-quartile range (IQR) across 20 re-runs. Lower is sharper. All eight policies, ordered blurriest to sharpest. Simulation outputs, not a benchmark ranking.</caption>
   <colgroup>
     <col style="width: 45%" />
     <col style="width: 55%" />
@@ -153,6 +153,14 @@ The results follow the aim, and Table 2 ranks them. Across 20 re-runs, directed 
       <td>68.4 [57.5, 75.9]</td>
     </tr>
     <tr>
+      <td>Thompson sampling, aggressive (uncapped)</td>
+      <td>58.4 [54.5, 64.9]</td>
+    </tr>
+    <tr>
+      <td>Annealed directed</td>
+      <td>57.2 [50.3, 72.6]</td>
+    </tr>
+    <tr>
       <td>Directed exploration (0.10)</td>
       <td>54.6 [46.6, 58.7]</td>
     </tr>
@@ -163,11 +171,13 @@ The results follow the aim, and Table 2 ranks them. Across 20 re-runs, directed 
   </tbody>
 </table>
 
+The two extra settings land where their aim predicts. Annealed directed rides the fixed directed line, ending a shade wider at the median and sharper in 9 of 20 runs but cheaper in 17, which is about what its lower average exploration rate would buy; a market that never changes gives a front-loaded schedule little to do, and its real test is the drifting one later. Aggressive Thompson gets close to the aimed explorers on learning, but by re-planning the whole budget every week rather than by aiming, so it pays for the sharpness in revenue and in plan churn.
+
 Neither textbook bandit rescues greedy on learning, because optimism and Thompson both tilt spend toward the channels they *hope* are strong, close to what greedy already does. That is the case against importing bandit algorithms unmodified: they are optimal when the reward *is* what you want to learn about, and here it is a curve shape that revenue reveals only indirectly. The paper's Thompson sampling appendix works the puzzle through.
 
 ## What Does Exploration Cost in Dollars?
 
-About a third of one revenue point a year. At the median, greedy gave up **0.8%** of annual revenue against the oracle, the capped exploration policies between **0.9%** and **1.2%**, and constant rotation about **17%** **[1]**. Read Figure 4's two axes together and directed exploration is the bargain: of every policy a team would run, it buys the most identification per point of revenue conceded.
+About a third of one revenue point a year. At the median, greedy gave up **0.8%** of annual revenue against the oracle, the capped exploration policies between **0.9%** and **1.2%**, the uncapped aggressive Thompson variant about **1.4%**, and constant rotation about **17%** **[1]**. Read Figure 4's two axes together and directed exploration is the bargain: of every policy a team would run, it buys the most identification per point of revenue conceded.
 
 <figure>
   <img
