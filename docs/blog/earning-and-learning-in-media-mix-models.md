@@ -2,6 +2,27 @@
 
 **How budget decisions shape what your model can learn, and what a small exploration budget buys.**
 
+## Media Mix Models in One Page
+
+*If you build these for a living, skip to the next section. If you inherit their outputs, this is the minimum that makes the rest of the post read cleanly.*
+
+A **media mix model (MMM)** answers the question a marketing team is asked every planning cycle: of the revenue we booked, how much did each channel cause, and where should the next dollar go? It answers it from aggregate history. One row per week, one column per marketing channel holding what you spent there, further columns for the things you do not control, and one column for the revenue you actually made.
+
+An MMM never follows a person. No cookies, no device graph, no click path, which is why it survived the collapse of user-level tracking, and why it answers a question no platform dashboard can: every platform reports the conversions it saw, those reports overlap, and they sum to more than the company actually sold. The MMM starts from the one revenue number the finance team recognises and divides *that* up.
+
+It divides it using four moving parts:
+
+- **Baseline.** What you would have sold this week with no advertising at all: repeat customers, brand equity, distribution. In practice it is the largest single piece, which is why a channel that looks powerful can turn out to be riding demand it did not create.
+- **Carryover, or adstock.** Advertising keeps working after the week you paid for it. A TV flight running on Monday is still selling a fortnight later, so the model spreads each week's spend forward with a decay.
+- **Saturation.** Within a week, a channel's returns bend. The first slice of budget works hardest and the last slice works least. This is the piece the rest of this post is about.
+- **Controls and seasonality.** Price changes, promotions, stock-outs, holidays, competitor activity, even weather. They are in the model so that a December sales spike is credited to December rather than to whichever channel happened to be spending.
+
+**What a curve is.** Picture one channel's weekly spend on the horizontal axis and the revenue it returns on the vertical. The line climbs steeply at first and then flattens. Search advertising on your own brand terms is the everyday version: the first slice of budget reaches people already looking for you and it looks spectacular, and if you keep raising the bid you start paying more for the same people. Out there the line is nearly flat, and the flatness is the useful finding, because it is what tells you the money should go elsewhere. That shape, one per channel, is a **saturation curve**, and it is what every budget recommendation rests on. Hand the fitted curves to a **budget optimizer** and its whole job is to read them and put each dollar where it still works hardest, subject to a fixed total and a floor and cap per channel. That is [Bayesian media mix modeling](https://www.pymc-labs.com/blog-posts/bayesian-media-mix-modeling-for-marketing-optimization) in one sentence.
+
+**Why a curve comes back as a range, not a number.** Nobody randomised your spend. You get roughly one data point per week, and channels tend to move together because they are planned together. So more than one set of curves is consistent with the same history, and an honest model says so. That is why these are fitted in a Bayesian way, and why a channel's saturation is reported not as a number but as a range: **the width of that range is the model's own statement of how much it does not know.** It is the quantity this whole post is about.
+
+**What we are trying to fix.** Almost nobody fits an MMM once. It runs in a loop: fit the model, optimize the budget, spend, re-fit next quarter on the new data. Every turn of that loop looks like a chance for the whole system to get smarter, and treating it that way is the standard assumption behind every quarterly re-fit. This post is about why it is not, what that costs, and what a small deliberate deviation from the recommended budget buys.
+
 ## At a Glance
 
 - **The budget split that earns the most this week is the one that teaches the model the least.** Once spend follows the optimizer's recommendation, every channel sits at the same point on its own curve week after week, and a curve cannot be traced from a single point. In our simulation, uncertainty on the flagship channel flatlines after about two months **[1]**.
@@ -10,30 +31,17 @@
 - **The return depends on the market you are in.** Where the model is roughly right, that spend is insurance costing about $178k a year on a $50 million advertiser. Where the model is wrong about a channel, the same moves earn about $14.9 million **[1]**.
 - **What is new here is the framing and the measuring apparatus, not a new algorithm.** We propose no novel method and run no public-dataset benchmark. We build a market where the true answer is known, so the value of learning can be measured at all, and we map where it pays.
 
-Most teams that run a media mix model (MMM) use it in a loop. The model reads the history of spend and revenue, an optimizer turns its estimates into a recommended budget split, the team spends accordingly, and next quarter the model is re-fit with the new data. Each cycle looks like a chance for the whole system to get smarter, and treating it that way is the standard assumption behind every quarterly re-fit.
-
-It is not what happens. We ran that loop inside a controlled simulation to see how much it learns on its own, and found a blind spot with an inexpensive fix. When the budget follows the recommendation exactly, spend stops varying, and data without variation teaches the model nothing new. Revenue stays strong while the model's answers stop getting sharper.
+That assumption is where the trouble is. We ran the loop inside a controlled simulation to see how much the system learns on its own, and found a blind spot with an inexpensive fix. When the budget follows the recommendation exactly, spend stops varying, and data without variation teaches the model nothing new. Revenue stays strong while the model's answers stop getting sharper.
 
 **The problem in one sentence.** The budget split that earns the most this week is also the one that teaches the model the least. So the question is how often, and where, to deliberately move a small slice of budget so the model's answers sharpen as fast as possible while the revenue given up stays capped. The tension is built in: the most profitable spend level for a strong channel sits on the flat part of its curve, where every new week looks like the last, while the weeks that would teach the model something sit at the curve's bend.
 
 This post walks through the mechanism, prices the variation, shows how little of it is needed, and then turns the question around. In the regime where the model starts out wrong about a channel, that same small variation stops being a cost and becomes how the loop finds revenue the recommendation alone never would.
 
-## First, a Quick Refresher on Media Mix Models
+## Saturation Curves: Why One Operating Point Is Not Enough
 
-If you already build these, skip to the next section. If you inherit their outputs, this is the minimum that makes the rest of the post read cleanly.
+Of the four moving parts, saturation is the one that carries the budget decision, so it is worth being precise about what the optimizer is working from and what it does to the data. Behind every recommendation sits one saturation curve per channel: put this much money in this week, get this much revenue back. The optimizer reads those curves and puts the budget where the next dollar still works.
 
-A media mix model is a single model fitted to aggregate history. One row per week, one column per marketing channel holding what you spent there, plus columns for the things you do not control. It splits the revenue you observed into pieces and attributes each piece to something. Four pieces do the work:
-
-- **Baseline.** What you would have sold this week with no advertising at all: repeat customers, brand equity, distribution. In practice it is the largest single piece, which is why a channel that looks powerful can turn out to be riding demand it did not create.
-- **Carryover, or adstock.** Advertising keeps working after the week you paid for it. A TV flight running Monday still shows up in the following fortnight's sales, so the model spreads each week's spend forward with a decay.
-- **Saturation.** Within a week, each channel's returns bend. The first slice of budget on a channel works hardest and the last slice works least. This is the piece the rest of this post is about.
-- **Controls and seasonality.** Price changes, promotions, stock-outs, holidays, competitor activity, even weather. They are in the model so that a December sales spike is credited to December rather than to whichever channel happened to be spending.
-
-It is worth being clear about what kind of measurement this is. An MMM never follows a person. It has no cookies, no device graph, no click path, which is exactly why it survived the collapse of user-level tracking, and it is why an MMM answers a question no platform dashboard can: every platform reports the conversions it saw, those reports overlap, and they sum to more than the company actually sold. The MMM starts from the one revenue number the finance team recognises and divides *that* up.
-
-Two questions get asked of the fitted model. Backward-looking: what did each channel contribute last year, and what did we earn per dollar. Forward-looking, and this is the one that matters here: given those curves, how should we split next quarter's budget. That second question is answered by handing the fitted curves to a **budget optimizer**, which searches for the split with the highest predicted revenue under the constraints, usually a fixed total and a floor and cap per channel.
-
-The catch that sets up everything below is that this is observational, not experimental. Nobody randomised your spend; you get roughly one data point per week, and channels tend to move together because they are planned together. So more than one set of curves is consistent with the same history, and an honest model says so. That is why these are fitted in a Bayesian way, and why the output of a channel's saturation is not a number but a range: **the width of that range is the model's own statement of how much it does not know**. It is the quantity this whole post is about, and the point is that the budget you choose changes it.
+The catch is where the recommendation leaves you. Once the split is set, each channel sits at a single point on its own curve, week after week. **A curve cannot be traced from one point.** Think of working out how a car's fuel economy varies with speed when you have only ever driven at 60 miles an hour. You will know your consumption at 60 with tremendous precision, and you will know nothing about the shape of the relationship.
 
 <figure>
   <img
@@ -42,14 +50,6 @@ The catch that sets up everything below is that this is observational, not exper
   />
   <figcaption>Why one operating point is not enough: many differently bent saturation curves fit the same well-observed spend level, and only spend at other levels separates them.</figcaption>
 </figure>
-
-## Saturation Curves: What the Budget Recommendation Rests On
-
-Of those four pieces, one carries the budget decision. Behind every recommendation sits a set of **saturation curves**, one per channel: put this much money in this week, get this much revenue back. The curves bend because channels saturate. The first dollars work hard, and past some level extra dollars buy less and less.
-
-The everyday version is a search campaign on your own brand terms. The first slice of budget captures people already looking for you, and it looks spectacular. Keep raising the bid and you start paying more for the same people. The curve is nearly flat out there, and the flatness is the point: it is what tells you the money should go elsewhere. The optimizer's whole job is to read those curves and put the budget where the next dollar still works. That is [Bayesian media mix modeling](https://www.pymc-labs.com/blog-posts/bayesian-media-mix-modeling-for-marketing-optimization) in one sentence.
-
-The catch is where the recommendation leaves you. Once the split is set, each channel sits at a single point on its own curve, week after week. **A curve cannot be traced from one point.** Think of working out how a car's fuel economy varies with speed when you have only ever driven at 60 miles an hour. You will know your consumption at 60 with tremendous precision, and you will know nothing about the shape of the relationship.
 
 That is what the schematic above is showing. In its left panel, many differently bent curves pass through the same well-observed operating point and fit the data equally well, so the data cannot tell them apart. Only spend at other levels separates them, which is the right panel: two probes away from the usual level prune the family down to curves near the truth.
 
@@ -93,20 +93,20 @@ In all four, the naive policy scores well on its own scorecard while going quiet
 
 ## Earning and Learning: Naming the Problem
 
-The reason the trap is structural rather than accidental becomes clear once you name the kind of problem an MMM loop actually is. It is not a forecasting problem. It is a sequential decision problem, the subject **reinforcement learning** studies: decisions that change the information you will have later. The textbook framing has an agent taking actions in an environment, receiving rewards, and updating what it believes, where the twist is that the agent only ever learns about the actions it actually takes **[11]**.
+The reason the trap is structural rather than accidental becomes clear once you name the kind of problem an MMM loop actually is. It is not a forecasting problem. It is a sequential decision problem, the subject **reinforcement learning (RL)** studies: decisions that change the information you will have later. The textbook framing has an agent taking actions in an environment, receiving rewards, and updating what it believes, where the twist is that the agent only ever learns about the actions it actually takes **[11]**.
 
-Every piece of that has a direct counterpart in the loop we just ran.
+Every piece of RL's vocabulary has a direct counterpart in the loop we just ran.
 
 <figure>
   <img
     src="https://res.cloudinary.com/dx3t8udaw/image/upload/v1786696378/blog/mmm-loop-rl-cycle-c9538fbf.png"
-    alt="Diagram of the MMM loop drawn as a reinforcement learning cycle: market as environment, spend and revenue data, re-fit model as state, optimizer as policy, budget split as action, with a note that exploitation-only removes the variation the next re-fit needs"
+    alt="Diagram of the MMM loop drawn as a reinforcement learning (RL) cycle: market as environment, spend and revenue data, re-fit model as state, optimizer as policy, budget split as action, with a note that exploitation-only removes the variation the next re-fit needs"
   />
-  <figcaption>The quarterly MMM loop, drawn with the reinforcement learning labels. The budget split is an action, and an action in this kind of problem does double duty: it earns this week's revenue and it determines what next quarter's data is able to teach.</figcaption>
+  <figcaption>The quarterly MMM loop, drawn with the RL labels. The budget split is an action, and an action in this kind of problem does double duty: it earns this week's revenue and it determines what next quarter's data is able to teach.</figcaption>
 </figure>
 
 <table>
-  <caption>The reinforcement learning vocabulary, translated into a media mix model loop and into a decision everyone has made.</caption>
+  <caption>The RL vocabulary, translated into an MMM loop and into a decision everyone has made.</caption>
   <colgroup>
     <col style="width: 20%" />
     <col style="width: 46%" />
@@ -172,7 +172,7 @@ The restaurant row is worth sitting with, because it contains the whole argument
 
 Two pieces of the correspondence are where MMM differs from the toy case, and both are good news. **The action is a constrained split, not a choice of arm.** Because total spend is held constant, an exploratory move is a *reallocation* rather than extra money, so the downside is bounded by construction. And **the reward is delayed**, because advertising carries over into later weeks, which in MMM the adstock structure inside the model already handles rather than the decision rule.
 
-**What is new here, and what is not.** The contribution is the framing and the apparatus, not an algorithm. The decision rules we compare are textbook, with one exception: a variant that scores candidate budget moves by how much the model's own plausible curves disagree about them, which is a straightforward application of Bayesian experimental design **[9][10]**. This is also the bandit and sequential-experimental-design corner of reinforcement learning, not deep RL with a learned value function.
+**What is new here, and what is not.** The contribution is the framing and the apparatus, not an algorithm. The decision rules we compare are textbook, with one exception: a variant that scores candidate budget moves by how much the model's own plausible curves disagree about them, which is a straightforward application of Bayesian experimental design **[9][10]**. This is also the bandit and sequential-experimental-design corner of RL, not deep RL with a learned value function.
 
 There is no public-dataset benchmark here either, and there could not be a meaningful one. To know whether a budget policy taught the model something *true*, you have to know what was true, and real MMM data never tells you that. You see spend and revenue, never the saturation curve that generated them, so you cannot distinguish a model that got sharper from one that got more confidently wrong. That is why the simulation is the instrument rather than a shortcut: because the truth is known, learning becomes measurable, and every policy can be priced against a perfectly informed allocation. Every number in this post is an output of that simulation. Read them as illustrations of a mechanism calibrated to a plausible market, not as measurements from a live advertiser.
 
@@ -183,10 +183,10 @@ If steady budgets are the problem, the fix is to vary spend on purpose. The most
 Only the scoring rule differs, and that turns out to be everything. Each rule below is a familiar idea, and the everyday reference is where you have probably met it before.
 
 - **Greedy** never flips the coin. It spends the recommended split all year. This is the restaurant regular ordering the usual, and it is the baseline.
-- **Random shifts** (epsilon-greedy) pick a move off the menu at random. The classic hedge: order your usual nine times out of ten, and roll a die the tenth. The data varies, but nobody chose what to learn about.
+- **Random shifts**, the textbook epsilon-greedy (eps-greedy) rule, pick a move off the menu at random. The classic hedge: order your usual nine times out of ten, and roll a die the tenth. The data varies, but nobody chose what to learn about.
 - **Directed exploration** scores each move by how much the model's plausible curves *disagree* about the revenue it would produce, relative to the week's noise, and takes the move they disagree about most. The everyday version is a diagnostician ordering the one test whose result would most change the diagnosis, rather than the cheapest test or the most reassuring one. Disagreement is what new data can settle, and scoring it needs nothing beyond the fitted model's own posterior **[9][10]**.
 - **Thompson sampling** draws one plausible version of the world from the model's uncertainty and plays the move that would be best if that draw were true. It is the standard bandit workhorse in production systems, widely used for routing traffic in web experiments and ad selection, and it dates to 1933 **[3][4]**.
-- **Optimistic exploration (UCB)** takes the move with the best mean-plus-1.5-standard-deviations payoff, the formalization of "give the benefit of the doubt to the option you know least about" **[5][6]**.
+- **Optimistic exploration**, the upper confidence bound (UCB) rule, takes the move with the best mean-plus-1.5-standard-deviations payoff, the formalization of "give the benefit of the doubt to the option you know least about" **[5][6]**.
 - **Constant rotation** ignores the optimizer and rotates spend on a fixed schedule. It marks how fast the model *could* learn if earning did not matter at all. It is the pure research budget, and nobody should run it.
 
 Note where Thompson sampling and UCB sit in that list. Both are exploration rules, and both aim their exploration at *revenue*: they take moves that might turn out to be profitable. Only directed exploration aims at *learning*. That distinction is invisible in the standard bandit setting, where earning and learning point the same way, and it turns out to be decisive here.
@@ -196,7 +196,7 @@ One detail from the logs makes the aim concrete before any results arrive: these
 The results follow the aim. Across 20 re-runs, directed moves of the same size and frequency as random ones ended the year sharper in **18 of 20 runs**, by about **21%** at the median, and aiming that identical move at revenue instead ended wider than directed in **18 of 20**, by about **31% [1]**. Directed exploration also sent **36%** of its moves into the channel the loop otherwise leaves dark, against the random explorer's even-handed **14%**. Same slice, same number of moves. The only difference is the address.
 
 <table>
-  <caption>Final-week 94% interval width on the flagship channel's half-saturation point, median and inter-quartile range across 20 re-runs of the simulated year. Lower is sharper. These are simulation outputs, not a benchmark ranking.</caption>
+  <caption>Final-week 94% interval width on the flagship channel's half-saturation point, median and inter-quartile range (IQR) across 20 re-runs of the simulated year. Lower is sharper. These are simulation outputs, not a benchmark ranking.</caption>
   <colgroup>
     <col style="width: 45%" />
     <col style="width: 55%" />
@@ -383,7 +383,7 @@ Bound the downside directly rather than through the dials: cap the slice per cha
 
 <!-- LINK SUGGESTIONS
 Internal (resolved):
-- Bayesian media mix modeling — https://www.pymc-labs.com/blog-posts/bayesian-media-mix-modeling-for-marketing-optimization — section: What Is a Media Mix Model Actually Estimating?
+- Bayesian media mix modeling — https://www.pymc-labs.com/blog-posts/bayesian-media-mix-modeling-for-marketing-optimization — section: Media Mix Models in One Page
 - Modelling changes in marketing effectiveness over time — https://www.pymc-labs.com/blog-posts/modelling-changes-marketing-effectiveness-over-time — section: The Market Can Move Too
 - PyMC-Marketing overview — https://www.pymc-labs.com/blog-posts/pymc-marketing-a-bayesian-approach-to-marketing-data-science — section: Why Uncertainty Is the Deliverable
 - Optimization under uncertainty — https://www.pymc-labs.com/blog-posts/probabilistic-forecasting-optimization-under-uncertainty — section: Why Uncertainty Is the Deliverable
@@ -435,7 +435,7 @@ An MMM in a loop is a learning system whether or not anyone designed it as one, 
 
 What that buys depends entirely on the regime you are in. In a calm, roughly-right market it is insurance, costing about a third of a revenue point a year and roughly halving the model's uncertainty. In a market where the model is wrong, or one that moves, the same small budget is how the loop finds revenue that pure optimization never sees. You do not get to know in advance which regime you are in, which is the entire case for keeping a little aimed exploration on, always.
 
-Run the free check first: pull the last four quarters of your MMM's saturation intervals and see whether they are still narrowing. If they have flattened, your loop has gone blind, and the two dials in this post are how you fix it. The full study, including the boundary-condition sweep and the off-policy evaluation appendix, is in the paper **[1]**.
+Run the free check first: pull the last four quarters of your MMM's saturation intervals and see whether they are still narrowing. If they have flattened, your loop has gone blind, and the two dials in this post are how you fix it. The full study, including the boundary-condition sweep and the off-policy evaluation (OPE) appendix, is in the paper **[1]**.
 
 > **PyMC Labs:** We develop PyMC-Marketing and work with marketing teams on exactly this kind of measurement design, from [budget optimization](https://www.pymc-labs.com/blog-posts/reducing-customer-acquisition-costs-how-we-helped-optimizing-hellofreshs-marketing-budget) to exploration policy and lift test calibration. [Get in touch](https://www.pymc-labs.com/contact) if you want to know whether your own loop is still learning.
 

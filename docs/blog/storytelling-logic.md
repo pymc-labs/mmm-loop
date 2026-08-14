@@ -52,9 +52,9 @@ profitable. So the flip is the hinge, and it lands at roughly the 60% mark.
 
 | Beat | Job it does | What carries it | In the paper |
 |:--|:--|:--|:--|
-| 1. The loop looks self-improving, and the problem in one sentence | Establish the shared setup, then put a crack in it | The re-fit loop every reader already runs | Opening |
-| 2. A quick refresher on MMMs | Let a reader who inherits MMM outputs follow beat 3 onward: the four components, what the optimizer is, why the answer is a range | Baseline, adstock, saturation, controls; overlapping platform dashboards vs one revenue number | Blog addition (paper assumes it) |
-| 3. Saturation curves: what the recommendation rests on | Make the mechanism physical: curves, one operating point | Brand search saturation; the car at 60 mph | What your MMM is really estimating |
+| 1. Media mix models in one page | Make the whole post readable to a non-specialist before any claim is made: the four components, what a curve is, what an optimizer does, why an estimate is a range, and what the loop is | Baseline, adstock, saturation, controls; overlapping platform dashboards vs one revenue number; brand search as the curve anchor | Blog addition (paper assumes it) |
+| 2. At a glance, then the problem in one sentence | Give the skimmer the whole argument, then put a crack in the loop just described | The five bullets; the re-fit loop every reader already runs | Opening |
+| 3. Saturation curves: why one operating point is not enough | Make the mechanism physical: one point cannot trace a curve | The car at 60 mph; the probe schematic | What your MMM is really estimating |
 | 4. Two years of clean data, still blurry | Prove the problem exists before any loop runs | 94.5% captured, 5.5% = $2.8M/yr | Same section |
 | 5. The trap | Name the failure: uncertainty flatlines under greedy | ~35% less uncertainty from rotating spend | The trap |
 | 6. The same trap under other names | Prove the mechanism is not an MMM curiosity | Reject inference, recommenders, dose finding, drilling | Blog addition |
@@ -66,11 +66,15 @@ profitable. So the flip is the hinge, and it lands at roughly the 60% mark.
 | 12. Two dials and two free monitors | Convert the argument into something to do Monday | 10% slice = 1/6 of the information; 25% = 3/4 | Two dials |
 | 13. Which policy when | Let the reader self-select by environment | the guide table | Which policy, when |
 
-Three beats are blog additions. Beat 2 is a soft refresher the paper does not need: it names the
-four components, says what a budget optimizer is, and ends on the reason a saturation estimate is
-a range rather than a number, which is the quantity every later beat moves. It sits after the hook
-rather than before it, so the post still opens on the claim, and it is explicitly skippable for
-readers who build these models. Beats 6 and 7 are placed after the trap rather than before it.
+Three beats are blog additions. Beat 1 is a soft refresher the paper does not need: it names the
+four components, says what a saturation curve and a budget optimizer are, ends on the reason a
+saturation estimate is a range rather than a number, which is the quantity every later beat moves,
+and closes by naming the loop the post is about. It sits ahead of the at-a-glance summary rather
+than after it, because the summary's bullets already assume the optimizer, the curve and the
+uncertainty width, so a non-specialist meeting them cold has nothing to hang them on. It is
+explicitly skippable for readers who build these models, and the deeper saturation material stays
+in beat 3 rather than being pulled forward. Beats 6 and 7 are placed after the trap rather than
+before it.
 Beat 6 shows the failure is structural by pointing at fields where it is documented. Beat 7
 supplies the vocabulary and sets the terms of the claim, so a reader reaches the results already
 knowing the budget is an experimental design and that none of the numbers is a benchmark score.
@@ -82,6 +86,10 @@ harder regime and the post places after it, so practical guidance lands last.
 Every borrowed term is defined on first use and anchored to something the reader has actually
 done or seen. This is deliberate: the post is aimed one notch broader than the paper, and the
 RL vocabulary is the main barrier to entry.
+
+Acronyms follow one rule: expand once on first use with the short form in parentheses, then use
+the short form throughout to keep the prose tight. That covers MMM, RL, UCB, eps-greedy, IQR and
+OPE. Nothing is introduced by acronym alone.
 
 | Concept | Real-world anchor used |
 |:--|:--|
@@ -154,9 +162,11 @@ benchmark win.
 
 ## Length
 
-Roughly 6,150 words plus six figures and three tables, up from about 3,600 in the first draft.
+Roughly 6,100 words plus six figures and three tables, up from about 3,600 in the first draft.
 The increase is the MMM refresher, the framing section, the cross-domain examples and the
-per-concept definitions. The paper's own numbers are kept at the density the paper states them, and
+per-concept definitions. Moving the refresher ahead of the at-a-glance summary paid for itself:
+the material that used to be repeated between the refresher and the saturation section collapsed
+into one place, so the post got slightly shorter while explaining more. The paper's own numbers are kept at the density the paper states them, and
 labelled as simulation outputs illustrating a mechanism rather than as benchmark results.
 
 Page count depends on the medium and is not a useful target. Judge the length by word count;
