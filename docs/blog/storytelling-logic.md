@@ -50,29 +50,32 @@ profitable. So the flip is the hinge, and it lands at roughly the 60% mark.
 
 ## The spine, beat by beat
 
-| Beat | Job it does | What carries it |
-|:--|:--|:--|
 | Beat | Job it does | What carries it | In the paper |
 |:--|:--|:--|:--|
 | 1. The loop looks self-improving, and the problem in one sentence | Establish the shared setup, then put a crack in it | The re-fit loop every reader already runs | Opening |
-| 2. What an MMM actually estimates | Make the mechanism physical: curves, one operating point | Brand search saturation; the car at 60 mph | What your MMM is really estimating |
-| 3. Two years of clean data, still blurry | Prove the problem exists before any loop runs | 94.5% captured, 5.5% = $2.8M/yr | Same section |
-| 4. The trap | Name the failure: uncertainty flatlines under greedy | ~35% less uncertainty from rotating spend | The trap |
-| 5. The same trap under other names | Prove the mechanism is not an MMM curiosity | Reject inference, recommenders, dose finding, drilling | Blog addition |
-| 6. Earning and learning: naming the problem | Give the reader the vocabulary, then scope the claim | Cycle diagram, concept table, the restaurant, what is and is not new | Blog addition (paper's framing, made explicit) |
-| 7. Aim beats amount | The sharpest single finding, and what separates us from off-the-shelf bandits | directed sharper than random in 18/20 runs | Paying a little to keep learning |
-| 8. What it costs | Answer the CMO question honestly, in dollars | $178k/yr premium on $50M; blur 52% vs 30% | What it costs in dollars |
-| 9. **The sign flip** | Reverse the ledger: wrong model, then moving market | $14.9M/yr over greedy; greedy funds it 0/20 | A harder regime |
-| 10. Where the line falls | Earn credibility by naming when exploration loses | frozen-fit: nobody wins; 12-channel: only UCB | Boundary-condition sweep |
-| 11. Two dials and two free monitors | Convert the argument into something to do Monday | 10% slice = 1/6 of the information; 25% = 3/4 | Two dials |
-| 12. Which policy when | Let the reader self-select by environment | the guide table | Which policy, when |
+| 2. A quick refresher on MMMs | Let a reader who inherits MMM outputs follow beat 3 onward: the four components, what the optimizer is, why the answer is a range | Baseline, adstock, saturation, controls; overlapping platform dashboards vs one revenue number | Blog addition (paper assumes it) |
+| 3. Saturation curves: what the recommendation rests on | Make the mechanism physical: curves, one operating point | Brand search saturation; the car at 60 mph | What your MMM is really estimating |
+| 4. Two years of clean data, still blurry | Prove the problem exists before any loop runs | 94.5% captured, 5.5% = $2.8M/yr | Same section |
+| 5. The trap | Name the failure: uncertainty flatlines under greedy | ~35% less uncertainty from rotating spend | The trap |
+| 6. The same trap under other names | Prove the mechanism is not an MMM curiosity | Reject inference, recommenders, dose finding, drilling | Blog addition |
+| 7. Earning and learning: naming the problem | Give the reader the vocabulary, then scope the claim | Cycle diagram, concept table, the restaurant, what is and is not new | Blog addition (paper's framing, made explicit) |
+| 8. Aim beats amount | The sharpest single finding, and what separates us from off-the-shelf bandits | directed sharper than random in 18/20 runs | Paying a little to keep learning |
+| 9. What it costs | Answer the CMO question honestly, in dollars | $178k/yr premium on $50M; blur 52% vs 30% | What it costs in dollars |
+| 10. **The sign flip** | Reverse the ledger: wrong model, then moving market | $14.9M/yr over greedy; greedy funds it 0/20 | A harder regime |
+| 11. Where the line falls | Earn credibility by naming when exploration loses | frozen-fit: nobody wins; 12-channel: only UCB | Boundary-condition sweep |
+| 12. Two dials and two free monitors | Convert the argument into something to do Monday | 10% slice = 1/6 of the information; 25% = 3/4 | Two dials |
+| 13. Which policy when | Let the reader self-select by environment | the guide table | Which policy, when |
 
-Two beats are blog additions, and both are placed after the trap rather than before it. Beat 5
-shows the failure is structural by pointing at fields where it is documented. Beat 6 supplies
-the vocabulary and sets the terms of the claim, so a reader reaches the results already knowing
-the budget is an experimental design and that none of the numbers is a benchmark score. The one
-ordering deviation from the paper is the two dials, which the paper places before the harder
-regime and the post places after it, so practical guidance lands last.
+Three beats are blog additions. Beat 2 is a soft refresher the paper does not need: it names the
+four components, says what a budget optimizer is, and ends on the reason a saturation estimate is
+a range rather than a number, which is the quantity every later beat moves. It sits after the hook
+rather than before it, so the post still opens on the claim, and it is explicitly skippable for
+readers who build these models. Beats 6 and 7 are placed after the trap rather than before it.
+Beat 6 shows the failure is structural by pointing at fields where it is documented. Beat 7
+supplies the vocabulary and sets the terms of the claim, so a reader reaches the results already
+knowing the budget is an experimental design and that none of the numbers is a benchmark score.
+The one ordering deviation from the paper is the two dials, which the paper places before the
+harder regime and the post places after it, so practical guidance lands last.
 
 ## Concept coverage
 
@@ -82,6 +85,9 @@ RL vocabulary is the main barrier to entry.
 
 | Concept | Real-world anchor used |
 |:--|:--|
+| What an MMM decomposes | Baseline as the sales you would have made anyway; adstock as a TV flight still selling a fortnight later |
+| Why an MMM rather than platform reporting | Platform-reported conversions overlap and sum to more than the company sold |
+| Why the estimate is a range | Nobody randomised the spend, and channels are planned together, so several curve sets fit one history |
 | Exploration vs exploitation | Ordering at a restaurant you visit weekly |
 | Environment, action, reward, state, policy | The concept table, each row with an everyday column |
 | Saturation curve | Brand search bidding, where the flat part is the finding |
@@ -148,9 +154,9 @@ benchmark win.
 
 ## Length
 
-Roughly 5,600 words plus six figures and three tables, up from about 3,600 in the first draft.
-The increase is the framing section, the cross-domain examples and the per-concept
-definitions. The paper's own numbers are kept at the density the paper states them, and
+Roughly 6,150 words plus six figures and three tables, up from about 3,600 in the first draft.
+The increase is the MMM refresher, the framing section, the cross-domain examples and the
+per-concept definitions. The paper's own numbers are kept at the density the paper states them, and
 labelled as simulation outputs illustrating a mechanism rather than as benchmark results.
 
 Page count depends on the medium and is not a useful target. Judge the length by word count;

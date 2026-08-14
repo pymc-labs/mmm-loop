@@ -18,6 +18,23 @@ It is not what happens. We ran that loop inside a controlled simulation to see h
 
 This post walks through the mechanism, prices the variation, shows how little of it is needed, and then turns the question around. In the regime where the model starts out wrong about a channel, that same small variation stops being a cost and becomes how the loop finds revenue the recommendation alone never would.
 
+## First, a Quick Refresher on Media Mix Models
+
+If you already build these, skip to the next section. If you inherit their outputs, this is the minimum that makes the rest of the post read cleanly.
+
+A media mix model is a single model fitted to aggregate history. One row per week, one column per marketing channel holding what you spent there, plus columns for the things you do not control. It splits the revenue you observed into pieces and attributes each piece to something. Four pieces do the work:
+
+- **Baseline.** What you would have sold this week with no advertising at all: repeat customers, brand equity, distribution. In practice it is the largest single piece, which is why a channel that looks powerful can turn out to be riding demand it did not create.
+- **Carryover, or adstock.** Advertising keeps working after the week you paid for it. A TV flight running Monday still shows up in the following fortnight's sales, so the model spreads each week's spend forward with a decay.
+- **Saturation.** Within a week, each channel's returns bend. The first slice of budget on a channel works hardest and the last slice works least. This is the piece the rest of this post is about.
+- **Controls and seasonality.** Price changes, promotions, stock-outs, holidays, competitor activity, even weather. They are in the model so that a December sales spike is credited to December rather than to whichever channel happened to be spending.
+
+It is worth being clear about what kind of measurement this is. An MMM never follows a person. It has no cookies, no device graph, no click path, which is exactly why it survived the collapse of user-level tracking, and it is why an MMM answers a question no platform dashboard can: every platform reports the conversions it saw, those reports overlap, and they sum to more than the company actually sold. The MMM starts from the one revenue number the finance team recognises and divides *that* up.
+
+Two questions get asked of the fitted model. Backward-looking: what did each channel contribute last year, and what did we earn per dollar. Forward-looking, and this is the one that matters here: given those curves, how should we split next quarter's budget. That second question is answered by handing the fitted curves to a **budget optimizer**, which searches for the split with the highest predicted revenue under the constraints, usually a fixed total and a floor and cap per channel.
+
+The catch that sets up everything below is that this is observational, not experimental. Nobody randomised your spend; you get roughly one data point per week, and channels tend to move together because they are planned together. So more than one set of curves is consistent with the same history, and an honest model says so. That is why these are fitted in a Bayesian way, and why the output of a channel's saturation is not a number but a range: **the width of that range is the model's own statement of how much it does not know**. It is the quantity this whole post is about, and the point is that the budget you choose changes it.
+
 <figure>
   <img
     src="https://res.cloudinary.com/dx3t8udaw/image/upload/v1786626696/blog/mmm-loop-curve_probe_schematic-f46539e2.png"
@@ -26,9 +43,9 @@ This post walks through the mechanism, prices the variation, shows how little of
   <figcaption>Why one operating point is not enough: many differently bent saturation curves fit the same well-observed spend level, and only spend at other levels separates them.</figcaption>
 </figure>
 
-## What Is a Media Mix Model Actually Estimating?
+## Saturation Curves: What the Budget Recommendation Rests On
 
-Behind every budget recommendation sits a set of **saturation curves**, one per channel: put this much money in this week, get this much revenue back. The curves bend because channels saturate. The first dollars work hard, and past some level extra dollars buy less and less.
+Of those four pieces, one carries the budget decision. Behind every recommendation sits a set of **saturation curves**, one per channel: put this much money in this week, get this much revenue back. The curves bend because channels saturate. The first dollars work hard, and past some level extra dollars buy less and less.
 
 The everyday version is a search campaign on your own brand terms. The first slice of budget captures people already looking for you, and it looks spectacular. Keep raising the bid and you start paying more for the same people. The curve is nearly flat out there, and the flatness is the point: it is what tells you the money should go elsewhere. The optimizer's whole job is to read those curves and put the budget where the next dollar still works. That is [Bayesian media mix modeling](https://www.pymc-labs.com/blog-posts/bayesian-media-mix-modeling-for-marketing-optimization) in one sentence.
 
@@ -441,6 +458,6 @@ Run the free check first: pull the last four quarters of your MMM's saturation i
 - **Title tag:** Earning and Learning in Media Mix Models: What Budget Optimization Costs Your Model
 - **Meta description:** The budget that earns most this week teaches your media mix model least. See why MMM budget optimization stops the loop learning, and what a small exploration budget buys.
 - **Primary keyword:** media mix model budget optimization
-- **Secondary keywords:** reinforcement learning media mix model, exploration exploitation marketing budget, MMM saturation curves, Bayesian MMM uncertainty, adaptive budget experiments, MMM learning loop
+- **Secondary keywords:** reinforcement learning media mix model, exploration exploitation marketing budget, MMM saturation curves, Bayesian MMM uncertainty, adaptive budget experiments, MMM learning loop, what is a media mix model, media mix model components
 - **Suggested slug:** /earning-and-learning-in-media-mix-models
-- **Estimated read time:** 14 min read
+- **Estimated read time:** 16 min read
