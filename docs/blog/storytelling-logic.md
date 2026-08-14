@@ -35,6 +35,28 @@ That second point does more work than it looks. It converts the absence of a ben
 weakness a reviewer might raise into the reason the simulation exists. Every number in the
 post is then labelled as a simulation output illustrating a mechanism.
 
+## How numbers are allowed to be used
+
+A standing rule for this post, since without a public benchmark to beat, a confidently stated
+number is the fastest way to lose a reader who knows the field. Three constraints follow.
+
+The opening summary carries **no numbers at all**. It is the one place a skimmer takes a claim
+purely on trust, and a dollar figure read out of context there would be read as a measured
+result. So the summary states the three ideas conceptually and ends by scoping every number
+that follows.
+
+**No result appears before the experiment that produced it has been described.** That is why
+the simulation design now sits ahead of the first finding rather than being folded into it: a
+reader meets the answer key, the weekly re-fit loop and the 20 seeds before the first
+percentage.
+
+**A number's scope is stated next to the number, not once in a caveat paragraph.** Percentages
+are the simulation's; dollar figures are those percentages multiplied by a stated $50M anchor
+and are labelled as arithmetic on an illustrative advertiser. Where a timing or a magnitude is
+a property of the market we built rather than of the mechanism, the post says so on the spot:
+the two-month flatline is this market's timing, and the size of the sign flip is ours by
+construction while its direction is general.
+
 ## Why that thesis is a good story
 
 It is counter-intuitive (optimizing harder makes the model worse). The villain is a tool
@@ -53,10 +75,10 @@ profitable. So the flip is the hinge, and it lands at roughly the 60% mark.
 | Beat | Job it does | What carries it | In the paper |
 |:--|:--|:--|:--|
 | 1. Media mix models in one page | Make the whole post readable to a non-specialist before any claim is made: the four components, what a curve is, what an optimizer does, why an estimate is a range, and what the loop is | Baseline, adstock, saturation, controls; overlapping platform dashboards vs one revenue number; brand search as the curve anchor | Blog addition (paper assumes it) |
-| 2. At a glance | Give the skimmer the whole argument, then put a crack in the loop just described | Three bullets: the trap, aim-beats-amount plus its price, and the scope of the claim | Opening |
+| 2. The argument in brief | Give the skimmer the whole argument conceptually, with no numbers to take on trust, and state the scope of every number that follows | Three ideas: earning and learning oppose each other, aim beats amount, the contribution is a framing plus an instrument | Opening |
 | 3. Saturation curves: why one operating point is not enough | Make the mechanism physical: one point cannot trace a curve | The car at 60 mph; the probe schematic | What your MMM is really estimating |
-| 4. Two years of clean data, still blurry | Prove the problem exists before any loop runs | 94.5% captured, 5.5% = $2.8M/yr | Same section |
-| 5. Eight ways to set next week's budget | Introduce all eight budget rules before any chart that draws them, and set up the shared skeleton that makes aim comparable | Greedy and constant rotation as the brackets; the five-policy skeleton; random, directed, Thompson, UCB, plus the annealed and aggressive settings | Policy roster, moved earlier |
+| 4. How we studied this: a controlled simulation | Establish that everything following is a controlled experiment, say why the market has to be synthetic and what that costs, describe the loop and the 20 seeds, and motivate the eight rules by what each family is there to test | Known true curves as the answer key; re-fit weekly for a simulated year, 20 seeds; four families of rule; the shared skeleton that isolates aim from amount | Simulation design + policy roster, merged and moved ahead of the first finding |
+| 5. Two years of history, still blurry | Give the first finding, and refuse the general claim that MMMs need more than two years | 94.5% captured, 5.5% = $2.8M/yr; then what the width actually depends on | Same section |
 | 6. The trap | Name the failure: uncertainty flatlines under greedy | ~35% less uncertainty from rotating spend | The trap |
 | 7. The same trap under other names | Prove the mechanism is not an MMM curiosity | Reject inference (in full), recommenders and dose finding (one clause each) | Blog addition |
 | 8. Earning and learning: naming the problem | Give the reader the vocabulary, then scope the claim | Cycle diagram, concept table, the restaurant, what is and is not new | Blog addition (paper's framing, made explicit) |
@@ -70,8 +92,8 @@ profitable. So the flip is the hinge, and it lands at roughly the 60% mark.
 Three beats are blog additions. Beat 1 is a soft refresher the paper does not need: it names the
 four components, says what a saturation curve and a budget optimizer are, ends on the reason a
 saturation estimate is a range rather than a number, which is the quantity every later beat moves,
-and closes by naming the loop the post is about. It sits ahead of the at-a-glance summary rather
-than after it, because the summary's bullets already assume the optimizer, the curve and the
+and closes by naming the loop the post is about. It sits ahead of the summary rather
+than after it, because the summary already assumes the optimizer, the curve and the
 uncertainty width, so a non-specialist meeting them cold has nothing to hang them on. It is
 explicitly skippable for readers who build these models, and the deeper saturation material stays
 in beat 3 rather than being pulled forward. Beats 7 and 8 are placed after the trap rather than
