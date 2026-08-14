@@ -1,0 +1,22 @@
+docs/white_paper/white_paper.qmd
+  s_f0039a0e62b261::t_eb7782a727b6af 168
+  s_f0039a0e62b261::t_1060b702b07490 64
+docs/arxiv/main.tex
+  s_f0039a0e62b261::t_c96483694285ac 93,248
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "60036a2e0a63a304fbbd244a7872bdab93cf00ab",
+  "prompts": {},
+  "sessions": {
+    "s_f0039a0e62b261": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17ad1a84-724f-4019-95c7-d68d38ce782e",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
