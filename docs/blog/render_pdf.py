@@ -97,9 +97,7 @@ def dedupe_caption_numbers(html: str) -> str:
     Float order in the file matches the manual numbers, so the printed numbers
     still agree with every "Figure 3 shows" reference in the prose.
     """
-    return re.sub(
-        r"<strong>(?:Figure|Table) \d+\.</strong>\s*", "", html
-    )
+    return re.sub(r"<strong>(?:Figure|Table) \d+\.</strong>\s*", "", html)
 
 
 def pin_floats(tex: str) -> str:
@@ -139,7 +137,10 @@ def main() -> None:
 
     html = subprocess.run(
         ["pandoc", "-f", "markdown", "-t", "html", "--wrap=preserve"],
-        input=md_body, capture_output=True, text=True, check=True,
+        input=md_body,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     html = dedupe_caption_numbers(html)
 
@@ -152,16 +153,32 @@ def main() -> None:
     # come out as visible `&`-separated markup.
     tex = subprocess.run(
         [
-            "pandoc", "-f", "html", "-t", "latex", "--standalone",
+            "pandoc",
+            "-f",
+            "html",
+            "-t",
+            "latex",
+            "--standalone",
             "--wrap=preserve",
-            "-V", "documentclass=article",
-            "-V", "geometry:margin=2.2cm",
-            "-V", "fontsize=11pt",
-            "-V", "colorlinks=true",
-            "-V", "linkcolor=blue", "-V", "urlcolor=blue",
-            "-H", str(header),
+            "-V",
+            "documentclass=article",
+            "-V",
+            "geometry:margin=2.2cm",
+            "-V",
+            "fontsize=11pt",
+            "-V",
+            "colorlinks=true",
+            "-V",
+            "linkcolor=blue",
+            "-V",
+            "urlcolor=blue",
+            "-H",
+            str(header),
         ],
-        input=html, capture_output=True, text=True, check=True,
+        input=html,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     tex = pin_floats(tex)
 
@@ -170,9 +187,17 @@ def main() -> None:
 
     for _ in range(2):
         run = subprocess.run(
-            ["pdflatex", "-interaction=nonstopmode", "-halt-on-error",
-             "-output-directory", str(CACHE), str(doc)],
-            capture_output=True, text=True,
+            [
+                "pdflatex",
+                "-interaction=nonstopmode",
+                "-halt-on-error",
+                "-output-directory",
+                str(CACHE),
+                str(doc),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
         )
         if run.returncode != 0:
             tail = "\n".join(run.stdout.strip().splitlines()[-25:])
@@ -181,9 +206,16 @@ def main() -> None:
 
     # A PDF that lost its figures is the exact bug this script exists to stop.
     if shutil.which("pdfimages"):
-        listing = subprocess.run(
-            ["pdfimages", "-list", str(out)], capture_output=True, text=True
-        ).stdout.strip().splitlines()
+        listing = (
+            subprocess.run(
+                ["pdfimages", "-list", str(out)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            .stdout.strip()
+            .splitlines()
+        )
         embedded = max(0, len(listing) - 2)
         if embedded < len(images):
             sys.exit(

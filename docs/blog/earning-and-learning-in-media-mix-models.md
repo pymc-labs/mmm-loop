@@ -273,20 +273,6 @@ Two free monitors keep the dials honest: if your saturation intervals have stopp
   </tbody>
 </table>
 
-<!-- LINK SUGGESTIONS
-Internal (resolved):
-- Bayesian media mix modeling — https://www.pymc-labs.com/blog-posts/bayesian-media-mix-modeling-for-marketing-optimization — section: Media Mix Models in One Page
-- Modelling changes in marketing effectiveness over time — https://www.pymc-labs.com/blog-posts/modelling-changes-marketing-effectiveness-over-time — section: When Does Exploration Stop Being a Cost
-- PyMC-Marketing overview — https://www.pymc-labs.com/blog-posts/pymc-marketing-a-bayesian-approach-to-marketing-data-science — section: Why Uncertainty Is the Deliverable
-- Optimization under uncertainty — https://www.pymc-labs.com/blog-posts/probabilistic-forecasting-optimization-under-uncertainty — section: Why Uncertainty Is the Deliverable
-- Causal inference in PyMC — https://www.pymc-labs.com/blog-posts/causal-inference-in-pymc — section: Why Uncertainty Is the Deliverable
-- HelloFresh budget optimization case study — https://www.pymc-labs.com/blog-posts/reducing-customer-acquisition-costs-how-we-helped-optimizing-hellofreshs-marketing-budget — section: Keep the Loop Learning
-- Contact CTA — https://www.pymc-labs.com/contact — section: Keep the Loop Learning
-
-External (in Sources):
-- arXiv preprint of the full paper — PLACEHOLDER, swap in the real ID once the preprint is live
--->
-
 ## Why Uncertainty Is the Deliverable
 
 Every warning sign here lives in the model's uncertainty rather than in its best guess. A model reporting each curve as a single number would have looked equally confident all year while quietly staying wrong, and directed exploration would have had nothing to aim at. That is why we work with [Bayesian models](https://www.pymc-labs.com/blog-posts/pymc-marketing-a-bayesian-approach-to-marketing-data-science) that carry their uncertainty, and treat [optimization under uncertainty](https://www.pymc-labs.com/blog-posts/probabilistic-forecasting-optimization-under-uncertainty) as a different exercise from optimization on a point estimate. The exploration log is a second deliverable: each move is made at random with its probability written down, so it is a tiny controlled experiment, and a log full of them supports [causal](https://www.pymc-labs.com/blog-posts/causal-inference-in-pymc) questions a greedy history never can **[7][8]**. Two limitations beyond the simulation caveat: our markets are static outside the shock case, and the full gap between policies takes a year of weekly re-fits to appear, which is the measurement window rather than the payback period.
