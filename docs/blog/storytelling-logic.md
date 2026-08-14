@@ -56,15 +56,16 @@ profitable. So the flip is the hinge, and it lands at roughly the 60% mark.
 | 2. At a glance | Give the skimmer the whole argument, then put a crack in the loop just described | Three bullets: the trap, aim-beats-amount plus its price, and the scope of the claim | Opening |
 | 3. Saturation curves: why one operating point is not enough | Make the mechanism physical: one point cannot trace a curve | The car at 60 mph; the probe schematic | What your MMM is really estimating |
 | 4. Two years of clean data, still blurry | Prove the problem exists before any loop runs | 94.5% captured, 5.5% = $2.8M/yr | Same section |
-| 5. The trap | Name the failure: uncertainty flatlines under greedy | ~35% less uncertainty from rotating spend | The trap |
-| 6. The same trap under other names | Prove the mechanism is not an MMM curiosity | Reject inference (in full), recommenders and dose finding (one clause each) | Blog addition |
-| 7. Earning and learning: naming the problem | Give the reader the vocabulary, then scope the claim | Cycle diagram, concept table, the restaurant, what is and is not new | Blog addition (paper's framing, made explicit) |
-| 8. Aim beats amount | The sharpest single finding, and what separates us from off-the-shelf bandits | directed sharper than random in 18/20 runs | Paying a little to keep learning |
-| 9. What it costs | Answer the CMO question honestly, in dollars | $178k/yr premium on $50M; blur 52% vs 30% | What it costs in dollars |
-| 10. **The sign flip** | Reverse the ledger: wrong model, then moving market | $14.9M/yr over greedy; greedy funds it 0/20 | A harder regime |
-| 11. Where the line falls | Earn credibility by naming when exploration loses | frozen-fit: nobody wins; 12-channel: only UCB. One paragraph inside beat 10, no longer its own section | Boundary-condition sweep |
-| 12. Two dials and two free monitors | Convert the argument into something to do Monday | 10% slice = 1/6 of the information; 25% = 3/4 | Two dials |
-| 13. Which policy when | Let the reader self-select by environment | the guide table | Which policy, when |
+| 5. Eight ways to set next week's budget | Introduce all eight budget rules before any chart that draws them, and set up the shared skeleton that makes aim comparable | Greedy and constant rotation as the brackets; the five-policy skeleton; random, directed, Thompson, UCB, plus the annealed and aggressive settings | Policy roster, moved earlier |
+| 6. The trap | Name the failure: uncertainty flatlines under greedy | ~35% less uncertainty from rotating spend | The trap |
+| 7. The same trap under other names | Prove the mechanism is not an MMM curiosity | Reject inference (in full), recommenders and dose finding (one clause each) | Blog addition |
+| 8. Earning and learning: naming the problem | Give the reader the vocabulary, then scope the claim | Cycle diagram, concept table, the restaurant, what is and is not new | Blog addition (paper's framing, made explicit) |
+| 9. Aim beats amount | The sharpest single finding, and what separates us from off-the-shelf bandits | directed sharper than random in 18/20 runs | Paying a little to keep learning |
+| 10. What it costs | Answer the CMO question honestly, in dollars | $178k/yr premium on $50M; blur 52% vs 30% | What it costs in dollars |
+| 11. **The sign flip** | Reverse the ledger: wrong model, then moving market | $14.9M/yr over greedy; greedy funds it 0/20 | A harder regime |
+| 12. Where the line falls | Earn credibility by naming when exploration loses | frozen-fit: nobody wins; 12-channel: only UCB. One paragraph inside beat 11, no longer its own section | Boundary-condition sweep |
+| 13. Two dials and two free monitors | Convert the argument into something to do Monday | 10% slice = 1/6 of the information; 25% = 3/4 | Two dials |
+| 14. Which policy when | Let the reader self-select by environment | the guide table | Which policy, when |
 
 Three beats are blog additions. Beat 1 is a soft refresher the paper does not need: it names the
 four components, says what a saturation curve and a budget optimizer are, ends on the reason a
@@ -73,9 +74,9 @@ and closes by naming the loop the post is about. It sits ahead of the at-a-glanc
 than after it, because the summary's bullets already assume the optimizer, the curve and the
 uncertainty width, so a non-specialist meeting them cold has nothing to hang them on. It is
 explicitly skippable for readers who build these models, and the deeper saturation material stays
-in beat 3 rather than being pulled forward. Beats 6 and 7 are placed after the trap rather than
+in beat 3 rather than being pulled forward. Beats 7 and 8 are placed after the trap rather than
 before it.
-Beat 6 shows the failure is structural by pointing at fields where it is documented. Beat 7
+Beat 7 shows the failure is structural by pointing at fields where it is documented. Beat 8
 supplies the vocabulary and sets the terms of the claim, so a reader reaches the results already
 knowing the budget is an experimental design and that none of the numbers is a benchmark score.
 The one ordering deviation from the paper is the two dials, which the paper places before the
@@ -177,13 +178,13 @@ consequences shape the post:
 
 1. **Table 1 comes before Figure 3, not after.** The diagram is labelled with the RL vocabulary,
    so the table that translates that vocabulary has to be read first.
-2. **Figure 2 shows two policies, not eight.** It appears in the trap section, which is upstream
-   of the policy roster by design, since the paper's arc demonstrates the trap before naming the
-   fix. The paper's eight-line `policy_comparison` figure would therefore have put six undefined
-   policy names in front of the reader. `docs/blog/make_trap_figure.py` redraws the same reduced
-   fleet trajectories restricted to greedy and constant rotation, the only two policies that
-   section defines, and the full eight-policy ranking arrives later as Table 2 once all eight
-   have been introduced.
+2. **The full eight-policy roster comes before the trap section, not after it.** Every chart in
+   the post draws all eight policies, so the roster is a section of its own, *Eight ways to set
+   next week's budget*, placed between the two-years-of-data beat and the trap. This is one
+   deliberate deviation from the paper, which demonstrates the trap before naming the fix: the
+   define-before-showing rule wins, because the paper's eight-line `policy_comparison` figure is
+   the trap's evidence and it carries all eight names in its legend. The trap section keeps its
+   force anyway, since the roster describes the rules without reporting a single result.
 
 Terms defined at or before first use, in order: MMM, baseline, carryover/adstock, controls and
 seasonality, saturation, saturation curve, budget optimizer, half-saturation point, posterior,
