@@ -1,0 +1,22 @@
+docs/blog/render_pdf.py
+  s_6d637e1d990298::t_9d43e35cdfc09d 1-104,106-108,113,116-118,120-122,140-156
+  s_6d637e1d990298::t_7f6138d232c6e0 105,109-112,114-115,119,123-139
+.gitignore
+  s_6d637e1d990298::t_6697ebca22a0a4 189-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "f93a96109881f0cc5effaa519d9e2de0437f73bc",
+  "prompts": {},
+  "sessions": {
+    "s_6d637e1d990298": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b469518c-556a-49ae-a4ce-dab2baea1243",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
