@@ -114,6 +114,26 @@ Acronyms follow one rule: expand once on first use with the short form in parent
 the short form throughout to keep the prose tight. That covers MMM, RL, UCB, eps-greedy, IQR and
 OPE. Nothing is introduced by acronym alone.
 
+Policy names follow a second rule, and it is a hard one because the reader has to match prose to
+chart legends: each policy has exactly one name in the post, and the roster gives that name
+together with the short label the figures use, so a legend entry can be traced back to the
+paragraph that introduced it. Any future edit must keep both columns in step.
+
+| Name in the post | Label in the figures and tables |
+|:--|:--|
+| greedy | `greedy` |
+| constant rotation | `spread` |
+| random shifts | `eps-greedy 0.10` |
+| directed exploration | `directed 0.10` |
+| annealed directed | `annealed directed` |
+| matched Thompson | `thompson matched` |
+| aggressive Thompson | `thompson aggressive` |
+| optimistic UCB | `ucb matched` |
+
+Only one pair diverges, constant rotation against `spread`, so the post flags that one explicitly
+in the roster and again in the caption of the first chart that draws it. *The aimed explorers* is
+defined once, in the roster, as directed exploration and annealed directed.
+
 | Concept | Real-world anchor used |
 |:--|:--|
 | What an MMM decomposes | Baseline as the sales you would have made anyway; adstock as a TV flight still selling a fortnight later |

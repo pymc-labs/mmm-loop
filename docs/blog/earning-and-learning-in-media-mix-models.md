@@ -18,7 +18,7 @@ Four moving parts do the work. **Baseline** is what you would have sold with no 
 
 ## The Argument in Brief
 
-Three ideas carry this post, and none of them is a number.
+Three findings carry this post.
 
 **Earning and learning pull in opposite directions.** The budget split that returns the most revenue this week is, by construction, the one that keeps every channel at the spend level you already understand. A curve cannot be traced from a single operating point, so the better the split earns, the less the next re-fit has to work with. Nothing is broken when this happens, which is why it goes unnoticed: the optimizer is doing exactly its job.
 
@@ -54,15 +54,17 @@ That claim about the weeks the optimizer will never order is a claim about cause
 
 **Why eight rules, and not one proposal.** We are not putting forward a method, so there is nothing to be shown winning. The point is to separate two things that are tangled in practice, how much budget you vary and where you aim it, and that takes a set of rules chosen to span the possibilities rather than a champion. So the eight cover four families.
 
-*The two extremes that bracket everything else.* **Greedy** always puts money exactly where the model currently sees the highest return: pure optimization, and what almost every team does today. **Constant rotation** ignores the recommendation and keeps every channel's spend moving all year. It is nobody's plan, since it gives up real revenue, and it is in the set to mark the ceiling, how fast the model *could* learn if earning did not matter at all.
+Each rule keeps one name for the whole post, and the same name labels it in every chart and table, so a line in a legend can be traced back to the paragraph that introduced it. The charts use the short label in backticks below, usually with a plain-language tag after it, and the one label that does not read like its name is flagged where it appears.
+
+*The two extremes that bracket everything else.* **Greedy** (`greedy`) always puts money exactly where the model currently sees the highest return: pure optimization, and what almost every team does today. **Constant rotation** (labelled `spread` in the charts) ignores the recommendation and keeps every channel's spend moving all year. It is nobody's plan, since it gives up real revenue, and it is in the set to mark the ceiling, how fast the model *could* learn if earning did not matter at all.
 
 *A shared skeleton, so aim can be isolated from amount.* Five of the eight are identical except for one decision: re-fit, ask the optimizer for the recommended split, then about one week in ten move a slice of **10%** or **25%** of the weekly budget between a pair of channels, total spend unchanged and guardrails respected. Only the rule choosing *which* move differs, so any difference in what the model learns is attributable to aim rather than to how much budget moved. This is the design that makes the central comparison a fair one.
 
-*Aimed at learning, versus aimed at revenue, versus aimed at nothing.* **Random shifts**, the textbook epsilon-greedy (eps-greedy) rule, picks a move at random, so the data varies but nobody chose what to learn about. **Directed exploration** takes the move the model's own plausible curves *disagree* about most, like a diagnostician ordering the one test whose result would most change the diagnosis; scoring it needs nothing beyond the fitted posterior **[9][10]**. Against those we put the two rules a machine learning team would reach for first, both of which aim at revenue: **Thompson sampling** draws one plausible version of the world and plays what would be best if it were true, the workhorse for web-experiment traffic **[3][4]**, and **optimistic exploration**, the upper confidence bound (UCB) rule, gives the benefit of the doubt to the option it knows least about **[5][6]**. Holding both to the same move budget as directed exploration is what *matched* means below, and it is the only way to tell a difference of aim from a difference of activity.
+*Aimed at learning, versus aimed at revenue, versus aimed at nothing.* **Random shifts** (`eps-greedy 0.10`), the textbook epsilon-greedy rule, picks a move at random, so the data varies but nobody chose what to learn about. **Directed exploration** (`directed 0.10`) takes the move the model's own plausible curves *disagree* about most, like a diagnostician ordering the one test whose result would most change the diagnosis; scoring it needs nothing beyond the fitted posterior **[9][10]**. Against those we put the two rules a machine learning team would reach for first, both of which aim at revenue: **matched Thompson** (`thompson matched`) draws one plausible version of the world and plays what would be best if it were true, the workhorse for web-experiment traffic **[3][4]**, and **optimistic UCB** (`ucb matched`), the upper confidence bound rule, gives the benefit of the doubt to the option it knows least about **[5][6]**. *Matched* in both names means they are held to the same move budget as directed exploration, which is the only way to tell a difference of aim from a difference of activity.
 
-*Two settings that test the obvious objections.* **Annealed directed** explores often early and tapers off as curves sharpen, since early variation should be worth more. **Aggressive Thompson** drops the cap on how much a single move may shift, trading a bounded downside for speed of reallocation, which is what you would want if the market can move under you.
+*Two settings that test the obvious objections.* **Annealed directed** (`annealed directed`) explores often early and tapers off as curves sharpen, since early variation should be worth more. **Aggressive Thompson** (`thompson aggressive`) drops the cap on how much a single move may shift, trading a bounded downside for speed of reallocation, which is what you would want if the market can move under you.
 
-That is the eight: greedy, constant rotation, random shifts, directed, annealed directed, matched Thompson, aggressive Thompson, and matched UCB.
+That is the eight: greedy, constant rotation, random shifts, directed exploration, annealed directed, matched Thompson, aggressive Thompson, and optimistic UCB. Two of them, directed exploration and annealed directed, are the ones aimed at learning, and where a sentence below says *the aimed explorers* it means that pair.
 
 ## Two Years of History, and the Curves Are Still Blurry
 
@@ -79,7 +81,7 @@ If the loop were self-improving, uncertainty would shrink steadily as data accum
     src="https://res.cloudinary.com/dx3t8udaw/image/upload/v1786626697/blog/mmm-loop-policy_comparison-c98bc879.png"
     alt="Line chart of uncertainty about the flagship channel's half-saturation point over 52 weeks for all eight budget policies, with greedy flattening high above every policy that keeps spend moving"
   />
-  <figcaption><strong>Figure 2.</strong> Uncertainty about the flagship channel's half-saturation point week by week, median across 20 re-runs of the simulated year, for all eight budget policies. Greedy stops improving early and then holds flat; every policy that keeps its data moving keeps sharpening, with constant rotation the fastest and the aimed explorers close behind. Table 2 gives the final-week ranking.</figcaption>
+  <figcaption><strong>Figure 2.</strong> Uncertainty about the flagship channel's half-saturation point week by week, median across 20 re-runs of the simulated year, for all eight budget policies. The legend carries the short labels introduced above, so constant rotation appears as <code>spread</code>, random shifts as <code>eps-greedy 0.10</code> and directed exploration as <code>directed 0.10</code>. Greedy stops improving early and then holds flat; every policy that keeps its data moving keeps sharpening, with constant rotation the fastest and the aimed explorers close behind. Table 2 gives the final-week ranking.</figcaption>
 </figure>
 
 This is not an MMM curiosity. It shows up wherever a decision rule also controls the data it will be judged on. **Credit scoring** is the cleanest case: a lender only observes repayment from applicants it approved, so its belief that the rejected ones were bad risks is never tested and can stay wrong indefinitely, which is why that field has its own family of fixes, *reject inference*. The parallel with a channel the optimizer never funds is exact, and the same structure is why recommenders inject items they are unsure about and why adaptive clinical trials spread patients across doses on purpose. The naive policy scores well on its own scorecard while going blind.
@@ -139,9 +141,9 @@ With those three words in hand, Figure 3 redraws the quarterly loop from the top
 
 If steady budgets are the problem, the fix is to vary spend on purpose, and the most useful finding is that **where** you move the budget matters more than **how much**. The five rules sharing the skeleton move the same slice at the same rate, so the only thing separating them is aim.
 
-Note where the two bandit rules sit. Both aim at *revenue*, taking moves that might turn out profitable, and only directed exploration aims at *learning*. That distinction is invisible in the standard bandit setting, where earning and learning point the same way, and it is decisive here, because aiming at revenue means preferring the least disruptive move available, which is also the least informative one. The logs show it before any result arrives: directed exploration took the larger **25%** slice on **97%** of its explore weeks, against **4%** for matched Thompson and none at all for matched UCB **[1]**.
+Note where the two bandit rules sit. Both aim at *revenue*, taking moves that might turn out profitable, and only directed exploration aims at *learning*. That distinction is invisible in the standard bandit setting, where earning and learning point the same way, and it is decisive here, because aiming at revenue means preferring the least disruptive move available, which is also the least informative one. The logs show it before any result arrives: directed exploration took the larger **25%** slice on **97%** of its explore weeks, against **4%** for matched Thompson and none at all for optimistic UCB **[1]**.
 
-The results follow the aim, and Table 2 ranks them. Across 20 re-runs, directed moves of the same size and frequency as random ones ended the year sharper in **18 of 20 runs**, by about **21%** at the median, and directed exploration sent **36%** of its moves into the channel the loop otherwise leaves dark, against the random explorer's even-handed **14%**. Same slice, same count of moves. The only difference is the address.
+The results follow the aim, and Table 2 ranks them. Across 20 re-runs, directed moves of the same size and frequency as random ones ended the year sharper in **18 of 20 runs**, by about **21%** at the median, and directed exploration sent **36%** of its moves into the channel the loop otherwise leaves dark, against random shifts' even-handed **14%**. Same slice, same count of moves. The only difference is the address.
 
 <table>
   <caption><strong>Table 2.</strong> Final-week 94% interval width on the flagship channel's half-saturation point, median and inter-quartile range (IQR) across 20 re-runs. Lower is sharper. All eight policies, ordered blurriest to sharpest. Simulation outputs, not a benchmark ranking.</caption>
@@ -157,35 +159,35 @@ The results follow the aim, and Table 2 ranks them. Across 20 re-runs, directed 
   </thead>
   <tbody>
     <tr>
-      <td>Greedy (pure optimization)</td>
+      <td>Greedy (<code>greedy</code>, pure optimization)</td>
       <td>79.3 [75.8, 87.2]</td>
     </tr>
     <tr>
-      <td>Thompson sampling, matched</td>
+      <td>Matched Thompson (<code>thompson matched</code>)</td>
       <td>77.4 [65.7, 83.7]</td>
     </tr>
     <tr>
-      <td>Optimistic (UCB), matched</td>
+      <td>Optimistic UCB (<code>ucb matched</code>)</td>
       <td>72.4 [67.2, 85.1]</td>
     </tr>
     <tr>
-      <td>Random shifts (eps-greedy 0.10)</td>
+      <td>Random shifts (<code>eps-greedy 0.10</code>)</td>
       <td>68.4 [57.5, 75.9]</td>
     </tr>
     <tr>
-      <td>Thompson sampling, aggressive (uncapped)</td>
+      <td>Aggressive Thompson (<code>thompson aggressive</code>, uncapped)</td>
       <td>58.4 [54.5, 64.9]</td>
     </tr>
     <tr>
-      <td>Annealed directed</td>
+      <td>Annealed directed (<code>annealed directed</code>)</td>
       <td>57.2 [50.3, 72.6]</td>
     </tr>
     <tr>
-      <td>Directed exploration (0.10)</td>
+      <td>Directed exploration (<code>directed 0.10</code>)</td>
       <td>54.6 [46.6, 58.7]</td>
     </tr>
     <tr>
-      <td>Constant rotation (measurement ceiling)</td>
+      <td>Constant rotation (<code>spread</code>, measurement ceiling)</td>
       <td>48.9 [42.6, 55.5]</td>
     </tr>
   </tbody>
@@ -225,9 +227,9 @@ Figure 5 shows what each policy then spends there, and it is the mirror image of
   <figcaption><strong>Figure 5.</strong> Weekly spend on the under-rated channel, median across 20 re-runs. Greedy never funds it and stays trapped at zero; the aimed explorers find it within a few weeks.</figcaption>
 </figure>
 
-Greedy gave up about **34%** of achievable revenue at the median, pure uncorrected misallocation rather than a measurement cost, while every policy that keeps probing recovers most of that gap, giving up between **3.4%** and **4.0%** **[1]**. The instructive failure is the random explorer, which finds the channel in only **10 of 20 runs**: moving budget at random is not enough, the move has to be aimed.
+Greedy gave up about **34%** of achievable revenue at the median, pure uncorrected misallocation rather than a measurement cost, while every policy that keeps probing recovers most of that gap, giving up between **3.4%** and **4.0%** **[1]**. The instructive failure is random shifts, which finds the channel in only **10 of 20 runs**: moving budget at random is not enough, the move has to be aimed.
 
-Figure 6 puts that in money on the same $50 million advertiser, and the sign flip, rather than its size, is the whole point. In the calm regime directed exploration *cost* about **$178k** a year over greedy. In this misjudged-channel regime it *earns* about **$14.9 million**, the other aimed explorers between **$15.0M** and **$15.2M**, and the random explorer only about **$1.1 million**, in 19 of 20 runs or better **[1]**. Same six channels, same loop, same small capped moves. Opposite sign on the bottom line.
+Figure 6 puts that in money on the same $50 million advertiser, and the sign flip, rather than its size, is the whole point. In the calm regime directed exploration *cost* about **$178k** a year over greedy. In this misjudged-channel regime it *earns* about **$14.9 million**, the other aimed explorers between **$15.0M** and **$15.2M**, and random shifts only about **$1.1 million**, in 19 of 20 runs or better **[1]**. Same six channels, same loop, same small capped moves. Opposite sign on the bottom line.
 
 <figure>
   <img
@@ -239,9 +241,9 @@ Figure 6 puts that in money on the same $50 million advertiser, and the sign fli
 
 Be honest about what generalizes. The *magnitude* is ours by construction, since we chose one large fully misjudged channel to make the mechanism unmissable. The *direction* is general: wherever the model is wrong about a channel a revenue-maximizing budget will not probe, the error persists because greedy never gathers the data that would fix it.
 
-A moving market traps the loop the same way. We made the under-rated channel surge at a mid-year shock and changed nothing else: greedy gave up about **37%** of the moving oracle, captured the surge in **0 of 20 runs**, and worse than missing it, could not see anything had changed **[1]**. Here the fastest reallocators lead rather than the uncertainty-aimed one, since a sudden surge rewards pouring budget in the instant it is found, so aggressive Thompson and UCB each earned about **$14.8 million** over greedy against **$12.3M** for directed exploration **[1]**. Different regime, different best policy, which matters for any team whose channels drift as [marketing effectiveness changes over time](https://www.pymc-labs.com/blog-posts/modelling-changes-marketing-effectiveness-over-time).
+A moving market traps the loop the same way. We made the under-rated channel surge at a mid-year shock and changed nothing else: greedy gave up about **37%** of the moving oracle, captured the surge in **0 of 20 runs**, and worse than missing it, could not see anything had changed **[1]**. Here the fastest reallocators lead rather than the uncertainty-aimed one, since a sudden surge rewards pouring budget in the instant it is found, so aggressive Thompson and optimistic UCB each earned about **$14.8 million** over greedy against **$12.3M** for directed exploration **[1]**. Different regime, different best policy, which matters for any team whose channels drift as [marketing effectiveness changes over time](https://www.pymc-labs.com/blog-posts/modelling-changes-marketing-effectiveness-over-time).
 
-A separate sweep maps where the win disappears, and one mechanism organizes the map, **endogenous blindness**: a policy only learns about what it funds. Exploration pays only where greedy is genuinely blind *and* the loop is live. Freeze the fit rather than re-estimating it and no policy wins, because none can learn, which is a practical warning for teams who re-fit annually. And with twelve channels rather than six, only UCB captures the weak tail, because a move aimed at raw uncertainty spreads too thin to land on the channel that matters. The right rule is regime-matched rather than maximal; the paper's boundary-condition sweep gives the full grid **[1]**.
+A separate sweep maps where the win disappears, and one mechanism organizes the map, **endogenous blindness**: a policy only learns about what it funds. Exploration pays only where greedy is genuinely blind *and* the loop is live. Freeze the fit rather than re-estimating it and no policy wins, because none can learn, which is a practical warning for teams who re-fit annually. And with twelve channels rather than six, only optimistic UCB captures the weak tail, because a move aimed at raw uncertainty spreads too thin to land on the channel that matters. The right rule is regime-matched rather than maximal; the paper's boundary-condition sweep gives the full grid **[1]**.
 
 ## How Do You Set the Two Dials?
 
