@@ -1,0 +1,19 @@
+docs/blog/render_pdf.py
+  s_e05f2c1862dfcf::t_d9f062234ad5e7 100,140-143,156-161,163-176,178-181,190-200,209-218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.15",
+  "base_commit_sha": "851a8cbf497f4b23dcb9aef46ac21e05913bdfe7",
+  "prompts": {},
+  "sessions": {
+    "s_e05f2c1862dfcf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5d084e65-fed9-4819-bfbd-18db8293b4f5",
+        "model": "claude-opus-5"
+      },
+      "human_author": "daimon-pymclabs <daimon@pymc-labs.com>"
+    }
+  }
+}
