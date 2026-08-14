@@ -162,13 +162,16 @@ benchmark win.
 
 ## Length
 
-Roughly 6,100 words plus six figures and three tables, up from about 3,600 in the first draft.
-The increase is the MMM refresher, the framing section, the cross-domain examples and the
-per-concept definitions. Moving the refresher ahead of the at-a-glance summary paid for itself:
-the material that used to be repeated between the refresher and the saturation section collapsed
-into one place, so the post got slightly shorter while explaining more. The paper's own numbers are kept at the density the paper states them, and
-labelled as simulation outputs illustrating a mechanism rather than as benchmark results.
+Roughly 5,550 words including table text, or 5,150 of running prose, plus six figures and three
+tables. That is after a deliberate trim from about 6,950: every beat, figure and table survives,
+and what went was redundancy between adjacent paragraphs, per-policy dollar breakdowns now
+summarised as a range, one FAQ entry, and two examples in lists that already carried three.
+Depth that a reader might want instead of a summary is pointed at the paper by name of section:
+*What the simulated loop is allowed to know*, *What it costs in dollars*, the boundary-condition
+sweep, *Which policy, when*, the Thompson sampling appendix and the exploration-log appendix.
 
-Page count depends on the medium and is not a useful target. Judge the length by word count;
-the print PDF runs longer than the CMS page because six full-width figures and three tables
-consume vertical space a web page absorbs differently.
+Page count depends on the medium and is not a useful target. Judge the length by word count.
+The print PDF runs longer than the CMS page, and it is figure-bound rather than word-bound: the
+six full-width figures and three tables occupy about a third of the printed pages, which is why a
+20% cut in words moved the PDF only from 15 pages to 14. Cutting further means cutting a figure
+or an insight, not prose.
