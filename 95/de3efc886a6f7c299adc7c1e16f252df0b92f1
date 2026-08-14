@@ -1,0 +1,21 @@
+docs/blog/earning-and-learning-in-media-mix-models.md
+  s_9b77d22660c6d2::t_15fb73a8c77689 1-446
+docs/blog/storytelling-logic.md
+  s_9b77d22660c6d2::t_84204f54c65000 9-14,18-20,55-75,105-107,129-132,136,139,141,144,146,151-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "95de3efc886a6f7c299adc7c1e16f252df0b92f1",
+  "prompts": {},
+  "sessions": {
+    "s_9b77d22660c6d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "29388617-2c65-4c5d-90b9-e6cabe36ceaa",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
