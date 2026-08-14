@@ -235,6 +235,23 @@ exploration vs exploitation, eps-greedy, directed exploration, Thompson sampling
 directed, aggressive Thompson, matched, IQR, endogenous blindness, OPE. Acronyms are expanded once
 and used short thereafter.
 
+## No meta-commentary
+
+No sentence's subject is the post itself, its structure, or a drafting choice. Two things are
+exempt, because they orient a reader rather than talk about the writing: figure and table
+references ("Figure 2 tracks all eight rules"), and the scoping of where a number came from
+("everything quantitative below comes from that simulated market").
+
+Everything else states the substance instead. Not "three findings carry this post" but the
+findings; not "and it is what the rest of this post moves" but what a budget policy does to that
+width; not "be honest about what generalizes" but which part generalizes; not "the sign flip is the
+whole point" but the flip, with the reader left to judge its weight. A sentence defending a section
+against a rejected earlier draft is the worst case of this, since it is an argument with the author
+rather than with the reader.
+
+The one navigational aid kept is the primer's *if you build these for a living, skip to the next
+section*, which saves a practitioner a page.
+
 ## Length
 
 Roughly 4,370 words including table text, or 4,030 of running prose, plus six figures and three
