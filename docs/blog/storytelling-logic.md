@@ -6,14 +6,18 @@ it, and what gets cut. The long version keeps every caveat; the blog keeps the a
 
 ## The one-sentence thesis
 
-A media mix model used in a loop is a reinforcement learning problem, and the policy almost
-every team runs, spend whatever the optimizer recommends, is the one policy that guarantees
-the loop stops learning.
+The budget split that earns the most this week is the one that teaches the model the least, so
+an MMM in a loop quietly stops improving unless a small slice of spend is deliberately aimed
+against the recommendation.
+
+The post keeps the paper's own title, subtitle and running order. Its additions are
+clarifications and worked examples layered into that arc, not a new spine.
 
 ## What the post claims as new, and what it does not
 
-This is the framing decision that governs everything else, so it is stated explicitly in the
-post itself, in its own early section, rather than left for the reader to infer.
+Stated explicitly in the post rather than left to inference, but placed where the paper's own
+logic reaches it: inside the section that names the loop as a sequential decision problem,
+after the trap has been demonstrated. Leading with it displaced the paper's opening beat.
 
 **Claimed as the contribution.** The framing (the MMM re-fit loop is a sequential decision
 problem, so the budget is an experimental design and not only a spending plan); the
@@ -48,23 +52,27 @@ profitable. So the flip is the hinge, and it lands at roughly the 60% mark.
 
 | Beat | Job it does | What carries it |
 |:--|:--|:--|
-| 1. The loop looks self-improving | Establish the shared setup, then put a crack in it | The re-fit loop every reader already runs |
-| 2. What is new here, and what is not | Set the terms of the claim before any result | Why no public benchmark can measure learning |
-| 3. The loop is an RL problem | Give the reader the vocabulary that makes the failure legible | The concept table, the cycle diagram, the restaurant |
-| 4. The same trap under other names | Prove the mechanism is not an MMM curiosity | Reject inference, recommenders, dose finding, drilling |
-| 5. What an MMM actually estimates | Make the mechanism physical: curves, one operating point | Brand search saturation; the car at 60 mph |
-| 6. Two years of clean data, still blurry | Prove the problem exists before any loop runs | 94.5% captured, 5.5% = $2.8M/yr |
-| 7. The trap | Name the failure: uncertainty flatlines under greedy | ~35% less uncertainty from rotating spend |
-| 8. Aim beats amount | The sharpest single finding, and what separates us from off-the-shelf bandits | directed sharper than random in 18/20 runs |
-| 9. What it costs | Answer the CMO question honestly, in dollars | $178k/yr premium on $50M; blur 52% vs 30% |
-| 10. **The sign flip** | Reverse the ledger: wrong model, then moving market | ~$15M/yr over greedy; greedy funds it 0/20 |
-| 11. Where the line falls | Earn credibility by naming when exploration loses | frozen-fit: nobody wins; 12-channel: only UCB |
-| 12. Two dials and two free monitors | Convert the argument into something to do Monday | 10% slice = 1/6 of the information; 25% = 3/4 |
-| 13. Which policy when | Let the reader self-select by environment | the guide table |
+| Beat | Job it does | What carries it | In the paper |
+|:--|:--|:--|:--|
+| 1. The loop looks self-improving, and the problem in one sentence | Establish the shared setup, then put a crack in it | The re-fit loop every reader already runs | Opening |
+| 2. What an MMM actually estimates | Make the mechanism physical: curves, one operating point | Brand search saturation; the car at 60 mph | What your MMM is really estimating |
+| 3. Two years of clean data, still blurry | Prove the problem exists before any loop runs | 94.5% captured, 5.5% = $2.8M/yr | Same section |
+| 4. The trap | Name the failure: uncertainty flatlines under greedy | ~35% less uncertainty from rotating spend | The trap |
+| 5. The same trap under other names | Prove the mechanism is not an MMM curiosity | Reject inference, recommenders, dose finding, drilling | Blog addition |
+| 6. Earning and learning: naming the problem | Give the reader the vocabulary, then scope the claim | Cycle diagram, concept table, the restaurant, what is and is not new | Blog addition (paper's framing, made explicit) |
+| 7. Aim beats amount | The sharpest single finding, and what separates us from off-the-shelf bandits | directed sharper than random in 18/20 runs | Paying a little to keep learning |
+| 8. What it costs | Answer the CMO question honestly, in dollars | $178k/yr premium on $50M; blur 52% vs 30% | What it costs in dollars |
+| 9. **The sign flip** | Reverse the ledger: wrong model, then moving market | $14.9M/yr over greedy; greedy funds it 0/20 | A harder regime |
+| 10. Where the line falls | Earn credibility by naming when exploration loses | frozen-fit: nobody wins; 12-channel: only UCB | Boundary-condition sweep |
+| 11. Two dials and two free monitors | Convert the argument into something to do Monday | 10% slice = 1/6 of the information; 25% = 3/4 | Two dials |
+| 12. Which policy when | Let the reader self-select by environment | the guide table | Which policy, when |
 
-Beats 2, 3 and 4 are the ones that carry the novelty, and they come before any result. A
-reader who has not accepted that the budget is an experimental design will read every number
-that follows as a benchmark claim.
+Two beats are blog additions, and both are placed after the trap rather than before it. Beat 5
+shows the failure is structural by pointing at fields where it is documented. Beat 6 supplies
+the vocabulary and sets the terms of the claim, so a reader reaches the results already knowing
+the budget is an experimental design and that none of the numbers is a benchmark score. The one
+ordering deviation from the paper is the two dials, which the paper places before the harder
+regime and the post places after it, so practical guidance lands last.
 
 ## Concept coverage
 
@@ -94,9 +102,9 @@ anchor, both harder environments, the two necessary conditions for exploration t
 two monitors, and the policy guide.
 
 **Compressed.** The eight policies become six named characters, each introduced with its
-real-world reference rather than its formula. Per-policy dollar tables in the harder regimes
-collapse to "on the order of $15 million", since the ranking there is a near-tie and the
-precise ordering is a paper-level detail.
+real-world reference rather than its formula. The harder-regime dollar figures stay per policy
+as the paper reports them, since those numbers are one of the paper's insights, but the prose
+around them says the top four are a near-tie rather than ranking them.
 
 **Cut, and pointed at the paper instead.** The Thompson-versus-UCB puzzle in full, the
 off-policy evaluation appendix, the reproducibility conventions, the paired-seed and
@@ -118,30 +126,32 @@ benchmark win.
 
 ## Framing choices worth flagging for review
 
-1. **"Reinforcement learning" is scoped, not claimed loosely.** The post says plainly that
+1. **The title and running order are the paper's.** The H1 is the paper's title and the deck
+   is its subtitle, which costs SEO: neither carries the primary keyword. The keyword sits in
+   the title tag, the meta description and the section headings instead.
+2. **"Reinforcement learning" is scoped, not claimed loosely.** The post says plainly that
    this is the bandit and sequential-experimental-design corner of RL, not deep RL with a
    learned value function. Overclaiming here is the fastest way to lose a technical reader,
    and the honest version is still the novelty.
-2. **"Greedy" is not the enemy.** The post says twice that in a calm, well-understood market
+3. **"Greedy" is not the enemy.** The post says twice that in a calm, well-understood market
    greedy is nearly free. The failure is that greedy cannot tell you when you have left that
    market.
-3. **Exploration is priced as insurance, not as growth,** right up to the sign flip. That
+4. **Exploration is priced as insurance, not as growth,** right up to the sign flip. That
    ordering is what makes the flip land.
-4. **The answer is deliberately not a single ROI number.** "It depends on the environment" is
+5. **The answer is deliberately not a single ROI number.** "It depends on the environment" is
    the finding, and the post repeats it at each regime change rather than smoothing it into an
    average.
-5. **The Bayesian point is made through the mechanism.** Directed exploration needs a
+6. **The Bayesian point is made through the mechanism.** Directed exploration needs a
    posterior to aim at, so a point-estimate model could not run this policy at all.
-6. **The arXiv link is a placeholder.** Marked so it can be swapped once the preprint has an
+7. **The arXiv link is a placeholder.** Marked so it can be swapped once the preprint has an
    ID.
 
 ## Length
 
-Roughly 5,500 words plus six figures and three tables, up from about 3,600 in the first draft.
-The whole increase is the novelty section, the RL correspondence, the cross-domain examples,
-and per-concept definitions. It was paid for partly by thinning the numeric density in the
-cost and results sections, which is the trade the new framing asks for: fewer numbers
-presented as results, more concepts explained.
+Roughly 5,600 words plus six figures and three tables, up from about 3,600 in the first draft.
+The increase is the framing section, the cross-domain examples and the per-concept
+definitions. The paper's own numbers are kept at the density the paper states them, and
+labelled as simulation outputs illustrating a mechanism rather than as benchmark results.
 
 Page count depends on the medium and is not a useful target. Judge the length by word count;
 the print PDF runs longer than the CMS page because six full-width figures and three tables
