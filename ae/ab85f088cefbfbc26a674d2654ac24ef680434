@@ -1,0 +1,31 @@
+docs/blog/earning-and-learning-in-media-mix-models.md
+  s_f9635b8f363761::t_c6c666727c39f4 19,21,23-29
+  s_f9635b8f363761::t_7181a5a515dbbf 82
+  s_f9635b8f363761::t_d1d4f506eae23c 75
+  s_f9635b8f363761::t_b30368d6c9d518 210
+  s_f9635b8f363761::t_556d845582ffa9 230
+  s_f9635b8f363761::t_01e793115abfb1 140
+  s_f9635b8f363761::t_5bd7ca5311c739 200
+  s_f9635b8f363761::t_5f9c7b67c1fe01 136
+  s_f9635b8f363761::t_1bf0937870ee25 47-57,59,61,63,65,67,69,71
+docs/blog/storytelling-logic.md
+  s_f9635b8f363761::t_28c0eb9ce50cf0 38-59
+  s_f9635b8f363761::t_2e795b10e8431b 78,80-81
+  s_f9635b8f363761::t_3004945328c0a1 95-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "aeab85f088cefbfbc26a674d2654ac24ef680434",
+  "prompts": {},
+  "sessions": {
+    "s_f9635b8f363761": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "817797b8-18d2-421c-81f1-0ab3e1e46030",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
