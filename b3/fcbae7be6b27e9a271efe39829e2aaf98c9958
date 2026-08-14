@@ -1,0 +1,39 @@
+docs/blog/storytelling-logic.md
+  s_b8ad836be162ee::t_2265e2bf94db54 165-177
+docs/blog/earning-and-learning-in-media-mix-models.md
+  s_b8ad836be162ee::t_4e04ce1d398f98 138,142
+  s_b8ad836be162ee::t_1c4595f9876f18 74
+  s_b8ad836be162ee::t_c41bf921b0bdf1 146,150,154,156
+  s_b8ad836be162ee::t_5c3d2607a39f59 151
+  s_b8ad836be162ee::t_23b7120f4b8997 256
+  s_b8ad836be162ee::t_620314e15410f9 46,48
+  s_b8ad836be162ee::t_a837cdcc2d7208 11-13,20,24-25,36,52,60,80,87,131-133,140,148-149,152,159,210,226,240,260,262,276,336,350,356
+  s_b8ad836be162ee::t_20f8130ad1fe7e 30,32
+  s_b8ad836be162ee::t_9becf5f704381d 9,14,16,18
+  s_b8ad836be162ee::t_abd6c0ae24647c 54,56
+  s_b8ad836be162ee::t_60348399256ab9 250,252
+  s_b8ad836be162ee::t_82cc14937e5df1 206
+  s_b8ad836be162ee::t_3199186dfd8b18 220,222
+  s_b8ad836be162ee::t_64245c1246d1b6 228
+  s_b8ad836be162ee::t_e641ecc9dafde9 266,268
+  s_b8ad836be162ee::t_b9c489330b71c8 238
+  s_b8ad836be162ee::t_ea466a096e306e 334
+  s_b8ad836be162ee::t_fda027e273cadf 354
+  s_b8ad836be162ee::t_9f7f6f013134e6 381
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "b3fcbae7be6b27e9a271efe39829e2aaf98c9958",
+  "prompts": {},
+  "sessions": {
+    "s_b8ad836be162ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ffb7538f-c3fe-44eb-b0d1-554d2a6cb8d1",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
