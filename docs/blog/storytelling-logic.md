@@ -163,21 +163,49 @@ benchmark win.
 ## Figure and table references
 
 Every figure and table is numbered and called out by number in the prose *before* it appears, in
-the section that discusses it: Figure 1 in the saturation section, Figure 2 in the trap, Figure 3
-and Table 1 when the problem is named, Table 2 with the aim-beats-amount ranking, Figure 4 with
+the section that discusses it: Figure 1 in the saturation section, Figure 2 in the trap, Table 1
+then Figure 3 when the problem is named, Table 2 with the aim-beats-amount ranking, Figure 4 with
 the cost, Figures 5 and 6 in the sign flip, Table 3 with the policy guide. The captions carry
 their own "Figure 3." prefix because the CMS does not number floats; the review renderer strips
 that prefix and lets LaTeX number them, so the printed numbers still match the prose.
 
+## Nothing is shown before it is defined
+
+A float may not display a name, an algorithm or a quantity the reader has not met yet. Two
+consequences shape the post:
+
+1. **Table 1 comes before Figure 3, not after.** The diagram is labelled with the RL vocabulary,
+   so the table that translates that vocabulary has to be read first.
+2. **Figure 2 shows two policies, not eight.** It appears in the trap section, which is upstream
+   of the policy roster by design, since the paper's arc demonstrates the trap before naming the
+   fix. The paper's eight-line `policy_comparison` figure would therefore have put six undefined
+   policy names in front of the reader. `docs/blog/make_trap_figure.py` redraws the same reduced
+   fleet trajectories restricted to greedy and constant rotation, the only two policies that
+   section defines, and the full eight-policy ranking arrives later as Table 2 once all eight
+   have been introduced.
+
+Terms defined at or before first use, in order: MMM, baseline, carryover/adstock, controls and
+seasonality, saturation, saturation curve, budget optimizer, half-saturation point, posterior,
+the loop, oracle, regret, greedy, constant rotation, flagship channel, RL, action, policy,
+exploration vs exploitation, eps-greedy, directed exploration, Thompson sampling, UCB, annealed
+directed, aggressive Thompson, matched, IQR, endogenous blindness, OPE. Acronyms are expanded once
+and used short thereafter.
+
 ## Length
 
-Roughly 4,470 words including table text, or 3,650 of running prose, plus six figures and three
-tables. That is after two trims, from about 6,950 and then from 4,590. All six figures and all
-three tables survive, and every beat survives, but the second trim did cost content rather than
-only redundancy: the boundary-condition section became a paragraph, one FAQ entry and the
-"problem in one sentence" paragraph went, Table 1 lost two rows (state and regret, both defined
-in prose), Table 2 shows six of the eight policies with the caption saying so, Table 3 merges two
-situations, and the cross-domain examples are one paragraph rather than four sentences.
+Roughly 4,370 words including table text, or 4,030 of running prose, plus six figures and three
+tables. That is after three trims, from about 6,950, then 4,590, then this pass. All six figures
+and all three tables survive, and every beat survives, but the trims did cost content rather than
+only redundancy: the boundary-condition section became a paragraph, the "problem in one sentence"
+paragraph went, Table 1 lost two rows (state and regret, both defined in prose), Table 2 shows six
+of the eight policies with the caption saying so, Table 3 merges two situations, and the
+cross-domain examples are one paragraph rather than four sentences.
+
+The FAQ block is gone as of this pass, both entries. That is an SEO loss rather than an argument
+loss, since the first entry's point survives in Table 3's opening row and in the closing section,
+and the second entry's causal-log point moved into *Why Uncertainty Is the Deliverable*. It was
+cut for length: the definitions this pass added, which are the point of the pass, cost more space
+than the trims recovered. Restoring the FAQ costs about half a printed page.
 
 Depth a reader might want instead is pointed at the paper by name of section: *What the simulated
 loop is allowed to know*, *What it costs in dollars*, the boundary-condition sweep, *Which policy,
