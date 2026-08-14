@@ -1,0 +1,52 @@
+docs/blog/earning-and-learning-in-media-mix-models.md
+  s_1a26010294abba::t_f363dec27eb3a6 45
+  s_1a26010294abba::t_e22ea250ab7ede 120
+  s_1a26010294abba::t_d91440e4c78350 184,186
+  s_1a26010294abba::t_e7d518c1be6aa9 21
+  s_1a26010294abba::t_41db5fd1021e6b 180
+  s_1a26010294abba::t_92d08d4ef062ed 15
+  s_1a26010294abba::t_8b77e5fcd21d28 114
+  s_1a26010294abba::t_439d8e34023b90 9
+  s_1a26010294abba::t_5851714dfe6ffb 122
+  s_1a26010294abba::t_9391c0a1e4319e 104-113
+  s_1a26010294abba::t_e62f612bf1703c 214
+  s_1a26010294abba::t_11bce836ae36e6 218
+  s_1a26010294abba::t_ceb002d0df7691 166
+  s_1a26010294abba::t_c0e75d1d2db03a 266
+  s_1a26010294abba::t_d707b86b09f351 276
+  s_1a26010294abba::t_edc554ccd92386 280
+  s_1a26010294abba::t_2fd915fe938d0d 67
+  s_1a26010294abba::t_e179ac02239094 220
+  s_1a26010294abba::t_905e024e7cecb4 53
+  s_1a26010294abba::t_0ac642d173ebbb 63
+  s_1a26010294abba::t_a05f7c3fe589a0 13
+  s_1a26010294abba::t_ad4b275d4cedba 307
+  s_1a26010294abba::t_f6adcfe63062fd 23
+  s_1a26010294abba::t_dfb62588ecaec1 29,31
+  s_1a26010294abba::t_00c18ce342f55c 118-119
+  s_1a26010294abba::t_0a5313662b701f 51,57-58,60
+  s_1a26010294abba::t_732936486cdac1 52
+docs/blog/make_trap_figure.py
+  s_1a26010294abba::t_0301fc2347d74b 41-42,45-47,49-52,56,59,61,64,66-67,70-86,88-94,102
+  s_1a26010294abba::t_02eb146540d216 1-40,43-44,48,53-55,57-58,60,62-63,65,68-69,87,95-101,103-136
+docs/blog/storytelling-logic.md
+  s_1a26010294abba::t_d970ff22dce2cf 196-208
+  s_1a26010294abba::t_5fbace455b20f8 166-167,172-192
+  s_1a26010294abba::t_ebbb9f585703d2 193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "a0ac3217ed5c00b47c51c20efe932355a32b6b4f",
+  "prompts": {},
+  "sessions": {
+    "s_1a26010294abba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "19fd6dce-b3af-4ccf-84a0-f709a34edd3e",
+        "model": "claude-opus-5"
+      },
+      "human_author": "root <root@e2b.local>"
+    }
+  }
+}
