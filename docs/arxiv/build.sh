@@ -4,26 +4,32 @@
 #   ./build.sh          compile main.pdf and build arxiv-submission.tar.gz
 #   ./build.sh pdf      compile main.pdf only
 #
-# Requires pandoc (only for build.py), pdflatex, bibtex and latexmk.
+# Requires pdflatex, bibtex and latexmk (pandoc only for build.py; pdftotext
+# for the cross-reference check).
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
 command -v latexmk >/dev/null || { echo "latexmk not found" >&2; exit 1; }
 
-# main.tex resolves figures through a flat figures/ next to itself, which is the
-# only layout arXiv can compile. Mirror it locally so this build exercises the
-# same paths the submission does. Gitignored; the pngs live in ../white_paper.
-echo "==> staging figures/"
-mkdir -p figures
-cp ../white_paper/figures/*.png figures/
+# main.tex resolves figures through the committed flat figures/ next to it,
+# which is the only layout arXiv can compile. build.py keeps that directory in
+# sync with ../white_paper/figures/; this script only compiles what is there.
+ls figures/*.png >/dev/null 2>&1 || {
+  echo "figures/ is empty; run python build.py first" >&2
+  exit 1
+}
 
 echo "==> compiling main.tex"
 latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 
-if pdftotext main.pdf - 2>/dev/null | grep -q '??'; then
-  echo "ERROR: unresolved cross-references in main.pdf" >&2
-  exit 1
+if command -v pdftotext >/dev/null; then
+  if pdftotext main.pdf - 2>/dev/null | grep -q '??'; then
+    echo "ERROR: unresolved cross-references in main.pdf" >&2
+    exit 1
+  fi
+else
+  echo "WARNING: pdftotext not found, skipping the unresolved-reference check" >&2
 fi
 
 [[ "${1:-all}" == "pdf" ]] && { echo "==> main.pdf"; exit 0; }

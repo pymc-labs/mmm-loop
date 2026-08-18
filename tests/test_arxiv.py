@@ -1,0 +1,69 @@
+"""The arXiv source stays a faithful mirror of the white paper.
+
+``docs/arxiv/figures/`` is the committed flat copy of the white paper's
+figures that arXiv compiles against, and ``docs/arxiv/references.bib`` is the
+BibTeX form of the paper's reference list. Neither needs LaTeX to check.
+"""
+
+import filecmp
+import re
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+QMD = REPO / "docs" / "white_paper" / "white_paper.qmd"
+PAPER_FIGURES = REPO / "docs" / "white_paper" / "figures"
+ARXIV = REPO / "docs" / "arxiv"
+ARXIV_FIGURES = ARXIV / "figures"
+MAIN_TEX = ARXIV / "main.tex"
+BIB = ARXIV / "references.bib"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _require_sources() -> None:
+    for path in (QMD, PAPER_FIGURES, ARXIV_FIGURES, MAIN_TEX, BIB):
+        if not path.exists():
+            pytest.skip(f"{path} not committed yet")
+
+
+def _pngs(directory: Path) -> set[str]:
+    return {p.name for p in directory.glob("*.png")}
+
+
+def test_arxiv_figures_mirror_the_white_paper_figures() -> None:
+    assert _pngs(ARXIV_FIGURES) == _pngs(PAPER_FIGURES)
+    stale = [
+        name
+        for name in sorted(_pngs(PAPER_FIGURES))
+        if not filecmp.cmp(PAPER_FIGURES / name, ARXIV_FIGURES / name, shallow=False)
+    ]
+    assert not stale, (
+        f"docs/arxiv/figures out of date (run docs/arxiv/build.py): {stale}"
+    )
+
+
+def test_every_figure_the_paper_embeds_ships_with_the_arxiv_source() -> None:
+    embedded = set(re.findall(r"\]\(figures/([A-Za-z0-9_-]+\.png)\)", QMD.read_text()))
+    assert embedded, "no figures found in the qmd"
+    assert embedded <= _pngs(ARXIV_FIGURES)
+
+
+def test_every_citation_in_main_tex_has_a_bib_entry() -> None:
+    cited = set()
+    for group in re.findall(r"\\cite[a-z]*\{([^}]+)\}", MAIN_TEX.read_text()):
+        cited.update(key.strip() for key in group.split(","))
+    defined = set(re.findall(r"^@\w+\{([^,]+),", BIB.read_text(), flags=re.MULTILINE))
+    assert cited, "main.tex cites nothing; build.py's CITES table is empty"
+    assert cited <= defined, (
+        f"cited but not in references.bib: {sorted(cited - defined)}"
+    )
+
+
+def test_hand_written_reference_list_matches_the_bib() -> None:
+    # One bullet per BibTeX entry, so the Quarto PDF and the arXiv PDF list
+    # the same works.
+    _, _, refs = QMD.read_text().partition("\n## References\n")
+    bullets = [line for line in refs.splitlines() if line.startswith("- ")]
+    defined = re.findall(r"^@\w+\{([^,]+),", BIB.read_text(), flags=re.MULTILINE)
+    assert len(bullets) == len(defined), (len(bullets), len(defined))

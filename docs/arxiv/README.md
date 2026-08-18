@@ -10,44 +10,48 @@ source of truth and this directory never diverges from it by hand-editing.
 | File | What it is |
 |:--|:--|
 | `main.tex` | Generated LaTeX. Do not edit by hand; edit the `.qmd` and re-run `build.py`. |
-| `references.bib` | The paper's reference list as BibTeX (12 entries). |
-| `build.py` | `white_paper.qmd` → `main.tex`, via pandoc. |
+| `references.bib` | The paper's reference list as BibTeX (29 entries). |
+| `figures/` | The fourteen figures, a committed flat mirror of `../white_paper/figures/*.png`. |
+| `build.py` | `white_paper.qmd` → `main.tex` via pandoc, and syncs `figures/`. |
 | `build.sh` | `main.tex` → `main.pdf`, then stages `arxiv-submission.tar.gz`. |
 
-Figures are not committed here. `main.tex` resolves them through
-`\graphicspath` against a flat `figures/` next to itself, which is the only
-layout arXiv can compile. `build.sh` copies the pngs from
-`../white_paper/figures/` into a gitignored `figures/` before compiling, so the
-local build exercises the same paths as the submission. No path in the source
-escapes the tarball root.
+`main.tex` resolves figures through `\graphicspath` against the flat `figures/`
+next to it, which is the only layout arXiv can compile, so that directory is
+committed and ships in the tarball as is. It is never edited by hand: the
+figures are drawn by `pixi run report` into `../white_paper/figures/`, and
+`build.py` copies them here (and removes stale ones) every time it regenerates
+`main.tex`; `tests/test_arxiv.py` fails if the two directories ever differ. No
+path in the source escapes the tarball root.
 
 ## Rebuilding
 
 ```shell
-python build.py     # regenerate main.tex from the .qmd (needs pandoc)
+python build.py     # regenerate main.tex and sync figures/ from the .qmd (needs pandoc)
 ./build.sh          # compile main.pdf and stage arxiv-submission.tar.gz
 ./build.sh pdf      # compile main.pdf only
 ```
 
-`build.sh` fails if the compiled PDF contains an unresolved cross-reference.
+`build.sh` fails if `figures/` is empty or, when `pdftotext` is installed, if
+the compiled PDF contains an unresolved cross-reference.
 
 ## What the conversion changes, and what it does not
 
 Verbatim: all prose and every number, the fourteen figures with their captions
 and float placement, the four tables, both footnotes, all three appendices,
 section order, the 10pt / 1.8cm-margin / unnumbered-heading layout of the
-Quarto build. The compiled PDF is 20 pages, the same as `white_paper.pdf`, and
-a word-level diff of the two PDFs differs only inside the reference list and at
-line-break hyphenation.
+Quarto build. The compiled PDF has the same page count as `white_paper.pdf`,
+and a word-level diff of the two PDFs differs only inside the reference list
+and at line-break hyphenation.
 
 Two deliberate differences, both because arXiv wants them:
 
 1. **The bibliography is BibTeX.** The hand-written markdown list becomes
    `references.bib` rendered with `plainnat`, so entries are alphabetical and
-   carry full author names, expanded journal fields, and printed URLs. The four
-   inline author-year mentions in the text (Thompson, Lai & Robbins, Lindley,
-   Bottou) are now `\citep`, and `\nocite{*}` keeps the entries the prose never
-   cites in the printed list, so no reference is dropped.
+   carry full author names, expanded journal fields, and printed URLs. Every
+   inline author-year mention in the text is rewritten as `\citep` / `\citet`
+   (the `CITES` table in `build.py`, which fails if a mention is reworded), and
+   `\nocite{*}` keeps the entries the prose never cites in the printed list, so
+   no reference is dropped.
 2. **Cross-references are LaTeX.** Quarto's `@fig-x` / `@tbl-x` become
    `\figref` / `\tblref` over `\ref`, which renumber identically.
 
