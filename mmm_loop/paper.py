@@ -44,9 +44,14 @@ def split_sections(qmd_text: str) -> dict[str, str]:
     -------
     dict
         Body text per ``##``/``###`` heading (the preamble is keyed ``""``);
-        each body runs to the next heading of any level.
+        each body runs to the next heading of any level. If the YAML header
+        carries an ``abstract: |`` block, its text is also keyed ``"Abstract"``
+        so the abstract's numbers can be anchored like any section's.
     """
     sections: dict[str, str] = {}
+    abstract = extract_abstract(qmd_text)
+    if abstract is not None:
+        sections["Abstract"] = abstract
     current = ""
     body: list[str] = []
     for line in qmd_text.splitlines():
@@ -59,6 +64,34 @@ def split_sections(qmd_text: str) -> dict[str, str]:
             body.append(line)
     sections[current] = "\n".join(body)
     return sections
+
+
+def extract_abstract(qmd_text: str) -> str | None:
+    """Return the ``abstract: |`` block of the qmd's YAML header, dedented.
+
+    Parameters
+    ----------
+    qmd_text : str
+        The full document text.
+
+    Returns
+    -------
+    str or None
+        The abstract text, or ``None`` when the header has no such block.
+    """
+    header = re.match(r"\A---\n(.*?)\n---\n", qmd_text, flags=re.DOTALL)
+    if not header:
+        return None
+    block = re.search(
+        r"^abstract: \|\n((?:[ \t]+\S.*\n?)+)",
+        header.group(1) + "\n",
+        flags=re.MULTILINE,
+    )
+    if not block:
+        return None
+    lines = block.group(1).splitlines()
+    indent = min(len(line) - len(line.lstrip()) for line in lines)
+    return "\n".join(line[indent:] for line in lines).strip()
 
 
 def _pct(value: float | int, decimals: int = 1) -> str:
@@ -144,6 +177,32 @@ def build_claims(
     anchor = fleet["meta"]["dollar_anchor_usd"]
 
     claims: list[tuple[str, str, str]] = [
+        # ---- the abstract (YAML header, keyed "Abstract") ---------------
+        (
+            "abstract payback pct",
+            "Abstract",
+            rf"gives up ${payback['directed 0.10'][0]:.1f}\%$ of annual revenue "
+            rf"against greedy's ${payback['greedy'][0]:.1f}\%$",
+        ),
+        (
+            "abstract blur",
+            "Abstract",
+            rf"eliminates ${payback['directed 0.10'][1]:.0f}\%$ of the starting "
+            rf"uncertainty against greedy's ${payback['greedy'][1]:.0f}\%$",
+        ),
+        (
+            "abstract gem greedy",
+            "Abstract",
+            "gives up about " + _pct_int(gem["greedy"]["regret_pct_med"]),
+        ),
+        (
+            "abstract gem directed",
+            "Abstract",
+            "gives up "
+            + _pct(gem["directed 0.10"]["regret_pct_med"])
+            + " and recovers about "
+            + _million(gem["directed 0.10"]["extra_M_vs_greedy"]),
+        ),
         # ---- the two-year BAU fit --------------------------------------
         ("bau capture", "Two years of clean data", _pct(bau["oracle_capture_pct"])),
         ("bau missing", "Two years of clean data", _pct(bau["missing_pct"])),

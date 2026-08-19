@@ -49,6 +49,29 @@ def test_every_figure_the_paper_embeds_ships_with_the_arxiv_source() -> None:
     assert embedded <= _pngs(ARXIV_FIGURES)
 
 
+def test_main_tex_carries_the_qmd_abstract() -> None:
+    from mmm_loop.paper import extract_abstract
+
+    qmd_abstract = extract_abstract(QMD.read_text())
+    assert qmd_abstract, "the qmd YAML header has no abstract"
+    tex = MAIN_TEX.read_text()
+    block = re.search(
+        r"\\maketitle\s*\\begin\{abstract\}\n(.*?)\n\\end\{abstract\}",
+        tex,
+        flags=re.DOTALL,
+    )
+    assert block, "main.tex has no abstract right after \\maketitle"
+    # Plain-prose fragments survive the markdown -> LaTeX conversion verbatim.
+    for fragment in (
+        "does not learn on its own",
+        "keep a little aimed exploration on at all times",
+    ):
+        assert fragment in qmd_abstract
+        assert fragment in block.group(1)
+    # The abstract is a single paragraph in both sources.
+    assert "\n\n" not in block.group(1)
+
+
 def test_every_citation_in_main_tex_has_a_bib_entry() -> None:
     cited = set()
     for group in re.findall(r"\\cite[a-z]*\{([^}]+)\}", MAIN_TEX.read_text()):
