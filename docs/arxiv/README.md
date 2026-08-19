@@ -65,7 +65,8 @@ Two deliberate differences, both because arXiv wants them:
 - Fill in the arXiv abstract field with the paper's abstract (the `abstract:`
   field of the qmd's YAML header, or the `abstract` block of `main.tex`), with
   the `$..$` math stripped to plain text (`10% or 25%`, `$14.9 million`). It
-  fits arXiv's 1,920-character cap as is.
+  fits arXiv's 1,920-character cap as is; `tests/test_arxiv.py` enforces that
+  cap on the marked-up text, so an edit that overflows it fails CI.
 - Suggested categories: `stat.AP` primary, with `cs.LG` and `econ.EM` as
   cross-lists.
 - Once the preprint has an ID, add the link to the blog post
