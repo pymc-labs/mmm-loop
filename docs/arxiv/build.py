@@ -3,8 +3,10 @@
 
 The conversion is mechanical and content-preserving. Prose, numbers, figures,
 tables, footnotes, appendices and section order are carried over verbatim from
-``docs/white_paper/white_paper.qmd``. Two things are deliberately not verbatim,
-because arXiv wants them differently:
+``docs/white_paper/white_paper.qmd``, and so is the abstract, which lives in
+the qmd's YAML header (``abstract:``) and becomes the ``abstract`` environment
+right after ``\\maketitle``. Two things are deliberately not verbatim, because
+arXiv wants them differently:
 
 * the hand-written reference list becomes a BibTeX bibliography
   (``references.bib``), with every inline author-year mention rewritten as
@@ -146,9 +148,53 @@ POSTAMBLE = r"""
 """
 
 
+def pandoc_latex(markdown: str) -> str:
+    """Convert a markdown fragment to LaTeX with the paper's pandoc settings."""
+    return subprocess.run(
+        [
+            "pandoc",
+            "-f",
+            "markdown",
+            "-t",
+            "latex",
+            "--wrap=preserve",
+            "--top-level-division=section",
+        ],
+        input=markdown,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
+def extract_abstract(qmd: str) -> str:
+    """Pull the ``abstract: |`` block scalar out of the qmd's YAML header.
+
+    The header is parsed by hand (no PyYAML dependency): the block is every
+    indented line following ``abstract: |`` until the next unindented key.
+    Fails loudly if the field is missing, so the arXiv source can never
+    silently lose its abstract.
+    """
+    header = re.match(r"\A---\n(.*?)\n---\n", qmd, flags=re.DOTALL)
+    assert header, "the qmd has no YAML header"
+    block = re.search(
+        r"^abstract: \|\n((?:[ \t]+\S.*\n?)+)",
+        header.group(1) + "\n",
+        flags=re.MULTILINE,
+    )
+    assert block, "the qmd's YAML header has no 'abstract: |' block"
+    lines = block.group(1).splitlines()
+    indent = min(len(line) - len(line.lstrip()) for line in lines)
+    return "\n".join(line[indent:] for line in lines).strip()
+
+
 def convert(qmd: str) -> str:
     """Turn the Quarto markdown body into LaTeX."""
-    # Drop the YAML header; the title block lives in the preamble.
+    abstract = pandoc_latex(extract_abstract(qmd)).strip()
+    assert abstract, "the abstract converted to nothing"
+
+    # Drop the YAML header; the title block lives in the preamble and the
+    # abstract is re-emitted below.
     body = re.sub(r"\A---\n.*?\n---\n", "", qmd, flags=re.DOTALL)
 
     # Cut the hand-written reference list; BibTeX regenerates it.
@@ -181,21 +227,7 @@ def convert(qmd: str) -> str:
     assert "@fig-" not in body and "@tbl-" not in body
     assert not re.search(r"\{#tbl-", body)
 
-    tex = subprocess.run(
-        [
-            "pandoc",
-            "-f",
-            "markdown",
-            "-t",
-            "latex",
-            "--wrap=preserve",
-            "--top-level-division=section",
-        ],
-        input=body,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    tex = pandoc_latex(body)
 
     # Pandoc emits width+height on every image (and, depending on version,
     # keepaspectratio and an alt= copy of the caption); keep only the width so
@@ -211,7 +243,14 @@ def convert(qmd: str) -> str:
     assert n_fig == tex.count("\\includegraphics"), "an image escaped normalization"
     tex = tex.replace("\\begin{figure}\n", "\\begin{figure}[H]\n")
 
-    return PREAMBLE + "\n" + tex + POSTAMBLE
+    return (
+        PREAMBLE
+        + "\n\\begin{abstract}\n"
+        + abstract
+        + "\n\\end{abstract}\n\n"
+        + tex
+        + POSTAMBLE
+    )
 
 
 def sync_figures() -> list[str]:

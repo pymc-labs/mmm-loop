@@ -36,10 +36,12 @@ the compiled PDF contains an unresolved cross-reference.
 
 ## What the conversion changes, and what it does not
 
-Verbatim: all prose and every number, the fourteen figures with their captions
-and float placement, the four tables, both footnotes, all three appendices,
-section order, the 10pt / 1.8cm-margin / unnumbered-heading layout of the
-Quarto build. The compiled PDF has the same page count as `white_paper.pdf`,
+Verbatim: the abstract (lifted from the `abstract:` field of the qmd's YAML
+header into the `abstract` environment right after `\maketitle`), all prose
+and every number, the fourteen figures with their captions and float
+placement, the four tables, both footnotes, all three appendices, section
+order, the 10pt / 1.8cm-margin / unnumbered-heading layout of the Quarto
+build. The compiled PDF has the same page count as `white_paper.pdf`,
 and a word-level diff of the two PDFs differs only inside the reference list
 and at line-break hyphenation.
 
@@ -60,9 +62,11 @@ Two deliberate differences, both because arXiv wants them:
 - arXiv compiles with `pdflatex` and does **not** run BibTeX, so `main.bbl`
   must be in the tarball. `build.sh` puts it there; if you rebuild by hand,
   check it is present.
-- Fill in the arXiv abstract field. The paper has no abstract section, so the
-  submission form's abstract has to be written or lifted from the opening
-  paragraphs.
+- Fill in the arXiv abstract field with the paper's abstract (the `abstract:`
+  field of the qmd's YAML header, or the `abstract` block of `main.tex`), with
+  the `$..$` math stripped to plain text (`10% or 25%`, `$14.9 million`). It
+  fits arXiv's 1,920-character cap as is; `tests/test_arxiv.py` enforces that
+  cap on the marked-up text, so an edit that overflows it fails CI.
 - Suggested categories: `stat.AP` primary, with `cs.LG` and `econ.EM` as
   cross-lists.
 - Once the preprint has an ID, add the link to the blog post

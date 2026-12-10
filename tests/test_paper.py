@@ -63,6 +63,28 @@ def test_split_sections_keys() -> None:
     sections = paper.split_sections(QMD.read_text())
     assert any("Reproducibility" in k for k in sections)
     assert any("Thompson sampling puzzle" in k for k in sections)
+    assert "Abstract" in sections
+    assert sections["Abstract"].startswith("Media mix models (MMMs)")
+
+
+def test_abstract_claims_are_anchored_to_the_yaml_abstract(tmp_path) -> None:
+    # Moving the abstract's numbers out of the YAML header must fail the
+    # abstract claims even though the digits still occur in the body.
+    text = QMD.read_text()
+    abstract = paper.extract_abstract(text)
+    assert abstract
+    stripped = text.replace(abstract, "(abstract removed)")
+    assert stripped != text
+    mutated_path = tmp_path / "white_paper.qmd"
+    mutated_path.write_text(stripped + "\n\n## Orphan notes\n\n" + abstract + "\n")
+    results = paper.check_claims(mutated_path, FLEET_JSON, BAU_JSON, OPE_JSON)
+    failed = {c.label for c in results if not c.ok}
+    assert failed == {
+        "abstract payback pct",
+        "abstract blur",
+        "abstract gem greedy",
+        "abstract gem directed",
+    }
 
 
 class TestClaimsAreDataBuilt:
