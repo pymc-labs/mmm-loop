@@ -44,9 +44,14 @@ def split_sections(qmd_text: str) -> dict[str, str]:
     -------
     dict
         Body text per ``##``/``###`` heading (the preamble is keyed ``""``);
-        each body runs to the next heading of any level.
+        each body runs to the next heading of any level. If the YAML header
+        carries an ``abstract: |`` block, its text is also keyed ``"Abstract"``
+        so the abstract's numbers can be anchored like any section's.
     """
     sections: dict[str, str] = {}
+    abstract = extract_abstract(qmd_text)
+    if abstract is not None:
+        sections["Abstract"] = abstract
     current = ""
     body: list[str] = []
     for line in qmd_text.splitlines():
@@ -59,6 +64,34 @@ def split_sections(qmd_text: str) -> dict[str, str]:
             body.append(line)
     sections[current] = "\n".join(body)
     return sections
+
+
+def extract_abstract(qmd_text: str) -> str | None:
+    """Return the ``abstract: |`` block of the qmd's YAML header, dedented.
+
+    Parameters
+    ----------
+    qmd_text : str
+        The full document text.
+
+    Returns
+    -------
+    str or None
+        The abstract text, or ``None`` when the header has no such block.
+    """
+    header = re.match(r"\A---\n(.*?)\n---\n", qmd_text, flags=re.DOTALL)
+    if not header:
+        return None
+    block = re.search(
+        r"^abstract: \|\n((?:[ \t]+\S.*\n?)+)",
+        header.group(1) + "\n",
+        flags=re.MULTILINE,
+    )
+    if not block:
+        return None
+    lines = block.group(1).splitlines()
+    indent = min(len(line) - len(line.lstrip()) for line in lines)
+    return "\n".join(line[indent:] for line in lines).strip()
 
 
 def _pct(value: float | int, decimals: int = 1) -> str:
@@ -144,51 +177,77 @@ def build_claims(
     anchor = fleet["meta"]["dollar_anchor_usd"]
 
     claims: list[tuple[str, str, str]] = [
+        # ---- the abstract (YAML header, keyed "Abstract") ---------------
+        (
+            "abstract payback pct",
+            "Abstract",
+            rf"gives up ${payback['directed 0.10'][0]:.1f}\%$ of annual revenue "
+            rf"against greedy's ${payback['greedy'][0]:.1f}\%$",
+        ),
+        (
+            "abstract blur",
+            "Abstract",
+            rf"eliminates ${payback['directed 0.10'][1]:.0f}\%$ of the starting "
+            rf"uncertainty against greedy's ${payback['greedy'][1]:.0f}\%$",
+        ),
+        (
+            "abstract gem greedy",
+            "Abstract",
+            "gives up about " + _pct_int(gem["greedy"]["regret_pct_med"]),
+        ),
+        (
+            "abstract gem directed",
+            "Abstract",
+            "gives up "
+            + _pct(gem["directed 0.10"]["regret_pct_med"])
+            + " and recovers about "
+            + _million(gem["directed 0.10"]["extra_M_vs_greedy"]),
+        ),
         # ---- the two-year BAU fit --------------------------------------
-        ("bau capture", "Two years of clean data", _pct(bau["oracle_capture_pct"])),
-        ("bau missing", "Two years of clean data", _pct(bau["missing_pct"])),
+        ("bau capture", "Two Years of Data", _pct(bau["oracle_capture_pct"])),
+        ("bau missing", "Two Years of Data", _pct(bau["missing_pct"])),
         (
             "bau blur ratio",
-            "Two years of clean data",
+            "Two Years of Data",
             f"roughly {_times_word(bau['width_ratio_worst_best'])} times",
         ),
         (
             "bau missing dollars",
-            "What it costs in dollars",
+            "Cost in Dollars",
             _million(bau["missing_usd_M"]),
         ),
         (
             "bau capture repeated",
-            "Takeaways and next steps",
+            "Key Findings",
             _pct(bau["oracle_capture_pct"]),
         ),
         # ---- the trap ---------------------------------------------------
         (
             "trap spread tighter",
-            "The trap",
+            "The Greedy Loop",
             f"about {_pct_int(pcts['spread_vs_greedy_pct_tighter'])} less uncertainty",
         ),
         # ---- stationary identification race ----------------------------
         (
             "directed tighter than eps",
-            "Which policies keep the model learning",
+            "Uncertainty by Policy",
             f"${counts['directed_tighter_than_eps']}$ of the $20$ runs, "
             f"by about {_pct_int(pcts['directed_vs_eps_pct_tighter'])}",
         ),
         (
             "directed tighter than matched",
-            "Which policies keep the model learning",
+            "Uncertainty by Policy",
             f"${counts['directed_tighter_than_matched']}$ of the $20$ runs, "
             f"by about {_pct_int(pcts['directed_vs_matched_pct_tighter'])}",
         ),
         (
             "ucb tighter count",
-            "Which policies keep the model learning",
+            "Uncertainty by Policy",
             f"${counts['ucb_tighter_than_greedy']}$ of $20$",
         ),
         (
             "directed and eps vs greedy counts",
-            "Which policies keep the model learning",
+            "Uncertainty by Policy",
             f"${counts['directed_tighter_than_greedy']}$ and "
             f"${counts['eps_tighter_than_greedy']}$ of $20$",
         ),
@@ -196,7 +255,7 @@ def build_claims(
         *[
             (
                 f"tbl-uncert {la}",
-                "Which policies keep the model learning",
+                "Uncertainty by Policy",
                 rf"${pol[la]['width_med']}\ [{pol[la]['width_iqr'][0]},\ {pol[la]['width_iqr'][1]}]$",
             )
             for la in pol
@@ -204,7 +263,7 @@ def build_claims(
         # ---- where the moves landed ------------------------------------
         (
             "aimed dark shares",
-            "Which policies keep the model learning",
+            "Uncertainty by Policy",
             rf"sent ${stat['aimed']['directed 0.10']['into_dark_pct']}\%$ of its moves "
             "into that starved channel, against the random explorer's even-handed "
             rf"${stat['aimed']['eps-greedy 0.10']['into_dark_pct']}\%$",
@@ -212,18 +271,18 @@ def build_claims(
         # ---- costs and payback -----------------------------------------
         (
             "greedy payback",
-            "What exploration costs, and when it pays back",
+            "Revenue Cost",
             f"${payback['greedy'][0]:.1f}" + r"\%$",
         ),
         (
             "directed payback",
-            "What exploration costs, and when it pays back",
+            "Revenue Cost",
             rf"${payback['directed 0.10'][0]:.1f}\%$ of annual revenue and eliminated "
             rf"${payback['directed 0.10'][1]:.0f}\%$",
         ),
         (
             "payback dollars",
-            "What exploration costs, and when it pays back",
+            "Revenue Cost",
             rf"about $\${payback_usd['directed 0.10']}$k and greedy about "
             rf"$\${payback_usd['greedy']}$k",
         ),
@@ -233,61 +292,61 @@ def build_claims(
         # design), so both phrases must carry the stationary qualifier.
         (
             "decision quality",
-            "What exploration costs, and when it pays back",
+            "Revenue Cost",
             r"within $5\%$ of the best achievable revenue in every week of "
             "every re-run in this stationary market",
         ),
         (
             "decision quality repeated",
-            "Takeaways and next steps",
+            "Key Findings",
             r"within $5\%$ of the best split in every week of every re-run "
             "of the stationary market",
         ),
-        ("premium", "What it costs in dollars", _k(stat["premium_usd_50M"])),
+        ("premium", "Cost in Dollars", _k(stat["premium_usd_50M"])),
         (
             "greedy dollars",
-            "What it costs in dollars",
+            "Cost in Dollars",
             rf"roughly \${payback_usd['greedy']}k a year",
         ),
         (
             "directed dollars",
-            "What it costs in dollars",
+            "Cost in Dollars",
             rf"roughly \${payback_usd['directed 0.10']}k",
         ),
         (
             "greedy pct in dollars section",
-            "What it costs in dollars",
+            "Cost in Dollars",
             f"about ${payback['greedy'][0]:.1f}" + r"\%$ of annual revenue",
         ),
         (
             "directed pct in dollars section",
-            "What it costs in dollars",
+            "Cost in Dollars",
             f"about ${payback['directed 0.10'][0]:.1f}" + r"\%$",
         ),
         (
             "greedy blur",
-            "What it costs in dollars",
+            "Cost in Dollars",
             f"${pol['greedy']['blur_removed_pct']:.0f}" + r"\%$",
         ),
         (
             "directed blur",
-            "What it costs in dollars",
+            "Cost in Dollars",
             f"${pol['directed 0.10']['blur_removed_pct']:.0f}" + r"\%$ of the blur",
         ),
         (
             "matched cost",
-            "What it costs in dollars",
+            "Cost in Dollars",
             _k(pol["thompson matched"]["dollars_given_up_M"] * 1e6),
         ),
         (
             "matched blur",
-            "What it costs in dollars",
+            "Cost in Dollars",
             f"removes ${pol['thompson matched']['blur_removed_pct']:.0f}"
             + r"\%$ of the blur",
         ),
         (
             "rotation dollars",
-            "What it costs in dollars",
+            "Cost in Dollars",
             _million(pol["spread"]["regret_pct_med"] / 100 * anchor / 1e6),
         ),
         # The ladder must scale the UNROUNDED premium (premium_usd_50M), not
@@ -295,113 +354,113 @@ def build_claims(
         # right panel from the unrounded value, and prose and figure must agree.
         (
             "premium at 10M",
-            "What it costs in dollars",
+            "Cost in Dollars",
             _k(stat["premium_usd_50M"] / 5),
         ),
         (
             "premium at 200M",
-            "What it costs in dollars",
+            "Cost in Dollars",
             _k(stat["premium_usd_50M"] * 4),
         ),
         # ---- the two dials ---------------------------------------------
         (
             "small step cost",
-            "Choosing the two dials in practice",
+            "Choosing the Settings",
             _pct(move["steps"]["0.10"]["weekly_cost_pct"], 1),
         ),
         (
             "large step cost",
-            "Choosing the two dials in practice",
+            "Choosing the Settings",
             _pct_int(move["steps"]["0.25"]["weekly_cost_pct"]),
         ),
         (
             "annealed moves split",
-            "Two dials: how often to move, and how far",
+            "Step Size and Frequency",
             f"${pol['annealed directed']['dials']['moves_total']}$ moves the annealed policy "
             f"made all year, ${pol['annealed directed']['dials']['moves_first_half']}$ fall in "
             f"the first half and ${pol['annealed directed']['dials']['moves_second_half']}$",
         ),
         (
             "annealed large share",
-            "Two dials: how often to move, and how far",
+            "Step Size and Frequency",
             _pct_int(pol["annealed directed"]["dials"]["large_step_share"]),
         ),
         (
             "directed large share",
-            "Paying a little to keep learning",
+            "Exploration Policies",
             _pct_int(pol["directed 0.10"]["dials"]["large_step_share"]),
         ),
         (
             "annealed vs directed counts",
-            "Two dials: how often to move, and how far",
+            "Step Size and Frequency",
             f"${counts['annealed_tighter_than_directed']}$ of $20$ runs and cheaper in "
             f"${counts['annealed_cheaper_than_directed']}$",
         ),
         (
             "annealed explore rate",
-            "Two dials: how often to move, and how far",
+            "Step Size and Frequency",
             "explored in about "
             f"{_pct_int(100 * pol['annealed directed']['dials']['explore_rate'])} of weeks",
         ),
         # ---- gem regime -------------------------------------------------
         (
             "gem greedy",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _pct_int(gem["greedy"]["regret_pct_med"]),
         ),
         (
             "gem directed",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _pct(gem["directed 0.10"]["regret_pct_med"]),
         ),
         (
             "gem annealed",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _pct(gem["annealed directed"]["regret_pct_med"]),
         ),
         (
             "gem aggressive",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _pct(gem["thompson aggressive"]["regret_pct_med"]),
         ),
         (
             "gem ucb",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _pct(gem["ucb matched"]["regret_pct_med"]),
         ),
         (
             "gem matched",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _pct(gem["thompson matched"]["regret_pct_med"]),
         ),
         (
             "gem spread",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _pct(gem["spread"]["regret_pct_med"]),
         ),
         (
             "gem directed dollars",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _million(gem["directed 0.10"]["extra_M_vs_greedy"]),
         ),
         (
             "gem matched dollars",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _million(gem["thompson matched"]["extra_M_vs_greedy"]),
         ),
         (
             "gem spread dollars",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _million(gem["spread"]["extra_M_vs_greedy"]),
         ),
         (
             "gem eps dollars",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             _million(gem["eps-greedy 0.10"]["extra_M_vs_greedy"]),
         ),
         (
             "gem win counts",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             f"directed and optimistic UCB beat greedy in ${gem['directed 0.10']['beats_greedy']}$ "
             f"of $20$ runs, annealed directed and aggressive Thompson in all "
             f"${gem['thompson aggressive']['beats_greedy']}$, and even capped matched Thompson "
@@ -409,103 +468,103 @@ def build_claims(
         ),
         (
             "gem funds counts",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             f"${fleet['gem']['funds_gem']['thompson matched']}$ of $20$ runs",
         ),
         (
             "gem greedy never funds",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             f"never once funded the gem (${fleet['gem']['funds_gem']['greedy']}$ "
             "of $20$ runs)",
         ),
         (
             "gem eps stumbles",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             f"in only ${fleet['gem']['funds_gem']['eps-greedy 0.10']}$ of the $20$ runs",
         ),
         (
             "gem short dollars trio",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             f"annealed directed ({_m_short(gem['annealed directed']['extra_M_vs_greedy'])}), "
             f"aggressive Thompson ({_m_short(gem['thompson aggressive']['extra_M_vs_greedy'])}) "
             f"and optimistic UCB ({_m_short(gem['ucb matched']['extra_M_vs_greedy'])})",
         ),
         (
             "gem greedy share",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             f"near ${fleet['gem']['policies']['greedy']['final_share_pct']:.0f}"
             + r"\%$",
         ),
         (
             "gem oracle spend",
-            "When exploration earns its keep",
+            "A Misjudged Channel",
             f"${fleet['meta']['gem_oracle_spend']:.0f}$ per week",
         ),
         # ---- shock regime ----------------------------------------------
         (
             "shock greedy",
-            "When the market moves",
+            "A Market Shock",
             _pct_int(shock["greedy"]["regret_pct_med"]),
         ),
         (
             "shock aggressive",
-            "When the market moves",
+            "A Market Shock",
             _million(shock["thompson aggressive"]["extra_M_vs_greedy"])
             + f" a year over greedy (${shock['thompson aggressive']['beats_greedy']}$ of $20$",
         ),
         (
             "shock matched",
-            "When the market moves",
+            "A Market Shock",
             _million(shock["thompson matched"]["extra_M_vs_greedy"]),
         ),
         (
             "shock directed",
-            "When the market moves",
+            "A Market Shock",
             _million(shock["directed 0.10"]["extra_M_vs_greedy"]),
         ),
         (
             "shock annealed",
-            "When the market moves",
+            "A Market Shock",
             _million(shock["annealed directed"]["extra_M_vs_greedy"]),
         ),
         (
             "shock eps",
-            "When the market moves",
+            "A Market Shock",
             _million(shock["eps-greedy 0.10"]["extra_M_vs_greedy"]),
         ),
         (
             "shock ucb",
-            "When the market moves",
+            "A Market Shock",
             _million(shock["ucb matched"]["extra_M_vs_greedy"])
             + f" (${shock['ucb matched']['beats_greedy']}$ of $20$",
         ),
         (
             "shock surge count",
-            "When the market moves",
+            "A Market Shock",
             f"captured the surge in ${fleet['shock']['funds_gem']['greedy']}$ "
             "of $20$ runs",
         ),
         # ---- takeaways and appendix ------------------------------------
         (
             "family sharpest",
-            "Takeaways and next steps",
+            "Key Findings",
             f"ended sharpest in ${counts['directed_family_sharpest_of_active']}$ of $20$ runs, "
             f"and the greedy loop ended blurriest of all seven in "
             f"${counts['greedy_blurriest_of_active']}$",
         ),
         (
             "aggressive earns puzzle",
-            "the Thompson sampling puzzle",
+            "Thompson Sampling and UCB",
             f"only ${counts['aggressive_earns_more_than_eps']}$ of $20$ runs",
         ),
         (
             "matched earns count",
-            "the Thompson sampling puzzle",
+            "Thompson Sampling and UCB",
             f"${counts['matched_earns_more_than_directed']}$ of $20$ runs",
         ),
         (
             "matched premium",
-            "the Thompson sampling puzzle",
+            "Thompson Sampling and UCB",
             f"about ${pol['thompson matched']['regret_pct_med'] - pol['greedy']['regret_pct_med']:.2f}$ points",
         ),
         # ---- reproducibility -------------------------------------------
@@ -517,28 +576,28 @@ def build_claims(
         # ---- the off-policy appendix ------------------------------------
         (
             "ope ips",
-            "reusing the exploration log",
+            "Reusing the Exploration Log",
             rf"${ope['ips_mean']:.1f} \pm {ope['ips_std']:.1f}$ against a true "
             rf"${ope['true_value']:.1f}$",
         ),
         (
             "ope dr",
-            "reusing the exploration log",
+            "Reusing the Exploration Log",
             rf"${ope['dr_mean']:.1f} \pm {ope['dr_std']:.1f}$",
         ),
         (
             "ope spread ratio",
-            "reusing the exploration log",
+            "Reusing the Exploration Log",
             rf"${ope['spread_ratio']:.1f}$ times steadier",
         ),
         (
             "ope error",
-            "reusing the exploration log",
+            "Reusing the Exploration Log",
             rf"${ope['dr_error_pct']:.1f}\%$",
         ),
         (
             "ope zero matches",
-            "reusing the exploration log",
+            "Reusing the Exploration Log",
             f"${ope['zero_match_runs']}$ of the ${ope['n_replications']}$ replications",
         ),
     ]
@@ -584,8 +643,10 @@ def check_claims(
                 )
             )
             continue
-        body = "\n".join(sections[title] for title in matching)
-        ok = phrase in body
+        # Collapse whitespace so a line break inside a phrase cannot fail it:
+        # the guard checks wording, not where the source wraps.
+        body = " ".join("\n".join(sections[title] for title in matching).split())
+        ok = " ".join(phrase.split()) in body
         detail = "ok" if ok else f"phrase not found in section(s) {matching!r}"
         results.append(Claim(label, section_anchor, phrase, ok, detail))
     return results

@@ -1,5 +1,5 @@
 ---
-title: "Earning and Learning in Media Mix Models"
+title: "Earning and Learning in Marketing Mix Models"
 subtitle: "How budget decisions shape what your model can learn, and what a small exploration budget buys"
 author:
   - name: Juan Camilo Orduz
@@ -10,6 +10,23 @@ author:
       - name: PyMC Labs
 date: last-modified
 date-format: "MMMM YYYY"
+abstract: |
+  Marketing mix models (MMMs) are usually run in a loop: we fit the model on past spend and revenue, an optimizer turns
+  its saturation curves into a budget split, we spend that split, and we re-fit the model as new data arrive. We
+  simulate this loop in a six-channel synthetic market with known true curves, re-fitting a Bayesian MMM every week for
+  a year, and find that it does not learn on its own. When the budget follows the recommendation exactly (the greedy
+  policy), each channel stays at one point on its curve, spend stops varying, and the uncertainty about where each
+  channel saturates stops shrinking. We compare eight budget policies, among them random shifts, directed exploration
+  aimed at posterior disagreement, Thompson sampling, and optimistic upper confidence bound (UCB) exploration, and run
+  each policy $20$ times in three markets: a stationary market, one where the model starts out wrong about a channel,
+  and one that shifts mid-year. In the stationary market, moving $10\%$ or $25\%$ of the weekly budget about one week in
+  ten is cheap: directed exploration gives up $1.2\%$ of annual revenue against greedy's $0.8\%$ and eliminates $52\%$
+  of the starting uncertainty against greedy's $30\%$. Where the moves land matters more than how many we make. When the
+  model is wrong about an under-funded channel, greedy never collects the data that would correct it and gives up about
+  $34\%$ of achievable revenue, while directed exploration gives up $4.0\%$ and recovers about \$14.9 million a year for
+  a \$50 million advertiser. A sweep over boundary conditions shows that exploration pays only where greedy is blind and
+  the loop keeps re-fitting. The practical rule is to keep a little aimed exploration on at all times, matched to how
+  fast the market moves.
 format:
   pdf:
     documentclass: article
@@ -27,62 +44,228 @@ format:
         \setlength{\intextsep}{8pt}
 ---
 
-Most teams that run a media mix model (MMM) use it in a loop. The model reads the history of spend and revenue, an optimizer turns its estimates into a recommended budget split, the team spends accordingly, and next quarter the model is re-fit with the new data. Each cycle is a chance for the whole system to get smarter.
+A marketing mix model (MMM) estimates how much each marketing channel, such as TV, search or social media, contributes
+to a business outcome like weekly revenue. It describes the outcome as a baseline for trend and seasonality plus one
+contribution per channel, and each contribution reflects two effects: carryover, because an ad keeps working for some
+weeks after it runs, and saturation, because each extra dollar in a channel brings less revenue than the one before.
+Teams fit the model on a few years of weekly spend and revenue, read off the return of each channel, and use those
+estimates to decide how to split the next budget.
 
-We ran that loop inside a controlled simulation to see how much it learns on its own, and found a blind spot with an inexpensive fix. When the budget follows the recommendation exactly, spend stops varying, and data without variation teaches the model nothing new: revenue stays strong, but the model's answers stop getting sharper. This is not an argument against the model or the team running it. It is an argument for treating the MMM as part of a learning process rather than a one-shot answer: keep a little room for deliberate spend variation, and the same model, on the same data, keeps improving quarter after quarter. This paper walks through the mechanism, shows what the variation costs, and shows how little of it is needed. It then turns the question around: in the regime where the model starts out wrong about a channel, that same small variation stops being a cost and becomes the way the loop finds revenue the recommendation alone never would.
+These estimates are hard to pin down, however. Historical spend is set by planners rather than assigned at random,
+channels tend to move together, and the spend on each channel rarely strays far from its usual level, so the data often
+cannot show where each curve bends. A Bayesian MMM reports this difficulty as wide uncertainty about the curves, and
+this paper asks whether the routine use of the model collects the data that would narrow it.
 
-**The problem in one sentence.** The budget split that earns the most this week is also the one that teaches the model the least, so the question we study is simple to state: how often, and where, should we deliberately move a small slice of the budget so that the model's answers sharpen as fast as possible, while the revenue given up stays capped? The moves themselves are modest by design: about one week in ten, shift a fixed slice of the weekly budget (here $10\%$ or $25\%$ of it) from one channel to another, keeping the total unchanged and staying within guardrails. The tension is built in: the most profitable spend level for a strong channel sits on the flat part of its curve, where every new week of data looks like the last, while the weeks that would teach the model something sit at the curve's bend.
+In practice, most teams run an MMM in a loop: the model reads the history of spend and revenue, an optimizer turns its
+estimates into a recommended budget split, the team spends that split, and next quarter the model is re-fit with the new
+data. We ran this loop in a controlled simulation to see how much it learns on its own. When the budget follows the
+recommendation exactly, spend stops varying, and data without variation add little new information, so revenue stays
+strong while the model's estimates stop improving.
 
-**Where this sits.** Bayesian MMMs with carryover and saturation are standard (Jin et al. 2017), and how little a passively collected spend history can identify is well documented (Chan & Perry 2017; Lewis & Rao 2015). Treating the model as one half of a sequential decision problem is less common: Licke Agdur (2023) formulates MMM budget allocation as exactly that and flags low variance in spend as one of its failure modes; bandit formulations of multichannel budget allocation with saturating response curves (Nuara et al. 2018; Gangopadhyay et al. 2025), bandit experiments in display advertising (Schwartz et al. 2017), and adaptive experiments for policy choice (Kasy & Sautmann 2021) attack the same learn-and-earn tension from the online-learning side. This paper sits between the two: the model is an ordinary MMM, re-fit the way a team would re-fit it, and the question is what the budget policy around it should be.
+This stall is a property of the loop, and it does not argue against the model or the team that runs it. Instead, it
+argues for treating the MMM as one part of a learning process: with a small amount of deliberate spend variation, the
+same model keeps improving quarter after quarter. In this paper we show the mechanism, what the variation costs, and how
+little of it is needed. We also show that when the model starts out wrong about a channel, the same small variation is
+how the loop finds revenue that the recommendation alone never finds.
 
-There is also a reason to care that no static chart can show: real curves move. Creative wears out, auctions shift, competitors react, and a loop whose spend never varies cannot even see that drift, let alone track it. Most of this paper runs on a static market, which is the conservative case for the argument; the one exception is the market-shock case near the end, where the truth jumps mid-year and a greedy loop cannot even register the change. Drift is flagged again, honestly, in the limitations.
+We study the tension between earning and learning. The budget split that earns the most this week is also the split that
+teaches the model the least, because the most profitable spend level for a strong channel sits on the flat part of its
+curve, where each new week of data looks like the last. The weeks that would teach the model something sit near the bend
+of the curve instead.
 
-**How the paper is organized.** We first show what an MMM is really estimating and why a budget that follows the recommendation exactly stops teaching it. We then line up eight budget policies and measure two things for each: how fast it sharpens the model's answers, and what that sharpening costs in revenue given up. With the price established, we turn the question around and ask when that spend pays for itself, in three scenarios: a stable market where the model is already roughly right, a market where the model starts out wrong about a channel, and a market that shifts mid-year. A boundary-condition sweep then maps where exploration wins and where it does not, and we close with a short guide to which policy fits which situation.
+We therefore ask how often, and where, we should move a small slice of the budget so that the model's estimates improve
+as fast as possible while the revenue given up stays small. The moves are small by design: about one week in ten, we
+shift a fixed slice of the weekly budget (here $10\%$ or $25\%$ of it) from one channel to another, keeping the total
+unchanged and every channel within its guardrails.
 
-## What your MMM is really estimating
+This work builds on two lines of research. The first is marketing mix modeling, where Bayesian MMMs with carryover and
+saturation are standard (Jin et al. 2017) and the limits of what a passively collected spend history can identify are
+well documented (Chan & Perry 2017; Lewis & Rao 2015). The second is sequential decision making: Licke Agdur (2023)
+formulates MMM budget allocation as a sequential decision problem and names low variance in spend as one of its failure
+modes.
 
-Behind every budget recommendation sits a set of saturation curves, one per channel: if we put this much money into the channel in a week, how much revenue comes back? The curves bend because channels saturate. The first dollars work hard, and beyond some level extra dollars buy less and less. The optimizer's job is to read these curves and place the budget where the next dollar still works. @fig-saturation shows the curves for the six channels of the simulated market we use throughout this paper.
+Within this second line, bandit formulations of multichannel budget allocation with saturating response curves
+(Nuara et al. 2018; Gangopadhyay et al. 2025), bandit experiments in display advertising (Schwartz et al. 2017), and
+adaptive experiments for policy choice (Kasy & Sautmann 2021) study the same tension between earning and learning from
+the online-learning side. Our paper sits between these two lines of work. The model is an ordinary MMM, re-fit the way a
+team would re-fit it, and the question is which budget policy to run around it.
 
-![Saturation curves for the six simulated channels. The dot on each curve is the spend level the optimizer picks for that channel.](figures/saturation_curves.png){#fig-saturation width=60%}
+Real response curves also move as creative wears out, auctions shift, and competitors react, and a loop whose spend
+never varies cannot detect such drift, let alone track it. Most of this paper nevertheless uses a static market, which
+is the conservative case for our argument. The exception is the *A Market Shock* section, where the truth jumps
+mid-year, and we return to drift in the *Limitations* section.
 
-The catch is where the recommendation puts you. The dot on each curve in @fig-saturation is the optimizer's favorite spend level, and once the budget is set, the channel sits at that single point on its curve, week after week. But a curve cannot be traced from one point: to learn its shape, the model needs to see the channel at different spend levels. Steady spend is exactly the data that teaches it nothing new. @fig-curve-probe in the appendix draws this picture directly, a well-observed operating point against probes that prune the family of plausible curves, for readers who want the intuition before the numbers.
+The rest of the paper is organized as follows. We first explain what an MMM estimates and why steady spend adds no new
+information about the saturation curves behind a budget recommendation (*What an MMM Estimates*). We then measure how
+uncertain the curves remain after two years of data and what that uncertainty costs (*Two Years of Data*), and show how
+a loop that always follows the recommendation stops learning (*The Greedy Loop*).
 
-That intuition can be made exact, and the punch line survives without any math. Think of each week of spend as a small experiment. Spending the same amount as always is an experiment the team has already run a hundred times, so running it once more teaches the model almost nothing. The weeks that would teach the model something are the ones that spend differently from the plan, at the levels where the model's plausible curves still disagree about the outcome. In other words, the weeks that would sharpen the model the most are precisely the weeks the optimizer, left alone, will never order. The appendix at the end of the paper works through this scoring step by step, with the chart that maps it, for readers who want the mechanics.
+Next, we compare eight budget policies on how fast each one reduces the model's uncertainty and what that costs in
+revenue (*Exploration Policies*). We then study a market where the model starts out wrong about a channel and a market
+that shifts mid-year (*A Misjudged Channel*), and map where exploration wins and where it does not (*Boundary
+Conditions*). The *Conclusion* collects the key findings, the limitations, the assumptions of the simulation, and a
+guide to which policy fits which situation, and the appendices give the details of the mechanism, the comparison with
+Thompson sampling and UCB, and the reuse of the exploration log. All the code and data needed to reproduce the results
+are available at <https://github.com/pymc-labs/mmm-loop>, as the *Reproducibility* section describes.
 
-## Two years of clean data, and the curves are still blurry
+## What an MMM Estimates
 
-Our simulation uses a synthetic market with six channels where the true curves are known exactly, so every estimate can be graded against the answer key. We generated two years of weekly data, with realistic carryover, seasonality, and noise, and fit it with the open-source [PyMC-Marketing](https://www.pymc-marketing.io/) package, the same model a real team would use.
+A budget recommendation rests on a set of saturation curves, one per channel, and each curve answers one question: if we
+put this much money into the channel in a week, how much revenue comes back? The curves bend because channels saturate:
+the first dollars bring the most revenue, and beyond some level each extra dollar brings less. The optimizer reads these
+curves and places the budget where the next dollar still brings revenue. @fig-saturation shows the curves for the six
+channels of the simulated market that we use throughout this paper.
 
-Grading the estimated curves against the truth (the companion notebook `adaptive_budget_simulation.ipynb` shows the full overlay), the model recovers the big picture, but the uncertainty bands stay wide, and how wide depends on where each channel sits on its own curve. Relative to its true value, uncertainty about the saturation point is roughly five times larger on the blurriest channel than on the sharpest. The pattern is not about how much a channel is funded, since here every channel receives a similar budget; it is about where that spend lands on the curve. A channel parked far out on the flat part of its curve delivers almost the same contribution every week, so its results blend into the background and the data cannot pin down where its curve bends. A channel spending lower down, on the visibly curving part, is measured far more sharply from the very same amount of data. This previews the loop's central mechanism: sharp estimates come from where you sit on the curve, not from the size of the budget.
+![Saturation curves for the six simulated channels. The dot on each curve is the spend level the optimizer picks for
+that channel.](figures/saturation_curves.png){#fig-saturation width=60%}
 
-This uncertainty has a price. When we handed the fitted model to the budget optimizer, its allocation captured $94.5\%$ of the revenue an all-knowing allocation would earn. The missing $5.5\%$ is the cost of asking for a precise answer from curves the data never pinned down. That all-knowing benchmark, the best *constant* weekly split you could hold all year if you already knew the true curves, is what we call the *oracle*, and the revenue any real policy gives up against it is its **regret**. Regret is just revenue given up, stated as a percentage of what the oracle would earn (so lower is better); every "revenue given up" figure and every "regret" column in this paper is that same quantity, and it is the price tag we attach to exploring. One honest fine print on the benchmark: because carryover lets a one-week reallocation briefly ride the tail of a slower-decaying channel, a policy can edge past the steady-state oracle in an isolated week; over the year the oracle wins in every run, so the annual regret numbers are unaffected, but weekly regret is not sign-guaranteed.
+The dot on each curve in @fig-saturation is the optimizer's chosen spend level, and once the budget is set, the channel
+stays at that one point on its curve, week after week. A single point, however, does not determine a curve. To learn the
+shape of a curve, the model needs to see the channel at different spend levels, so steady spend adds almost no new
+information. @fig-curve-probe in the *Appendix: Learning on the Saturation Curve* section draws this idea: a
+well-observed operating point, and two probes that rule out most of the plausible curves.
 
-## The trap: optimized budgets stop teaching the model
+We can think of each week of spend as a small experiment. Spending the same amount as always repeats an experiment the
+team has already run many times, so one more run teaches the model almost nothing. The informative weeks instead spend
+differently from the plan, at the levels where the model's plausible curves still disagree about the outcome. The
+optimizer on its own therefore never orders the weeks that would improve the model the most, a point that the *Appendix:
+Information Score* section makes precise and maps in a figure.
 
-We then ran the full loop for a simulated year: every week the model is re-fit on all data so far, the optimizer sets next week's budget, and the market responds. Because this policy always puts the money exactly where the model currently sees the highest return, we call it greedy. If the loop were self-improving, uncertainty would shrink steadily. It does not. On the flagship channel, uncertainty under the greedy loop falls for a couple of months and then flatlines, because every week looks like the last, while a deliberately rotating budget ends the year with about $35\%$ less uncertainty from the exact same number of weekly observations; the unfunded channel never leaves the starting gate at all (the companion notebook shows both trajectories, along with the greedy spend freezing in place). The difference is not the amount of data. It is the variety in it. The cleanest view of the failure is the greedy curve in @fig-policies below: flat, far above every policy that keeps its data moving.
+## Two Years of Data
 
-## Paying a little to keep learning
+Our simulation uses a synthetic market with six channels whose true curves we know, so we can compare every estimate
+with the truth. We generated two years of weekly data with realistic carryover, seasonality, and noise, and fit them
+with the open-source [PyMC-Marketing](https://www.pymc-marketing.io/) package, the same model a real team would use. The
+companion notebook `adaptive_budget_simulation.ipynb` overlays the estimated curves on the true ones: the model recovers
+the overall shape, but the uncertainty bands stay wide.
 
-If steady budgets are the problem, the fix is to vary spend on purpose. Alongside the greedy policy, we compared seven ways of doing that, labeled as in @fig-policies. Five of the seven share one skeleton, so that the comparison isolates a single difference; the two that do not are constant rotation, which ignores the recommendation entirely, and aggressive Thompson, which re-plans the whole budget every week. Every week each of the five re-fits the model, asks the optimizer for the recommended split, and then flips a biased coin: most weeks it simply spends the recommendation, and about one week in ten it instead moves one small slice of the budget from one channel to another, leaving the total unchanged. The menu of moves is identical for all of them: any pair of channels, and a slice of either $10\%$ or $25\%$ of the weekly budget, provided both channels stay inside their guardrails. Four of the five differ only in *which* move they pick off that shared menu, each scoring every candidate move with a different question; the fifth, annealed directed, keeps directed exploration's question and changes only how often the coin comes up heads:
+How wide the bands stay depends on where each channel sits on its own curve: relative to its true value, the uncertainty
+about the saturation point is roughly five times larger on the least certain channel than on the most certain one. Every
+channel here receives a similar budget, so this pattern comes from where the spend lands on the curve. A channel that
+sits far out on the flat part of its curve delivers almost the same contribution every week, so its effect is hard to
+separate from the noise and the data cannot locate where its curve bends. In contrast, a channel that spends on the
+curving part is measured much more precisely from the same amount of data. This is the central mechanism of the loop:
+the precision of an estimate depends on where the spend sits on the curve.
 
-- **Greedy** (no exploration): never flips the coin. It spends the recommended split every week, all year. This is the baseline the others are measured against.
-- **Random shifts** ("eps-greedy $0.10$", unaimed): picks a move off the menu at random, so the donor channel, the recipient channel, and the slice size are all chance. It varies the data without choosing what to learn about.
-- **Directed exploration** ("directed $0.10$", aimed at learning): scores each candidate move by how much the model's plausible curves *disagree* about the revenue that move would produce, relative to the week's noise, and takes the move they disagree about most. Disagreement is precisely what new data can settle, so this is the move that would teach the most. It needs nothing but the fitted model's own posterior. Its closest bandit relative is information-directed sampling (Russo & Van Roy 2018), which trades exactly this kind of information measure against expected regret.
-- **Annealed directed** ("annealed directed"): the same aim and the same menu as directed exploration; only the *coin* changes. It starts at about one week in seven and eases down a straight line to a permanent floor of one week in fifty, averaging about one week in twelve over the year. Two things are worth being exact about, because the name invites a different reading. First, the schedule runs on the calendar, not on the model's confidence: the rate falls week by week whether or not the answers have firmed up. Second, nothing about the *step size* is annealed. The two slice sizes are always both on the menu, and the policy re-chooses between them every explore week on the same score as directed, which in practice means it takes the larger $25\%$ slice in $94\%$ of them.
-- **Thompson sampling, matched** ("thompson matched", aimed at revenue): draws one complete set of saturation curves from the model's uncertainty and picks the move off the menu that would earn the most revenue *if that draw were the truth* (Thompson 1933; Russo et al. 2018). Same coin, same menu as directed: the only difference is the aim, revenue instead of learning.
-- **Optimistic exploration** ("ucb matched", aimed at revenue through optimism): the other textbook bandit rule (Lai & Robbins 1985; Auer et al. 2002; Lattimore & Szepesvári 2020). It scores each candidate move by *optimistic* revenue, the model's mean prediction plus one and a half standard deviations, so a channel becomes attractive either because it looks strong or because the model is unsure enough about it that it might be. Also matched to the same coin and menu.
-- **Thompson sampling, aggressive** ("thompson aggressive", uncapped): the one policy off the shared skeleton. It never flips the coin and never uses the menu; instead it draws one set of curves every single week and re-solves the *entire budget* as if that draw were the truth. This matters for everything that follows: it moves the whole budget every week while the others move one small slice about one week in ten, so its results mix how well it aims with how much freedom it has to move.
-- **Constant rotation** ("spread", the measurement ceiling): ignores the optimizer entirely and rotates spend across channels on a fixed schedule. It marks how fast the model could learn if earning did not matter, and no one should run it.
+This uncertainty has a cost. When we gave the fitted model to the budget optimizer, its allocation captured $94.5\%$ of
+the revenue that an all-knowing allocation would earn, and the missing $5.5\%$ is the cost of asking for a precise
+answer from curves that the data do not pin down. We call that all-knowing benchmark the **oracle**: the best *constant*
+weekly split we could hold all year if we knew the true curves. The **regret** of a policy is the revenue it gives up
+against the oracle, as a percentage of the oracle's revenue, so lower is better. Every "revenue given up" figure and
+every "regret" column in this paper is this quantity, and it is the cost we attach to exploring.
 
-One detail from the logs makes the aim concrete before any results: the policies do not use the same-sized slice. Directed and annealed exploration take the larger $25\%$ slice on $97\%$ and $94\%$ of their explore weeks, because a bigger move puts the recipient somewhere the model has genuinely not seen. The two revenue-aimed rules do the opposite: matched Thompson takes the large slice on $4\%$ of its moves and optimistic UCB on none at all, always choosing the smaller $10\%$ step. Aiming at revenue means preferring the least disruptive move available, and the least disruptive move is also the least informative one. The random explorer, choosing blind, splits between the two sizes.
+**Remark:** Carryover lets a one-week reallocation briefly benefit from the tail of a slower-decaying channel, so a
+policy can beat the steady-state oracle in an isolated week. Over the full year the oracle wins in every run, so the
+annual regret numbers are unaffected, but the weekly regret can be negative.
 
-### Which policies keep the model learning
+## The Greedy Loop
 
-@fig-policies tracks each policy's uncertainty over the year, and not for a single run: we repeated the entire simulated year $20$ times with fresh noise and fresh exploration choices, and the figure shows each policy's typical (median) path with shaded bands covering the middle half of runs. Its message is that **where you move the budget matters more than how much you move**. Random shifts rarely land near the informative part of a curve, while directed shifts of the same size and frequency ended the year with sharper estimates in $18$ of the $20$ runs, by about $21\%$ at the median. The matched Thompson variant makes the same point from a third angle: when the very same occasional move is aimed at revenue instead of at learning, it ends the year with wider uncertainty than directed exploration in $18$ of the $20$ runs, by about $31\%$ at the median. What you aim at is what you learn about. The bottom of the chart deserves a word too: the lowest line belongs to constant rotation, the one policy that ignores revenue entirely and sweeps the budget across the whole curve, so it marks the ceiling on how fast the model could learn if earning did not matter.
+Having measured how uncertain the curves are after two years, we next ran the full loop for a simulated year. Every week
+we re-fit the model on all data so far, the optimizer sets next week's budget, and the market responds. We call this
+policy **greedy** because it always puts the money where the model currently sees the highest return.
 
-![Uncertainty about the flagship channel's saturation point, week by week: the median across $20$ re-runs of the simulated year, with shaded bands covering the middle half of runs for greedy, directed, and the rotation reference; thompson matched and annealed directed are dashed, and optimistic UCB is dash-dot. The greedy loop flattens far above every policy that keeps its data moving; matched Thompson drifts up toward greedy's stall, annealed directed rides the directed line, and optimistic UCB sits right on top of greedy.](figures/policy_comparison.png){#fig-policies width=74%}
+If the loop improved itself, its uncertainty would shrink steadily, but it does not. On the flagship channel (channel
+1), the uncertainty under the greedy loop falls for a couple of months and then stays flat, because every week looks
+like the last. A budget that rotates on purpose ends the year with about $35\%$ less uncertainty from the same number of
+weekly observations. Both loops see the same amount of data, so the difference comes from the variety in it.
 
-@tbl-uncert puts numbers on the same ranking, listing each policy's final-week uncertainty on the flagship channel across the twenty re-runs, and it also seats the two textbook bandit rules a reviewer will look for. Optimistic exploration (UCB) sits close to greedy: it does end the year sharper, in $16$ of $20$ runs, but only to a median width of $72.4$ against greedy's $79.3$, nowhere near the aimed explorers down at $54.6$. And it buys even that at nearly greedy's revenue, among the cheapest of the exploring policies, because its optimism tilts spend toward the channels it *hopes* are strong rather than toward the ones it is unsure about, and because that preference shows up in the size of its moves: it took the small $10\%$ slice on every single explore week of the sweep. It earns cheaply and teaches little. Aggressive Thompson is the opposite trade. It identifies well, ending sharper than eps-greedy, because re-planning the whole budget every week moves spend all over the curves, but it pays the highest revenue bill of any policy here, as the next sections show. The two capped explorers, directed and eps-greedy, end sharper than greedy in $19$ and $15$ of $20$ runs; the difference between *them* is only where they aim the same-sized move, which is the whole point of the figure above. Every number in this half of the paper comes from one sweep: the same eight policies, the same world, the same twenty seeds, run together from the committed policy engine in the `mmm_loop` package and reduced by one command, so no two figures can drift apart.
+On the channel that greedy leaves unfunded, the uncertainty does not shrink at all. The companion notebook shows both
+trajectories and how the greedy spend stops changing, and the greedy curve in @fig-policies shows the failure most
+clearly: it stays flat, far above every policy that keeps varying its spend.
+
+## Exploration Policies
+
+If steady budgets are the problem, the fix is to vary spend on purpose. Alongside greedy, we compare seven policies that
+do this, labeled as in @fig-policies. Five of the seven share one design, so that each comparison isolates a single
+difference: every week, each of the five re-fits the model, asks the optimizer for the recommended split, and flips a
+biased coin. In most weeks it spends the recommended split, and about one week in ten it moves one small slice of the
+budget from one channel to another and keeps the total unchanged.
+
+All five use the same menu of moves: any pair of channels, and a slice of either $10\%$ or $25\%$ of the weekly budget,
+provided both channels stay inside their guardrails. We call these five policies **capped**, because they only move this
+small fixed slice. Four of them differ only in *which* move they pick from the menu, because each one scores the
+candidate moves with a different question. The fifth, annealed directed, keeps the question of directed exploration and
+changes only how often the coin comes up heads.
+
+Two policies do not share this design: constant rotation ignores the recommendation, and aggressive Thompson re-plans
+the whole budget every week. The eight policies are:
+
+- **Greedy** (no exploration): never flips the coin, so it spends the recommended split every week, all year. It is the
+  baseline for all other policies.
+- **Random shifts** ("eps-greedy $0.10$", unaimed): picks a move from the menu at random, so the donor channel, the
+  recipient channel, and the slice size are all left to chance. It therefore varies the data without choosing what to
+  learn about. We also call it the random explorer.
+- **Directed exploration** ("directed $0.10$", aimed at learning): scores each candidate move by how much the model's
+  plausible curves *disagree* about the revenue of that move, relative to the weekly noise, and takes the move with the
+  most disagreement. Because new data can resolve disagreement, this is the move that teaches the model the most, and
+  computing it needs only the posterior of the fitted model. Its closest bandit relative is information-directed
+  sampling (Russo & Van Roy 2018), which trades this kind of information measure against expected regret.
+- **Annealed directed** ("annealed directed"): uses the same aim and the same menu as directed exploration, and changes
+  only the coin. The exploration rate starts at about one week in seven and falls along a straight line to a permanent
+  floor of one week in fifty, which averages about one week in twelve over the year. The schedule follows the calendar,
+  so the rate falls week by week whether or not the estimates have improved, and it does not respond to the model's
+  confidence. The step size, in contrast, is not annealed: both slice sizes stay on the menu, and the policy chooses
+  between them every explore week with the same score as directed. In practice it takes the larger $25\%$ slice in
+  $94\%$ of them.
+- **Thompson sampling, matched** ("thompson matched", aimed at revenue): draws one complete set of saturation curves
+  from the posterior and picks the move from the menu that would earn the most revenue *if that draw were the truth*
+  (Thompson 1933; Russo et al. 2018). It uses the same coin and the same menu as directed, so the only difference is the
+  aim: revenue instead of learning.
+- **Optimistic exploration** ("ucb matched", aimed at revenue through optimism): the other textbook bandit rule
+  (Lai & Robbins 1985; Auer et al. 2002; Lattimore & Szepesvári 2020). It scores each candidate move by its *optimistic*
+  revenue, the mean prediction of the model plus one and a half standard deviations, so a channel becomes attractive
+  either because it looks strong or because the model is unsure enough about it that it might be strong. Like matched
+  Thompson, it uses the same coin and the same menu as directed.
+- **Thompson sampling, aggressive** ("thompson aggressive", uncapped): the one model-guided policy outside the shared
+  design. It never flips the coin and never uses the menu, and instead draws one set of curves every week and re-solves
+  the *entire budget* as if that draw were the truth. Keep this in mind for the rest of the paper: it moves the whole
+  budget every week while the others move one small slice about one week in ten, so its results mix how well it aims
+  with how much freedom it has to move.
+- **Constant rotation** ("spread", the measurement ceiling): ignores the optimizer and rotates spend across channels on
+  a fixed schedule. It shows how fast the model could learn if revenue did not matter, and no team should run it.
+
+The logs show that the policies do not use the same slice size. Directed and annealed exploration take the larger $25\%$
+slice on $97\%$ and $94\%$ of their explore weeks, because a larger move puts the recipient channel at a spend level the
+model has not seen. The two revenue-aimed rules do the opposite: matched Thompson takes the large slice on $4\%$ of its
+moves and optimistic UCB on none, always choosing the smaller $10\%$ step. A rule aimed at revenue prefers the least
+disruptive move, which is also the least informative one, while the random explorer chooses blindly and splits between
+the two sizes.
+
+### Uncertainty by Policy
+
+To compare the policies, we repeated the full simulated year $20$ times with fresh noise and fresh exploration choices.
+@fig-policies shows the uncertainty of each policy over the year as the median path, with shaded bands that cover the
+middle half of the runs, and we call a policy **sharper** when it ends with a narrower interval.
+
+The figure shows that *where* we move the budget matters more than how much we move it. The two capped explorers
+directed and eps-greedy end sharper than greedy in $19$ and $15$ of $20$ runs, and they differ only in where they aim a
+move of the same size. Random shifts rarely land near the informative part of a curve. Directed shifts of the same size
+and frequency, in contrast, ended the year sharper than random shifts in $18$ of the $20$ runs, by about $21\%$ at the
+median.
+
+Matched Thompson confirms this from another angle. It makes the same occasional move, aimed at revenue instead of
+learning, and ends the year with wider uncertainty than directed exploration in $18$ of the $20$ runs, by about $31\%$
+at the median. The lowest line in the figure belongs to constant rotation, which ignores revenue and sweeps the budget
+across the whole curve. It therefore marks the ceiling on how fast the model could learn if earning did not matter.
+
+![Uncertainty about the half-saturation point of the flagship channel, week by week. Lines show the median across $20$
+re-runs of the simulated year, and shaded bands cover the middle half of the runs for greedy, directed, and the rotation
+reference. Matched Thompson and annealed directed are dashed, and optimistic UCB is dash-dot. The greedy line stays flat
+far above every policy that varies its spend. Matched Thompson drifts up toward greedy, annealed directed follows the
+directed line, and optimistic UCB almost overlaps greedy.](figures/policy_comparison.png){#fig-policies width=74%}
+
+@tbl-uncert lists the final-week uncertainty of each policy on the flagship channel across the $20$ re-runs, including
+the two textbook bandit rules, Thompson sampling and UCB. Optimistic exploration (UCB) stays close to greedy: it ends
+the year sharper in $16$ of $20$ runs, but only to a median width of $72.4$ against greedy's $79.3$, far above the aimed
+explorers at $54.6$. Its revenue cost is also close to greedy's, among the lowest of the exploring policies. The reason
+is that its optimism tilts spend toward the channels it *hopes* are strong, not toward the channels it is unsure about,
+and this preference shows in the size of its moves: it took the small $10\%$ slice on every explore week of the sweep.
+
+Aggressive Thompson makes the opposite trade. Re-planning the whole budget every week moves spend all over the curves,
+so it ends sharper than eps-greedy, but it has the highest revenue cost of the model-guided policies, as the next
+sections show. All numbers in this half of the paper come from one sweep: the same eight policies, the same world, and
+the same $20$ seeds, run with the policy code in the `mmm_loop` package and reduced by one command. This keeps the
+figures and tables consistent with each other.
 
 | Policy | Final-week $94\%$ width on $\lambda_1$, median $[$IQR$]$ |
 |:-------------------------------|:-----------------------:|
@@ -95,103 +278,358 @@ One detail from the logs makes the aim concrete before any results: the policies
 | directed $0.10$               | $54.6\ [46.6,\ 58.7]$   |
 | spread (measurement ceiling)   | $48.9\ [42.6,\ 55.5]$   |
 
-: Final-week $94\%$ interval width on the flagship channel's half-saturation point ($\lambda_1$), median and inter-quartile range across the $20$ re-runs; lower is sharper. Ordered blurriest (greedy) to sharpest (the spread reference). {#tbl-uncert}
+: Final-week $94\%$ interval width on the half-saturation point of the flagship channel ($\lambda_1$), median and inter-quartile range across the $20$ re-runs. Lower is sharper. Rows go from the widest interval (greedy) to the narrowest (the spread reference). {#tbl-uncert}
 
-That comparison raises an obvious question: the directed policy claims to aim its moves at what the model is least sure about, but does the money actually land there? Because every exploration week is recorded, we can check, and @fig-aimed answers in two views, both pooled over the twenty re-runs. The left panel counts which channel received each moved slice. Directed concentrated its budget on a few channels, above all the one the loop otherwise leaves dark: it sent $36\%$ of its moves into that starved channel, against the random explorer's even-handed $14\%$. The right panel shows where those moves put the recipient on its own curve. Directed's moves land on the under-measured stretches that the steady plan never visits, while the random explorer's cluster in the familiar middle of curves the data already pins down. What directed is really chasing is disagreement: the spots where the model's plausible versions of the curve still contradict each other, the dark channel first, rather than the geometric bend for its own sake.
+We log every exploration week, so we can also check whether directed exploration sends its moves where the model is
+least sure. @fig-aimed answers in two panels, both pooled over the $20$ re-runs. The left panel counts which channel
+received each moved slice. Directed exploration concentrated its moves on a few channels, above all on the channel that
+the loop otherwise leaves unfunded: it sent $36\%$ of its moves into that starved channel, against the random explorer's
+even-handed $14\%$.
 
-The takeaway is the paper's whole argument in one picture. Both policies move the same size slice the same number of times; the only difference is the address the money is sent to. Directed does not learn more because it explores more, it learns more because it spends its handful of moves where the model is still guessing instead of where it is already confident.
+The right panel shows where each move put the recipient on its own curve. Directed moves land on the parts of the curves
+that the steady plan never visits, whereas the moves of the random explorer cluster in the middle of curves that the
+data already pin down. In other words, directed exploration aims at disagreement: the spend levels where the plausible
+versions of a curve still contradict each other, starting with the starved channel, and not at the bend of the curve as
+such. Both policies move a slice of the same size the same number of times, and directed exploration learns more because
+it spends its few moves where the model is still uncertain.
 
-![Where the exploration landed, pooled over the $20$ re-runs: the channel receiving the moved slice (left) and where that put the channel on its own curve (right), where $0.5$ is the bend. Positions are that week's spend levels; carryover damps how far the effective operating point moves in a single week, so the realized displacement is smaller than the spend chart suggests. Directed concentrates on the dark channel and the unexplored stretches; random scatters by accident.](figures/aimed_vs_unaimed.png){#fig-aimed width=78%}
+![Where the exploration landed, pooled over the $20$ re-runs. Left: the channel that received the moved slice. Right:
+where the move put that channel on its own curve, where $0.5$ is the bend. Positions are the spend levels of that week.
+Carryover damps how far the effective operating point moves in a single week, so the realized move is smaller than the
+spend levels suggest. Directed exploration concentrates on the starved channel and on the unexplored parts of the
+curves, while random shifts spread across channels and positions.](figures/aimed_vs_unaimed.png){#fig-aimed width=78%}
 
-### What exploration costs, and when it pays back
+### Revenue Cost
 
-The revenue cost of exploring is the number a CMO will ask about, so we measured it against the best possible allocation, in every one of the $20$ re-runs. @fig-cost compresses each simulated year into two numbers, what the policy learned and what it gave up, with down-left better on both counts: the small dots are individual runs, the diamonds are medians. At the median the greedy policy gave up about $0.8\%$ of annual revenue, the capped exploration policies between $0.9\%$ and $1.2\%$, the aggressive Thompson variant about $1.4\%$, and constant rotation about $17\%$, which is why nobody should run it as a policy. By *capped* we mean the explorers that only ever move a small fixed slice of the budget (here $10\%$ or $25\%$) about one week in ten, keeping the total spend unchanged, directed, random shifts, matched Thompson, optimistic UCB and the annealed rule; the "uncapped" exception is aggressive Thompson, which re-plans the entire budget every week, so its cost sits apart from the rest. Read the two axes together and directed is the bargain: of every policy anyone would actually run it buys the most identification per point of revenue conceded. The constant-rotation reference does end up sharper still, but only by conceding a sixth of revenue, the price of ignoring the optimizer altogether; that is the measurement ceiling, not a rival.
+The previous section measured what each policy learns. Next, we measure what exploring costs in revenue, against the
+oracle, in each of the $20$ re-runs. @fig-cost summarizes each simulated year in two numbers, what the policy learned
+and what it gave up, and down and to the left is better on both. Recall that the capped policies move only a small fixed
+slice of the budget ($10\%$ or $25\%$) about one week in ten and keep the total spend unchanged. At the median, the
+policies gave up the following shares of annual revenue:
 
-![Each policy's year in two numbers: revenue given up as a percentage of annual revenue (horizontal, log scale) against remaining uncertainty (vertical), across $20$ re-runs of all eight policies. Small dots are individual runs, diamonds are medians, and each policy is named in the legend. Down-left is better: less revenue given up, sharper curves. The dollar gloss scales with revenue, so at a \$50M advertiser $1\%$ is about \$500k a year.](figures/regret_tradeoff.png){#fig-cost width=68%}
+- **Greedy:** about $0.8\%$ of annual revenue.
+- **Capped explorers:** between $0.9\%$ and $1.2\%$.
+- **Aggressive Thompson:** about $1.4\%$, because it re-plans the entire budget every week.
+- **Constant rotation:** about $17\%$, which is why it is only a reference.
 
-The same data answer the question a CMO actually asks: what does exploration cost up front, and when does it pay back? @fig-payback traces the year week by week for greedy and directed, cumulative revenue given up on one axis and the share of the starting uncertainty eliminated on the other, with both axes also read in dollars on the $\$50$M anchor. The cost is front-loaded, and so is the learning: by year end the median directed run had given up $1.2\%$ of annual revenue and eliminated $52\%$ of its starting uncertainty, against greedy's $0.8\%$ and $30\%$, and by the time directed had spent what greedy gives up over the whole year, it had already bought more learning than greedy ever does.
+Read together, the two axes favor directed exploration: among the policies a team would run, it buys the most
+identification (the largest reduction in uncertainty) per point of revenue given up. Constant rotation ends sharper
+still, but only by giving up a sixth of revenue, because it ignores the optimizer. It marks the measurement ceiling.
 
-![The payback curve: cumulative revenue given up (horizontal, in percent of annual revenue below and in dollars on the $\$50$M anchor above) against the share of starting uncertainty eliminated (vertical), medians across the $20$ re-runs with quarter markers. The full year costs the directed loop about $\$584$k and greedy about $\$411$k. The cost is front-loaded while the learning keeps compounding.](figures/payback_curve.png){#fig-payback width=55%}
+![Revenue given up as a percentage of annual revenue (horizontal, log scale) against the remaining uncertainty
+(vertical), for all eight policies across $20$ re-runs. Small dots are individual runs and diamonds are medians. Down
+and to the left is better: less revenue given up and sharper curves. The dollar axis scales with revenue, so for a \$50M
+advertiser $1\%$ is about \$500k a year.](figures/regret_tradeoff.png){#fig-cost width=68%}
 
-How much exploration is worth paying for depends on which question you ask of the model. If all you need is this quarter's budget split, greedy is nearly free: every policy that keeps the recommended split and only perturbs a slice delivered within $5\%$ of the best achievable revenue in every week of every re-run in this stationary market, and they agree on the split long before they agree on the curves. The two policies that discard the split wholesale, constant rotation and aggressive Thompson, are the only exceptions. But most teams also have to defend the efficiency behind the split, the return on the next dollar in each channel, and for a well-funded channel that number depends on exactly the part of the curve that steady spend never visits. If the deliverable is a credible saturation story rather than just an allocation, the greedy loop cannot produce it, no matter how long it runs.
+The same data show when exploration pays back. @fig-payback follows greedy and directed exploration week by week,
+plotting the cumulative revenue given up against the share of the starting uncertainty that the policy has eliminated,
+with both axes also in dollars on the $\$50$M anchor.
 
-### What it costs in dollars
+Both the cost and the learning come early in the year. By year end, the median directed run had given up $1.2\%$ of
+annual revenue and eliminated $52\%$ of its starting uncertainty, against greedy's $0.8\%$ and $30\%$. By the time
+directed exploration had spent what greedy gives up over the whole year, it had already learned more than greedy does by
+year end.
 
-Percentages are easy to wave away, so here is the same result in money, for an illustrative advertiser with \$50 million in annual revenue running through these six channels. Every figure below is just that revenue times a percentage the paper already reported, so a reader can reset the anchor to their own scale, and @fig-dollars shows how the numbers move when they do.
+![Cumulative revenue given up (horizontal, as a percentage of annual revenue below and in dollars on the $\$50$M anchor
+above) against the share of the starting uncertainty eliminated (vertical). Lines are medians across the $20$ re-runs,
+with quarter markers. The full year costs the directed loop about $\$584$k and greedy about $\$411$k. Most of the cost
+comes early, while the learning keeps growing through the year.](figures/payback_curve.png){#fig-payback width=55%}
 
-Start with what the loose two-year fit leaves on the table. The optimizer captured $94.5\%$ of what a perfectly informed allocation would earn, so the missing $5.5\%$ of achievable revenue, about \$2.8 million a year, is sitting inside the model's uncertainty waiting on a sharper answer. Against that backdrop the running costs are small. Just optimizing (greedy) gives up about $0.8\%$ of annual revenue against perfect knowledge, roughly \$411k a year, and removes only about $30\%$ of the model's saturation blur over the year. Directed exploration gives up about $1.2\%$, roughly \$584k, an extra \$178k a year over greedy, and in exchange removes about $52\%$ of the blur, over half the model's uncertainty instead of under a third. Aiming the same moves at revenue (matched Thompson) is cheaper still, about \$496k, but buys the least learning of any explorer: it removes $31\%$ of the blur, barely more than greedy's $30\%$. Constant rotation is the cautionary tale: $17\%$ of revenue, about \$8.3 million a year, which is why it is a measurement reference and never a policy.
+How much exploration to pay for depends on the question we ask of the model. If we only need this quarter's budget
+split, greedy is nearly free. Every policy that keeps the recommended split and only moves a slice delivered within
+$5\%$ of the best achievable revenue in every week of every re-run in this stationary market. These policies agree on
+the split long before they agree on the curves, and the two policies that discard the split, constant rotation and
+aggressive Thompson, are the exceptions.
 
-So the trade a CMO is actually offered is this: about \$178k a year, roughly a third of one revenue point, to cut the model's blur roughly in half instead of by under a third. On a \$10 million business the same premium is about \$36k; on \$200 million, about \$711k. It stays a fixed, small fraction of revenue at any size.
+Most teams, however, also have to defend the efficiency behind the split: the return on the next dollar in each channel.
+For a well-funded channel, that return depends on the part of the curve that steady spend never visits. If the
+deliverable is a credible saturation curve and not only an allocation, the greedy loop therefore cannot produce it,
+however long it runs.
 
-What does cutting that blur actually buy? Two things, and both are worth more than the premium. First, it is what lets you *trust and defend* the efficiency numbers behind the split, the return on the next dollar in each channel, which is exactly the quantity a loose fit leaves uncertain and a CMO has to stand behind in the planning meeting; a sharper model turns "the optimizer says so" into a number you can show your working for, and starts closing the \$2.8 million gap the loose fit leaves on the table. Second, and this is the part the next sections make concrete, a sharp model is cheap insurance against being wrong: in a stable, roughly-right market that insurance looks like an overpriced \$178k, but the moment the model is wrong about a channel, or the market moves, the very same small exploration budget stops being a cost and turns into millions recovered. You buy the certainty while it is cheap precisely because you cannot tell in advance which of those worlds you are in.
+### Cost in Dollars
 
-The timing favors the buyer too, which is the part marketers usually assume cuts the other way. The cost is front-loaded, but so is the learning: directed exploration pulls ahead of undirected shifts within the first quarter, and by the time it has spent what greedy quietly concedes over a whole year, it has already bought more learning than greedy ever will. The budget split itself is solid within a couple of months; the year is only what it takes to see the full gap between designs, not the wait for a first return.
+To make the percentages concrete, we convert them to dollars for an illustrative advertiser with \$50 million in annual
+revenue across these six channels. Each amount below is that revenue times a percentage from the previous sections, so
+readers can rescale it to their own business, and @fig-dollars shows how the amounts change with the size of the
+business.
 
-![Left: what each loop costs on a \$50M business, annual revenue given up against the model blur it removes; constant rotation is off-scale at \$8.3M and left out. Right: the extra cost of directed exploration over just optimizing, which stays about a third of a revenue point at every business size. All amounts are published medians times the stated revenue anchor.](figures/dollars_payback.png){#fig-dollars width=90%}
+The starting point is what the two-year fit leaves unused. The optimizer captured $94.5\%$ of what a perfectly informed
+allocation would earn, so the missing $5.5\%$ of achievable revenue, about \$2.8 million a year, is lost to the model's
+uncertainty. In this section we call the uncertainty about the saturation curves the model's **blur**, as in
+@fig-dollars. Compared with that \$2.8 million gap, the running costs of the policies are small:
 
-One result here is counter-intuitive enough to be worth flagging, though the details sit in an appendix so they do not interrupt the money story. Readers who know the textbook recipe for earning while learning, Thompson sampling, expect it to win the revenue race; in a fair, apples-to-apples test it does earn the most of any explorer, but only by aiming its moves where they cost least, which is also where they teach least, so it ends the year with the blurriest curves of the capped explorers. Its optimistic cousin, UCB, earns just as cheaply for the same reason and learns just as little. The reading that matters for the rest of the paper is the one directed exploration embodies: of any policy a team would actually run, it buys the most identification per point of revenue conceded. The full Thompson-versus-UCB comparison, and why the "aggressive" full-reslate variant is not a fair test, is in [the appendix on Thompson sampling and UCB](#app-thompson).
+- **Greedy:** gives up about $0.8\%$ of annual revenue against perfect knowledge, roughly \$411k a year, and removes
+  only about $30\%$ of the model's blur over the year.
+- **Directed exploration:** gives up about $1.2\%$, roughly \$584k, an extra \$178k a year over greedy. In exchange it
+  removes about $52\%$ of the blur, over half of the model's uncertainty instead of under a third.
+- **Matched Thompson:** costs less, about \$496k, but learns the least of any explorer: it removes $31\%$ of the blur,
+  barely more than greedy's $30\%$.
+- **Constant rotation:** gives up $17\%$ of revenue, about \$8.3 million a year, which is why it is a measurement
+  reference and not a policy.
 
-### Two dials: how often to move, and how far
+The trade on offer is therefore about \$178k a year, roughly a third of one revenue point, to cut the model's blur
+roughly in half instead of by under a third. For a \$10 million business the same premium is about \$36k, and for a
+\$200 million business it is about \$711k, so it stays a small, fixed fraction of revenue at any size.
 
-Exploration has two dials, how far to move the budget and how often, and each can follow a schedule instead of a fixed setting. @fig-schedule takes them one panel at a time, and both panels are computed rather than drawn by hand.
+Reducing the blur buys two things, and both are worth more than the premium. The first is numbers a team can defend: a
+sharper model gives credible efficiency numbers behind the split, the return on the next dollar in each channel, which a
+loose fit leaves uncertain, and a sharper model also starts to close the \$2.8 million gap. The second is protection
+against a wrong model. In a stable market where the model is roughly right, this protection looks expensive at \$178k a
+year, but when the model is wrong about a channel, or the market moves, the same small exploration budget recovers
+millions, as the next sections show. We cannot know in advance which of these markets we are in, so it pays to reduce
+the blur while it is cheap.
 
-The left panel is the *how far* dial, and it is the honest answer to "why these step sizes". For each candidate slice size we ask the model what its best available move at that size would teach (the same information-gain score the directed policy maximizes) and what that move would cost in revenue that week. Both quantities come from the posterior the loop was carrying after one quarter of ordinary business, so this is a calculation any team can run on their own fitted model; nothing in it uses the simulation's answer key beyond the observation-noise scale, which this study treats as known. The shape it produces is the one that justifies a *moderate* slice. Small moves buy little: at a $10\%$ slice, the best available move captures only about a sixth of the information available at any size the sweep considers (it runs to $30\%$ of the budget), because a small nudge leaves every channel essentially where the plan already put it. Learning climbs steeply through the middle of the range and is most of the way up by a quarter of the budget, while the cost curve is still bending upward behind it, and past that point each extra percentage point of budget moved buys less information than the one before while costing more. The two vertical lines mark the only sizes the explorers were allowed to use.
+![Left: the annual revenue each loop gives up on a \$50M business, against the share of the model's blur it removes.
+Constant rotation is off the scale at \$8.3M and not shown. Right: the extra cost of directed exploration over greedy,
+which stays about a third of a revenue point at every business size. All amounts are the medians reported in the text
+times the stated revenue.](figures/dollars_payback.png){#fig-dollars width=90%}
 
-The right panel is the *how often* dial, and it reports what the annealing produced rather than what it was told to do. The gate itself is a *calendar* schedule fixed before any run, not a response to the model's confidence: it starts near one week in seven and slides down a straight line to a permanent floor of one week in fifty, kept as insurance in case the market drifts, which averages about one week in twelve over the year. Drawing that line on its own would only redraw our own input, so the bars instead count the explore weeks the policy actually spent, pooled over the twenty re-runs in four-week blocks, with the schedule's expectation behind them as a dashed reference. The bars are a consequence rather than a restatement: of the $84$ moves the annealed policy made all year, $61$ fall in the first half and $23$ in the second, so the schedule does buy most of its learning early and then coast on the floor. Nothing about the step size is annealed. The size is re-chosen on every explore week, and $94\%$ of those $84$ moves took the larger slice, because the information score keeps preferring the bigger move.
+One result here may surprise readers who know Thompson sampling, the textbook method for earning while learning. In a
+fair comparison it earns the most of any explorer, but only because it aims its moves where they cost the least, which
+is also where they teach the least, so it ends the year with the widest intervals of the capped explorers. Its
+optimistic relative, UCB, earns as cheaply for the same reason and learns as little. The [appendix on Thompson sampling
+and UCB](#app-thompson) gives the full comparison and explains why the aggressive variant, which re-plans the full
+budget, is not a fair test. For the rest of the paper, the relevant result is that directed exploration buys the most
+identification per point of revenue given up among the policies a team would run.
 
-Across the re-runs this schedule roughly tracked the fixed rule rather than beating it. It ended sharper than fixed directed exploration in $9$ of $20$ runs and cheaper in $17$, with a median uncertainty a shade wider ($57.2$ against $54.6$) at a lower median revenue cost, which is roughly what its lower average exploration rate would predict: it explored in about $8\%$ of weeks against the fixed rule's $10\%$. One honest note: a market that never changes gives this schedule little to do, because once the curves are pinned down, front-loading exploration neither helps nor hurts much and the fixed and annealed rules land on top of each other; its real test is a drifting market, the shock case below.
+### Step Size and Frequency
 
-![The two exploration dials, both computed from data rather than drawn. Left, how far to move: for each candidate slice size, what the best move available at that size would teach (blue) against what it would cost that week (red), scored on the model's own posterior after one quarter, with the two allowed step sizes marked; a quarter of the budget buys about three quarters of the available learning while the cost curve is still bending. Right, how often to move: the explore weeks the annealed policy actually spent, pooled over the $20$ re-runs in four-week blocks (bars), against what its fixed calendar gate schedule expects (dashed). The annealing front-loads the learning, $61$ of the year's $84$ moves falling in the first half against $23$ in the second; the step size is never annealed, it is re-chosen every explore week, and $94\%$ of the $84$ moves took the larger slice.](figures/move_size_annealing.png){#fig-schedule width=78%}
+Exploration has two settings: how far to move the budget (the step size) and how often to move it (the frequency). Each
+can follow a schedule instead of a fixed value, and @fig-schedule shows one setting per panel.
 
-### Choosing the two dials in practice
+The left panel justifies the two step sizes. For each candidate slice size, we ask the model two questions about its
+best available move at that size: how much the move would teach the model, measured by the same information-gain score
+that directed exploration maximizes, and how much revenue the move would give up that week. Both quantities come from
+the posterior that the loop had after one quarter of ordinary business, so any team can run this calculation on its own
+fitted model. The only input from the simulation's truth is the scale of the observation noise, which this study treats
+as known.
 
-Neither dial was tuned on the results. The two slice sizes ($10\%$ and $25\%$ of the weekly budget), the one-week-in-ten cadence, and UCB's optimism weight (one and a half standard deviations) were fixed before any sweep ran and are identical for every policy, so no policy can win here by having been tuned harder than another. They were picked on grounds a planner would recognize rather than on anything the simulation knows: a slice of a tenth to a quarter of a single week's budget sits inside the tolerance most teams already accept between plan and actual, it leaves total spend and every guardrail untouched, and at one week in ten it prices out near one point of annual revenue, which is a number a CMO can sign off.
+The result supports a *moderate* slice. At a $10\%$ slice, the best available move captures only about a sixth of the
+information available at any size the sweep considers (it runs to $30\%$ of the budget), because a small move leaves
+every channel close to where the plan put it. The information then climbs steeply through the middle of the range and is
+most of the way up by a quarter of the budget, while the cost curve still bends upward. Beyond that point, each extra
+percentage point of budget moved buys less information than the one before and costs more. The two vertical lines mark
+the only sizes the explorers could use.
 
-The calculation that supports those sizes is the left panel of @fig-schedule, and its useful property is that it needs nothing but the model's own posterior. For each candidate slice size, score the best move available at that size by how much the posterior's plausible curves disagree about it, price that same move at the posterior mean, and read off where the learning curve starts to flatten while the cost curve is still bending upward. On our own posterior after one quarter, a $10\%$ slice captured about a sixth of the information available at any size for about $1.3\%$ of that week's revenue, while a $25\%$ slice captured about three quarters of it for about $14\%$ of that week's revenue, and one such week in ten is roughly the $1.2\%$ annual bill directed exploration actually ran up. A team can run exactly this sweep on their own fitted model before the quarter starts.
+The right panel shows how often the annealed policy explored. Its rate follows a *calendar* schedule fixed before any
+run, so it does not respond to the model's confidence: the rate starts near one week in seven and falls along a straight
+line to a permanent floor of one week in fifty, which averages about one week in twelve over the year. The floor stays
+in place in case the market drifts.
 
-Then two monitors keep the dials honest, and both are free. If the uncertainty intervals on your saturation estimates have stopped shrinking quarter on quarter, the loop has gone blind and the dials need to go up. If the recommended split keeps moving materially at every re-fit, you are already getting variation for nothing and the dials can come down. Bound the downside directly rather than through the dials: cap the slice per channel, hold the total constant, and keep the guardrails your planners already use, so that a bad exploratory week is a rounding error rather than an incident.
+The bars count the explore weeks the policy took, pooled over the $20$ re-runs in four-week blocks, and the dashed line
+is the count the schedule expects. Of the $84$ moves the annealed policy made all year, $61$ fall in the first half and
+$23$ in the second, so the schedule buys most of its learning early and then stays at the floor. The step size, in
+contrast, is not annealed: the policy chooses the size on every explore week, and $94\%$ of those $84$ moves took the
+larger slice, because the information score keeps preferring the larger move.
 
-Deliberate variation has one more payoff none of these charts show: it turns the loop's own history into a smarter dataset. Because every exploratory move is made at random with its probability written down, each one is a tiny controlled experiment, and a log full of them can support genuinely causal questions a greedy history never can. We sketch that direction in [the appendix on reusing the exploration log](#app-log).
+Across the re-runs, the annealed schedule roughly tracked the fixed rule rather than beating it. It ended sharper than
+fixed directed exploration in $9$ of $20$ runs and cheaper in $17$, with a slightly wider median uncertainty ($57.2$
+against $54.6$) at a lower median revenue cost. This is roughly what its lower average exploration rate would predict:
+it explored in about $8\%$ of weeks against the $10\%$ of the fixed rule. The two rules also end up close because a
+market that never changes gives this schedule little to do: once the curves are pinned down, exploring early neither
+helps nor hurts much. The real test of the schedule is a drifting market, such as the one in the *A Market Shock*
+section.
 
-## When exploration earns its keep: a harder regime
+![The two exploration settings. Left, the step size: for each candidate slice size, the information the best move at
+that size would give (blue) and its revenue cost that week (red), scored on the model's posterior after one quarter.
+Vertical lines mark the two allowed step sizes. A quarter of the budget buys about three quarters of the available
+information while the cost curve still bends upward. Right, the frequency: the explore weeks the annealed policy took,
+pooled over the $20$ re-runs in four-week blocks (bars), and the count its calendar schedule expects (dashed). The
+annealed policy makes $61$ of its $84$ moves in the first half of the year and $23$ in the second. The step size is not
+annealed: the policy chooses it every explore week, and $94\%$ of the $84$ moves took the larger
+slice.](figures/move_size_annealing.png){#fig-schedule width=78%}
 
-Everything so far lived in one regime: the model's starting beliefs were roughly right, and the simulated market never moved. That is exactly the regime where a revenue-maximizing budget is already near-optimal, so exploration reads as a small insurance premium bought for sharper answers. It is also the regime a skeptical marketer will push back on, because the whole promise of a learning loop is to find *more* revenue, not merely to firm up numbers. So we ran the same machinery in the regime where that promise is supposed to pay: one where the model starts out wrong.
+### Choosing the Settings
 
-We changed the simulated market in exactly one way. One of the six channels, the one the loop otherwise leaves dark, is in truth the most efficient channel in the mix: it saturates late and pays back hard, and a perfectly informed budget sends it just over a quarter of the total spend. But the model does not know that. It starts convinced the channel is weak and expensive, and, because the team has barely funded it, deeply unsure of it. Everything else, including the closed loop, the budget, the noise, and every other channel, is unchanged. This is not a contrived world; it is the ordinary situation of a channel a team underrates and therefore never tests. Field experiments have repeatedly found confident model-based estimates of a channel's return to be badly off (Blake et al. 2015).
+We did not tune either setting on the results. The two slice sizes ($10\%$ and $25\%$ of the weekly budget), the cadence
+of one week in ten, and the optimism weight of UCB (one and a half standard deviations) were fixed before any sweep ran.
+They are the same for every policy, so no policy wins because it was tuned harder than another.
 
-The result is the mirror image of the earlier one. @fig-trap tracks weekly spend on the hidden gem. The greedy loop puts the money where the model currently sees the highest return, and the model never sees the gem, so greedy funds it at essentially zero for the entire year. Nothing corrects the mistake, because greedy only ever gathers data on the channels it already funds: it is trapped, and no amount of extra data frees it. Every exploring policy, by contrast, eventually pushes a slice of budget onto the gem, observes the true payoff, and reallocates toward it. The aimed explorers, which point their moves at the channel the model is least sure about, are drawn straight to the gem and find it fastest, directed and annealed exploration among them; the aggressive Thompson variant, which re-plans the whole budget every week, arrives just as quickly by sheer coverage.
+Instead, we chose them on grounds a planner would recognize, not on anything the simulation knows. A slice of a tenth to
+a quarter of one week's budget is within the gap between plan and actual that most teams already accept, and it leaves
+the total spend and every guardrail unchanged. At one week in ten, it costs about one point of annual revenue, a number
+a marketing team can approve.
 
-![Weekly spend on the hidden gem channel (median across the $20$ re-runs), by policy, in the harder regime, all eight policies on the canonical palette. The dashed line is the computed oracle gem spend of $161$ per week, just over a quarter of the budget. Greedy never funds the gem and stays trapped at zero all year; the aimed and aggressive explorers discover it within a few weeks and reallocate past the oracle level, capped matched Thompson climbs more slowly, and undirected eps-greedy only stumbles onto it late.](figures/gem_spend.png){#fig-trap width=72%}
+The left panel of @fig-schedule supports these sizes, and it needs only the model's own posterior. For each candidate
+slice size, a team can score the best move at that size by how much the plausible curves of the posterior disagree about
+it, price the same move at the posterior mean, and then find the size where the information curve starts to flatten
+while the cost curve still bends upward. On our posterior after one quarter, a $10\%$ slice captured about a sixth of
+the available information for about $1.3\%$ of that week's revenue, while a $25\%$ slice captured about three quarters
+of it for about $14\%$ of that week's revenue. One such week in ten is close to the $1.2\%$ annual cost that directed
+exploration ran up, and a team can run this sweep on its own fitted model before the quarter starts.
 
-Now the revenue ledger runs the other way. @fig-earn shows cumulative revenue as a share of what a perfectly informed allocation would earn. Across the $20$ re-runs greedy gave up about a third of achievable revenue at the median ($34\%$), not as a measurement cost but as pure, uncorrected misallocation, and it never once funded the gem ($0$ of $20$ runs). Every policy that keeps probing the dark channel recovers most of that gap: directed exploration gave up only $4.0\%$, annealed directed $3.4\%$, aggressive Thompson $3.5\%$, and optimistic UCB $3.9\%$, all finding and funding the gem in almost every run. Even the constant rotation gave up only $11.0\%$: it cannot help but visit the gem on its schedule, at the price of ignoring revenue everywhere else all year. The one capped explorer that lags is matched Thompson: because it moves only one small slice about one week in ten and aims that slice at revenue rather than at the unknown channel, it is slow to discover the gem and still gave up $14.2\%$ at the median, funding it in $15$ of $20$ runs. The undirected random explorer is the instructive case at the other extreme: it stumbles onto the gem in only $10$ of the $20$ runs, so at the median it is still stuck near greedy (about $33\%$ given up). That is the aimed-versus-unaimed point in its sharpest form: moving budget at random is not enough, and neither is aiming a slow capped move at revenue; the move has to be aimed at what the model does not know, or made often enough to cover it by force. Where the earlier regime made exploration a small cost, this one makes it a large gain: aimed exploration does not just sharpen the answer, it earns the revenue greedy leaves on the table.
+Two free checks tell a team when to change the settings. If the uncertainty intervals of the saturation estimates no
+longer shrink from quarter to quarter, the loop has stopped learning, and the settings should go up. If instead the
+recommended split changes materially at every re-fit, the loop already gets variation for free, and the settings can
+come down. The risk itself should be limited directly instead of through the settings: cap the slice per channel, hold
+the total constant, and keep the guardrails the planners already use, so that a bad exploration week stays small.
 
-![Cumulative revenue as a percentage of the perfectly informed allocation, week by week (median across the $20$ re-runs), in the harder regime, all eight policies. Greedy (and undirected eps-greedy) plateau near $66\%$ because they never reliably fund the gem; the aimed and aggressive explorers climb toward the frontier as they discover the channel, with capped matched Thompson lagging behind.](figures/earn_curve.png){#fig-earn width=72%}
+Deliberate variation has one more benefit that these figures do not show. Each exploratory move is random, with its
+probability recorded, so each one is a small randomized experiment. A log of such moves can therefore answer causal
+questions that a greedy history cannot, as we describe in the [appendix on reusing the exploration log](#app-log).
 
-In dollars, on the same illustrative \$50 million advertiser, the sign flip is the whole point. In the easy regime, directed exploration cost about \$178k a year over greedy. In this regime it *earns* about \$14.9 million a year over greedy at the median, with annealed directed (\$15.2M), aggressive Thompson (\$15.2M) and optimistic UCB (\$15.0M) all recovering essentially the same, because greedy leaves that much on the table by never testing a channel it has prejudged. Capped matched Thompson earns less, about \$9.8 million, precisely because its slow revenue-aimed slice takes longer to find the gem; even the blind rotation earns about \$11.5 million, though only by forfeiting revenue everywhere else. The undirected random explorer earns only about \$1.1 million, because half the time it never finds the gem at all. Same six channels, same loop, same small capped moves; opposite sign on the bottom line (@fig-dollars-hard). These are medians across the same $20$ re-runs, not a single lucky draw: directed and optimistic UCB beat greedy in $19$ of $20$ runs, annealed directed and aggressive Thompson in all $20$, and even capped matched Thompson in $17$, while greedy funds the gem in none. The direction does not depend on the draw: greedy cannot earn what it refuses to measure, so any starting model that is confidently wrong about a channel greedy will not fund produces the same sign.
+## A Misjudged Channel
 
-![What each policy earns over greedy in the harder regime, on the \$50M anchor, as $20$-seed medians, all seven non-greedy policies: the aimed and aggressive explorers (directed, annealed directed, aggressive Thompson, optimistic UCB) each recover about \$15M a year, the constant rotation about \$11.5M (by brute-force coverage at a steep cost of its own), capped matched Thompson about \$10M, and the unaimed random explorer only about \$1M because it often never finds the gem.](figures/dollars_bar.png){#fig-dollars-hard width=66%}
+So far, the model's starting beliefs were roughly right and the simulated market never changed. In this regime a
+revenue-maximizing budget is already close to optimal, so exploration is a small cost paid for sharper estimates. A
+skeptical marketer will point out, however, that a learning loop should also find *more* revenue, not only improve the
+estimates, so we ran the same simulation in a regime where the model starts out wrong.
 
-The honest caveat is the magnitude, not the direction. We chose a single, large, fully misjudged channel to make the mechanism unmissable, so the size of the gap, a third of revenue, is specific to how wrong we made the starting model. The direction is general: whenever the model is materially wrong about a channel a revenue-maximizing budget will not probe, that error persists exactly because greedy never gathers the data that would fix it, and a little exploration converts the error into recovered revenue. The two regimes together are the complete answer to the CMO's question. When the model is already good and the market is stable, greedy is near-optimal and exploration is cheap insurance. When the model is wrong, or the market moves so that yesterday's fit is wrong, exploration is how you find the money greedy cannot see. You do not get to know in advance which regime you are in, which is the real argument for keeping a little exploration on at all times.
+We changed the simulated market in one way: one of the six channels, the one the loop otherwise leaves unfunded, is in
+truth the most efficient channel in the mix. It saturates late and has a high return, and a perfectly informed budget
+gives it just over a quarter of the total spend. We call this channel the **hidden gem**.
 
-### When the market moves, not just the model
+The model, however, starts convinced that the channel is weak and expensive and, because the team has barely funded it,
+very unsure about it. Everything else is unchanged: the closed loop, the budget, the noise, and the other channels. This
+is the common situation of a channel that a team underrates and therefore never tests, and field experiments have
+repeatedly found confident model-based estimates of a channel's return to be badly off (Blake et al. 2015).
 
-The gem regime asks what happens when the model *starts* wrong. The other way a greedy loop gets trapped is when the model starts right and the *market* moves underneath it. To test that we kept everything the same but made the hidden gem's true strength non-stationary: a modest channel for the first half of the year, then, at a mid-year shock, its true payoff surges. This is the one non-static market in the paper, and it is the direct answer to the drift worry raised in the introduction.
+@fig-trap tracks the weekly spend on the hidden gem. The greedy loop puts the money where the model sees the highest
+return, and the model does not see the gem, so greedy keeps its spend near zero all year. Nothing corrects the mistake,
+because greedy only collects data on the channels it already funds, and more data of the same kind does not help.
 
-@fig-shock reads cumulative revenue as a share of the *moving* oracle, median across $20$ re-runs, with the shock at week $26$. It has three acts. Early on, before the gem is worth much, greedy is slightly ahead: the explorers are paying the small cost of probing a channel that has not paid off yet. Around mid-year the modest gem's carryover has built and the explorers who found it pull level. Then the shock hits and the oracle jumps, because the best possible allocation now pours budget into the surging gem. Greedy never funded the gem, so it cannot capture the surge and cannot even see that anything changed; its share of the new, higher oracle collapses and stays down. The explorers are already on the channel: they dip briefly as the oracle jumps faster than they can reallocate, then recover and climb back toward the frontier.
+Every exploring policy, in contrast, eventually moves a slice of budget onto the gem, observes its true return, and
+reallocates toward it. The aimed explorers, directed and annealed exploration among them, point their moves at the
+channel the model is least sure about, so they find the gem fastest. Aggressive Thompson finds it as quickly, because it
+re-plans the whole budget every week and its moves cover all channels.
 
-The dollars carry the gem regime's sign, with one twist worth naming. Over the full year greedy gave up about $37\%$ of the moving oracle and captured the surge in $0$ of $20$ runs. Every probing policy beat it, but here the fastest reallocators lead rather than the uncertainty-aimed one: aggressive Thompson earned about \$14.8 million a year over greedy ($20$ of $20$ runs) and optimistic UCB about \$14.8 million ($19$ of $20$), matched Thompson \$14.0 million ($18$ of $20$), directed exploration \$12.3 million ($19$ of $20$), and annealed directed \$11.7 million ($20$ of $20$). The reason the revenue-chasers edge directed here, unlike in the static gem regime, is that a sudden surge rewards pouring budget onto the gem the instant it is found, which is exactly what the aggressive and revenue-aimed rules do; directed, still splitting its attention toward whatever else the model is unsure about, reallocates a step more slowly. The undirected random explorer recovered a moderate \$6.5 million ($16$ of $20$), better than in the slow gem regime but still the weakest of the probing policies, because it finds the surge only about half the time. The lesson is the one the gem regime already made, now with the mistake coming from the world rather than the prior: when the thing greedy refuses to measure becomes valuable, only a loop that keeps probing can follow it.
+![Weekly spend on the hidden gem (median across the $20$ re-runs) for all eight policies. The dashed line is the oracle
+spend on the gem, $161$ per week, just over a quarter of the budget. Greedy never funds the gem and stays at zero all
+year. The aimed and aggressive explorers find it within a few weeks and reallocate past the oracle level. Capped matched
+Thompson climbs more slowly, and eps-greedy finds it only late.](figures/gem_spend.png){#fig-trap width=72%}
 
-![Cumulative revenue as a share of the moving oracle, week by week, median across the $20$ re-runs with the mid-year shock at week $26$ marked, all eight policies on the canonical palette. Before the shock the policies are near-tied; after it the oracle jumps, greedy and undirected eps-greedy cannot capture a surge on a channel they never fund and their share collapses, while the explorers that already hold the gem recover toward the frontier.](figures/shock_trajectory.png){#fig-shock width=82%}
+@fig-earn turns to revenue and shows the cumulative revenue as a share of what a perfectly informed allocation would
+earn. Across the $20$ re-runs, greedy gave up about a third of achievable revenue at the median ($34\%$). This loss
+comes from a misallocation that the loop never corrects, and greedy never once funded the gem ($0$ of $20$ runs).
 
-## When does exploration pay? A boundary-condition sweep
+Every policy that keeps probing the unfunded channel recovers most of that gap, at different speeds, while the random
+explorer probes it too rarely to recover it:
 
-The two regimes above are chosen extremes: a calm, roughly-right market where exploration is cheap insurance, and a badly-misjudged or shifting one where it recovers a third of revenue. A fair reader will ask where the line between them actually falls. To map it we ran a separate sweep, deliberately narrower in roster (the six policies that were cheap to run at scale: greedy, directed, eps-greedy, aggressive Thompson, optimistic UCB, and the spread floor) but wider in *worlds*: smooth single-channel drift at two re-fit cadences and two starvation depths, an abrupt change-point on an abandoned channel, and a twelve-channel market with a weak drifting tail. Every configuration is $20$ seeds. These are different simulated worlds from the three above, with their own oracle scales, so read them as a map of *when* exploration wins, not as dollar figures comparable to the fleet.[^sweep-provenance]
+- **Random shifts:** the random explorer found the gem in only $10$ of the $20$ runs, so at the median it stays close to
+  greedy (about $33\%$ given up).
+- **Aimed and aggressive explorers:** directed exploration gave up only $4.0\%$, annealed directed $3.4\%$, aggressive
+  Thompson $3.5\%$, and optimistic UCB $3.9\%$. All of them find and fund the gem in almost every run.
+- **Matched Thompson:** gave up $14.2\%$ at the median and funded the gem in $15$ of $20$ runs. It moves only one small
+  slice about one week in ten and aims it at revenue instead of at the unknown channel, so it finds the gem slowly.
+- **Constant rotation:** gave up only $11.0\%$. Its schedule visits the gem by design, at the cost of ignoring revenue
+  everywhere else all year.
 
-[^sweep-provenance]: The boundary-condition sweeps are a separate exploratory campaign with their own worlds and scales; their code and raw outputs are archived on the branch of pull request 20 in this repository and are not part of the repository's packaged reproduction pipeline, which covers every other number in this paper.
+Random moves are therefore not enough, and neither is a slow capped move aimed at revenue: a move has to aim at what the
+model does not know, or be frequent enough to cover all channels. In the stationary market, exploration was a small
+cost. In this regime it is a large gain, because aimed exploration earns the revenue that greedy leaves unused.
 
-The mechanism that organizes the whole map is **endogenous blindness**. A policy only learns about channels it funds; if greedy puts near-zero budget on a channel it collects near-zero data there, so its next re-fit never changes its mind. Exploration can only help when it buys observations greedy would never collect *and* the loop is still allowed to turn them into a better allocation. That gives two necessary conditions, and violating either kills the win: greedy must be blind (a change on a channel it already funds, it tracks on its own), and the loop must be live (freeze the fit and the samples exploration pays for are never used).
+![Cumulative revenue as a percentage of the perfectly informed allocation, week by week (median across the $20$
+re-runs), for all eight policies in the hidden-gem regime. Greedy and eps-greedy level off near $66\%$ because they do
+not reliably fund the gem. The aimed and aggressive explorers climb toward the oracle as they find the channel, and
+capped matched Thompson follows more slowly.](figures/earn_curve.png){#fig-earn width=72%}
 
-Smooth drift is a knife-edge rather than a rout (@tbl-drift). Only when the drifting channel is deeply starved *and* the loop keeps re-fitting quarterly does an explorer win outright; where the channel is only mildly starved (greedy funds and tracks it) or the fit is frozen (nobody can learn), greedy wins or ties at the median.
+In dollars, for the same illustrative \$50 million advertiser, the sign of the result changes. In the stationary market,
+directed exploration cost about \$178k a year over greedy. In this regime it *earns* about \$14.9 million a year over
+greedy at the median, and the other aimed and aggressive explorers recover about the same: annealed directed (\$15.2M),
+aggressive Thompson (\$15.2M) and optimistic UCB (\$15.0M). Greedy leaves this much unused because it never tests a
+channel it has judged in advance.
+
+The other policies gain less, as @fig-dollars-hard shows. The random explorer earns only about \$1.1 million, because in
+half of the runs it never finds the gem. Matched Thompson earns less, about \$9.8 million, because its slow slice aimed
+at revenue takes longer to find the gem. Constant rotation earns about \$11.5 million, but only by giving up revenue
+everywhere else.
+
+These are medians across the same $20$ re-runs, and the pattern holds run by run: directed and optimistic UCB beat
+greedy in $19$ of $20$ runs, annealed directed and aggressive Thompson in all $20$, and even capped matched Thompson in
+$17$, while greedy funds the gem in none. The direction does not depend on the draw either. Greedy cannot learn about a
+channel it does not fund, so any starting model that is confidently wrong about such a channel gives the same sign.
+
+![Extra annual revenue over greedy in the hidden-gem regime for a \$50M advertiser, as medians over $20$ seeds, for the
+seven non-greedy policies. The aimed and aggressive explorers (directed, annealed directed, aggressive Thompson,
+optimistic UCB) each recover about \$15M a year. Constant rotation recovers about \$11.5M by visiting every channel, at
+a high cost of its own. Capped matched Thompson recovers about \$10M, and the random explorer only about \$1M, because
+it often never finds the gem.](figures/dollars_bar.png){#fig-dollars-hard width=66%}
+
+**Remark:** The size of this result depends on our setup, but its direction does not. We chose a single, large, fully
+misjudged channel to make the mechanism visible, so the size of the gap, a third of revenue, is specific to how wrong we
+made the starting model. The direction is general: whenever the model is materially wrong about a channel that a
+revenue-maximizing budget does not probe, the error persists because greedy never collects the data that would fix it,
+and a little exploration turns the error into recovered revenue.
+
+Together, the two regimes give the full answer. When the model is already good and the market is stable, greedy is close
+to optimal and exploration is a small cost. In contrast, when the model is wrong, or the market moves so that the
+previous fit becomes wrong, exploration is how the loop finds revenue that greedy cannot see. We cannot know in advance
+which regime we are in, which is why we keep a little exploration on at all times.
+
+### A Market Shock
+
+The hidden-gem regime asks what happens when the model *starts* wrong, but a greedy loop can also miss a change when the
+model starts right and the *market* moves. To test this, we kept everything the same but made the true strength of the
+hidden gem change over time: the gem is a modest channel for the first half of the year, and at a mid-year shock its
+true return jumps up. This is the one non-static market in the paper, and it addresses the concern about drift from the
+introduction.
+
+@fig-shock shows the cumulative revenue as a share of the *moving* oracle, median across $20$ re-runs, with the shock at
+week $26$, and the year falls into three phases. Before the gem pays off, greedy is slightly ahead, because the
+explorers pay a small cost to probe a channel that does not yet pay off. Around mid-year, the carryover of the modest
+gem has built up, and the explorers that found it catch up with greedy.
+
+After the shock, the oracle jumps, because the best allocation now moves budget into the gem. Greedy never funded the
+gem, so it cannot capture the jump and does not register that anything changed, and its share of the new, higher oracle
+drops and stays down. The explorers, which already fund the channel, dip briefly because the oracle jumps faster than
+they can reallocate, and then recover toward the oracle.
+
+In dollars, the result has the same sign as in the hidden-gem regime, with one difference. Over the full year, greedy
+gave up about $37\%$ of the moving oracle and captured the surge in $0$ of $20$ runs. Every probing policy beat it, but
+here the fastest reallocators lead, not the uncertainty-aimed policy:
+
+- **Aggressive Thompson:** earned about \$14.8 million a year over greedy ($20$ of $20$ runs).
+- **Optimistic UCB:** earned about \$14.8 million ($19$ of $20$ runs).
+- **Matched Thompson:** earned \$14.0 million ($18$ of $20$ runs).
+- **Directed exploration:** earned \$12.3 million ($19$ of $20$ runs).
+- **Annealed directed:** earned \$11.7 million ($20$ of $20$ runs).
+- **Random shifts:** the random explorer earned \$6.5 million ($16$ of $20$ runs).
+
+Unlike in the static hidden-gem regime, the revenue-aimed rules lead here, because a sudden jump rewards moving budget
+onto the gem as soon as it is found, and the aggressive and revenue-aimed rules do that. Directed exploration, in
+contrast, still spreads its attention over whatever else the model is unsure about, so it reallocates a step more
+slowly.
+
+The random explorer did better than in the static hidden-gem regime, but it stays the weakest of the probing policies,
+because it finds the surge only about half the time. Overall, the lesson is the same as in the hidden-gem regime, with
+the error coming from the market instead of the prior: when a channel that greedy does not measure becomes valuable,
+only a loop that keeps probing can follow it.
+
+![Cumulative revenue as a share of the moving oracle, week by week, for all eight policies (median across the $20$
+re-runs), with the mid-year shock at week $26$ marked. Before the shock the policies are close. After it the oracle
+jumps, and the share of greedy and eps-greedy drops because they cannot capture a jump on a channel they do not fund.
+The explorers that already fund the gem recover toward the oracle.](figures/shock_trajectory.png){#fig-shock width=82%}
+
+## Boundary Conditions
+
+The regimes above are two chosen extremes: a calm, roughly right market where exploration is a small cost, and a
+misjudged or shifting market where it recovers a third of revenue. To find where the line between them falls, we ran a
+separate sweep with fewer policies but more *worlds*, using the six policies that were cheap to run at scale: greedy,
+directed, eps-greedy, aggressive Thompson, optimistic UCB, and the spread reference.
+
+The sweep covers three kinds of worlds. In the smooth-drift worlds, one channel drifts smoothly, with two re-fit
+cadences and two starvation depths. In the change-point world, an abandoned channel changes abruptly, and the
+twelve-channel world is a market with a weak drifting tail. Every configuration has $20$ seeds. These worlds differ from
+the three above and have their own oracle scales, so they show *when* exploration wins, and their dollar figures are not
+comparable to the main runs.[^sweep-provenance]
+
+[^sweep-provenance]: The boundary-condition sweeps are a separate exploratory study with their own worlds and scales.
+    Their code and raw outputs are archived on the branch of pull request 20 in this repository. They are not part of
+    the packaged reproduction pipeline of the repository, which covers every other number in this paper.
+
+One mechanism organizes the whole map, which we call **endogenous blindness**: a policy only learns about the channels
+it funds. If greedy puts close to zero budget on a channel, it collects close to zero data there, so its next re-fit
+does not change its view of that channel. Exploration helps only when it buys observations that greedy would never
+collect *and* the loop can still turn them into a better allocation.
+
+This gives two necessary conditions. First, greedy must be blind: if the change happens on a channel that greedy already
+funds, greedy tracks it on its own. Second, the loop must be live: if the fit is frozen, the observations that
+exploration pays for are never used.
+
+In the smooth-drift worlds, exploration wins only in a narrow case (@tbl-drift): an explorer wins outright only when the
+drifting channel is deeply starved *and* the loop keeps re-fitting quarterly. When the channel is only mildly starved,
+greedy funds and tracks it, and when the fit is frozen, no policy can learn, so in both cases greedy wins or ties at the
+median.
 
 | Config (median revenue given up, % of oracle; lower better) | greedy | directed | eps-greedy | aggr. Thompson | spread |
 |:-----------------------------|:------:|:-------:|:---------:|:-------------:|:-----:|
@@ -201,9 +639,13 @@ Smooth drift is a knife-edge rather than a rout (@tbl-drift). Only when the drif
 | fit-once, deep starvation    | $14.20$| $14.24$ | $14.14$   | $15.54$       | $15.10$ |
 | fit-once, de-saturating      | $0.36$ | $0.78$  | $0.50$    | $1.28$        | $11.19$ |
 
-: Smooth-drift sweep, median revenue given up as $\%$ of that world's oracle across $20$ seeds (this is the regret defined earlier; lower is better). $^\ast$ marks the one configuration where an explorer (directed) beats greedy on median dollars ($15$ of $20$ seeds). "fit-once" freezes the model after the first fit; "q13" re-fits every $13$ weeks. Deep starvation floors the drifting channel harder early. When the fit is frozen (fit-once, deep starvation) greedy is badly blinded, giving up $14.2\%$, yet no policy can win because none can learn. {#tbl-drift}
+: Smooth-drift sweep: median revenue given up as $\%$ of the oracle of each world across $20$ seeds (the regret defined earlier, so lower is better). $^\ast$ marks the one configuration where an explorer (directed) beats greedy on median dollars ($15$ of $20$ seeds). "fit-once" freezes the model after the first fit, and "q13" re-fits every $13$ weeks. Deep starvation floors the drifting channel harder early. With a frozen fit and deep starvation, greedy is badly blinded and gives up $14.2\%$, but no policy can win because none can learn. {#tbl-drift}
 
-The clean win needs the change to land where greedy is not looking while it can still learn, which is exactly a change-point (@tbl-cp). We make the drifting channel start as the genuinely weakest arm, so greedy abandons it, then jump it abruptly to the strongest mid-year. Aggressive Thompson beats greedy in $17$ of $20$ seeds under weekly re-fit and, tellingly, by *more* under the realistic quarterly cadence ($15$ of $20$), so the win is not a weekly-only artifact.
+A clear win therefore needs the change to happen where greedy is not looking, while the loop can still learn. A
+change-point world does this (@tbl-cp): the drifting channel starts as the weakest arm, so greedy abandons it, and then
+jumps abruptly to the strongest arm mid-year. Aggressive Thompson beats greedy in $17$ of $20$ seeds with weekly
+re-fits, and under the more realistic quarterly cadence it beats greedy by *more* ($15$ of $20$), so the win does not
+depend on weekly re-fits.
 
 | Change-point config | policy | revenue given up $\%$ | wins / $20$ |
 |:------------|:------------------|:-----:|:-----:|
@@ -216,115 +658,379 @@ The clean win needs the change to land where greedy is not looking while it can 
 |             | directed            | $27.0$ | $12$ |
 |             | optimistic UCB      | $29.6$ | $6$  |
 
-: Change-point sweep, $20$ seeds. Aggressive Thompson is the clear winner in both cadences. Optimistic UCB loses here: with a low half-saturation on the drifting channel it tilts budget the wrong way. {#tbl-cp}
+: Change-point sweep, $20$ seeds. Aggressive Thompson is the clear winner in both cadences. Optimistic UCB loses here, because with a low half-saturation on the drifting channel it tilts the budget the wrong way. {#tbl-cp}
 
-Two negative results bracket the win and sharpen the claim. Freezing the fit blinds every policy equally, so no one wins even when greedy is starved (@tbl-drift, fit-once row). And blindness alone is not sufficient: in the twelve-channel market greedy goes fully blind on the weak tail, yet only optimistic UCB captures it (beating greedy in $19$ of $20$ seeds), while the uncertainty-aimed explorers this paper centers on lose, because with many channels a move aimed at raw uncertainty is spread too thin to land on the one that matters. That is the setting UCB's optimism is built for, and the reason the appendix on Thompson sampling and UCB points here. The practical reading of the whole map: keep a little exploration on at all times, aim it, and match its aggressiveness to how fast you think the world moves, because the right rate is regime-matched, not maximal.
+Two negative results mark the limits of this win. First, freezing the fit blinds every policy equally, so no policy wins
+even when greedy starves the channel (@tbl-drift, fit-once row). Second, blindness alone is not enough: in the
+twelve-channel market, greedy is fully blind on the weak tail, but only optimistic UCB captures it, beating greedy in
+$19$ of $20$ seeds. The uncertainty-aimed explorers lose there, because with many channels a move aimed at raw
+uncertainty is spread too thin to land on the channel that matters. This is the setting that the optimism of UCB fits,
+which is why the [appendix on Thompson sampling and UCB](#app-thompson) points here.
 
-## Takeaways and next steps
+In practice, the whole map says to keep a little exploration on at all times, to aim it, and to match how aggressive it
+is to how fast the market moves. The right exploration rate depends on the regime, and more exploration is not always
+better.
 
-Three things carry over from this study. First, budget optimization and measurement pull in opposite directions. Marketers like to say that you cannot optimize what you cannot measure[^quote]; this study shows the reverse is also true: a budget that maximizes this quarter's return produces data that cannot defend next quarter's recommendation. Second, the warning sign is easy to check on any live MMM: if the uncertainty ranges on your saturation estimates are no longer shrinking as data accumulates, the loop is starving the model. Third, the remedy is affordable: moving a small slice of spend about one week in ten kept the model learning for about one percent of annual revenue, and aiming those moves at what the model is most unsure about bought about half as much again at the median, though with a wide run-to-run spread. These magnitudes are medians across $20$ re-runs of the simulated year that vary the market noise, the policies' random choices, and the model fitting: directed exploration finished sharper than the matched random explorer in $18$ of $20$ runs and sharper than the revenue-aimed matched Thompson in $18$ of $20$; across the seven active policies the directed family, fixed or annealed, ended sharpest in $14$ of $20$ runs, and the greedy loop ended blurriest of all seven in $8$. The two-year fit and the mechanism figures describe the featured single run; the policy comparisons show all twenty. What one market cannot show is sensitivity to the world's shape: the ordering comes from the structure of the optimize-then-refit loop itself, but the specific magnitudes belong to this simulated market.
+## Conclusion
 
-[^quote]: The maxim is usually credited to Peter Drucker, although there is no record of him saying it. The idea goes back to Lord Kelvin's 1883 lecture on measurement, and W. Edwards Deming, who often gets the attribution too, in fact argued the opposite, calling it ["a costly myth"](https://deming.org/myth-if-you-cant-measure-it-you-cant-manage-it/).
+### Key Findings
 
-Notice that every warning sign in this study lives in the model's uncertainty, not in its best guess. A model that reports each curve as a single number would have looked equally confident all year while quietly staying wrong; it is the width of the uncertainty bands, and whether that width still shrinks, that tells you whether the model is learning, which channels are solid ground and which are guesswork, and where the next dollar of exploration would teach the most. Collapsing the model to its mean throws that information away. This is why we work with Bayesian models, which carry their uncertainty with them, rather than with point estimates alone.
+We draw five general lessons from this study:
 
-It is also worth keeping the goal in order: the model is not the deliverable, better budget decisions are. Our results make that concrete: the optimizer built on a loose two-year fit already captured $94.5\%$ of the achievable revenue, and every plan-following policy allocated within $5\%$ of the best split in every week of every re-run of the stationary market (in the harder regimes the split is exactly what greedy gets wrong, which is the point of those sections). A first MMM does not have to be perfect to pay for itself. It has to be good enough to enter the planning cycle and start moving the budget, because a model that is part of the loop, fed deliberate variation and the occasional experiment, improves every quarter, while a model held back until it is perfect never learns anything at all.
+- **Conflict between optimization and measurement:** marketers like to say that you cannot optimize what you cannot
+  measure[^quote]. Our results show that the reverse also holds: a budget that maximizes this quarter's return produces
+  data that cannot defend next quarter's recommendation.
+- **An early warning sign:** on any live MMM, if the uncertainty ranges of the saturation estimates no longer shrink as
+  data accumulate, the loop is starving the model.
+- **An affordable remedy:** moving a small slice of spend about one week in ten kept the model learning for about one
+  percent of annual revenue. Aiming those moves at what the model is most unsure about bought about half as much
+  learning again at the median, though with a wide spread from run to run.
+- **Uncertainty as the signal:** every warning sign in this study is in the uncertainty of the model, not in its best
+  guess, so a model that reports each curve as a single number would have looked equally confident all year while
+  staying wrong. The width of the uncertainty bands, and whether it still shrinks, tells us whether the model is
+  learning, which channels are well measured, and where the next dollar of exploration would teach the most. Bayesian
+  models keep this information, which is why we use them instead of point estimates alone.
+- **Decisions as the goal:** the deliverable is a better budget decision, and the model is a means to it. The optimizer
+  built on the loose two-year fit already captured $94.5\%$ of the achievable revenue, and every plan-following policy
+  allocated within $5\%$ of the best split in every week of every re-run of the stationary market (in the harder
+  regimes, the split is what greedy gets wrong). A first MMM therefore only has to be good enough to enter the planning
+  cycle. Inside the loop, with deliberate variation and occasional experiments, it improves every quarter, while a model
+  held back until it is perfect never learns.
 
-Two limitations are worth naming. The first is that most of our simulated markets are static: outside the market-shock case, the true curves never move, so every week of data keeps its full value forever. Real channels drift, as creative wears out, auctions shift, and competitors react, and that changes the arithmetic in a way this study does not capture. But note the direction of the change: drift makes the case for deliberate variation stronger, not weaker, because a curve that moves can never be learned once and filed away; it has to be tracked, and tracking needs a steady diet of informative data. What drift does limit is how much any single week of history can tell you, which makes spending your freshest weeks on uninformative steady budgets more costly, not less. One honest flag on the other side of the ledger: under fast drift the arithmetic can flip outright, toward re-fitting more often and exploring less, because information about a moving curve depreciates, the regime the non-stationary bandit literature is built for (Garivier & Moulines 2011; Besbes et al. 2014), and a mostly-static study cannot say which regime a given market is in. The market-shock case above is a first step into a moving market, in the form of a single mid-year jump; extending to continuously time-varying curves is the follow-up work we are doing next (time-varying-coefficient MMMs, as in Ng et al. 2021, are the natural model side of it).
+[^quote]: The maxim is usually credited to Peter Drucker, although there is no record of him saying it. The idea goes
+    back to Lord Kelvin's 1883 lecture on measurement, and W. Edwards Deming, who often gets the attribution too, in
+    fact argued the opposite, calling it ["a costly
+    myth"](https://deming.org/myth-if-you-cant-measure-it-you-cant-manage-it/).
 
-The second is pace: the gaps between the policies in @fig-policies take a full year of weekly re-fits to develop. Read that as the measurement window, not the payback period. The budget split itself is solid within a couple of months, every deliberate budget move starts paying information from the week it runs, and directed exploration pulls ahead of random shifts within the first few months. The year is what it takes to see the full gap between designs, not what it takes to get value from one.
+These magnitudes are medians across $20$ re-runs of the simulated year that vary the market noise, the random choices of
+the policies, and the model fitting. Run by run, directed exploration finished sharper than the matched random explorer
+in $18$ of $20$ runs and sharper than the revenue-aimed matched Thompson in $18$ of $20$. Across the seven active
+policies, the directed family, fixed or annealed, ended sharpest in $14$ of $20$ runs, and the greedy loop ended
+blurriest of all seven in $8$.
 
-The natural next step is to combine budget exploration with lift tests. A geo holdout or conversion lift experiment (Vaver & Koehler 2011; Gordon et al. 2019) probes a channel at a spend level history never visited, which is precisely the information the trap withholds, and PyMC-Marketing supports [calibrating saturation curves directly with lift test results](https://www.pymc-marketing.io/en/stable/notebooks/mmm/mmm_lift_test.html); Zhang et al. (2024) describe the same calibration through ROAS priors. Exploration keeps the everyday data informative; lift tests anchor the points that matter most. PyMC Labs develops PyMC-Marketing and works with marketing teams on exactly this kind of measurement design.
+The two-year fit and the mechanism figures describe one featured run, while the policy comparisons use all twenty. One
+simulated market, however, cannot show how the results depend on the shape of the world. The ordering comes from the
+structure of the optimize-then-refit loop itself, but the specific magnitudes belong to this simulated market.
 
-### What the simulated loop is allowed to know
+### Limitations
 
-A study that grades itself against an answer key has to keep the answer key out of the decisions, so it is worth stating exactly where the line falls. Every policy here sees two things and no more: the posterior of the model re-fit on the weeks it has actually logged, and the plan the optimizer derives from that posterior. The exploration gate, the choice of donor and recipient channel, the choice of slice size, and aggressive Thompson's whole-budget re-plans are all computed from posterior draws alone (the directed score also divides by the observation-noise scale, which the model treats as known, so the policy knows exactly what the model knows). The scores rate each candidate at its raw weekly spend; the market responds to carryover-smoothed spend, so a one-week move is worth somewhat less than its score suggests, equally for every policy. The true curves enter in exactly two places, neither of them a decision: they generate the revenue the loop observes each week, and they define the oracle that every policy's revenue given up is measured against. The step sizes and cadence were fixed in advance, as described above, and never adjusted against an outcome.
+We see three limitations:
 
-Three idealizations do make the simulated world friendlier than a real one, and they apply to greedy and the explorers alike. The loop observes a noisy per-channel contribution each week rather than one aggregate revenue line, so the attribution problem a real MMM faces is set aside; the two-year aggregate fit at the start of the paper is the realistic case, and it is where the $94.5\%$ and $5.5\%$ figures come from. The observation noise and the carryover rate are treated as known rather than estimated, and the fitted model has the same functional form as the market, so every failure in the loop is a failure to identify the curves and never a failure to specify them. And the starting model's degree of wrongness is set by construction: a fixed offset from the truth in the stationary world, and a deliberately confident, wrong belief about one channel in the hidden-gem world. That construction is what makes the trap visible, and it is also why the size of the gem result belongs to the trap we built, as the caveat there says.
+- **Mostly static markets:** outside the market-shock case, the true curves never move, so every week of data keeps its
+  full value. Real channels drift, however, and this changes the trade-off in a way this study does not capture. Drift
+  makes the case for deliberate variation stronger, because a moving curve has to be tracked, and tracking needs a
+  steady supply of informative data. Drift also limits how much any single week of history can tell us, so spending the
+  most recent weeks on uninformative steady budgets costs more.
+- **Fast drift:** under fast drift the trade-off can reverse, toward re-fitting more often and exploring less, because
+  information about a moving curve loses value over time. This is the setting of the non-stationary bandit literature
+  (Garivier & Moulines 2011; Besbes et al. 2014), and a mostly static study cannot say which setting a given market is
+  in.
+- **Pace:** the gaps between the policies in @fig-policies take a full year of weekly re-fits to develop, but this year
+  is the measurement window, not the payback period. The budget split is stable within a couple of months, each
+  deliberate budget move adds information from the week it runs, and directed exploration pulls ahead of random shifts
+  within the first quarter.
+
+### Next Steps
+
+We see two natural next steps. The first is to move from a single shock to time-varying curves. The market-shock case is
+a first step into a moving market, in the form of a single mid-year jump, and extending the study to continuously
+time-varying curves is the follow-up work we are doing next. On the model side, time-varying-coefficient MMMs,
+as in Ng et al. 2021, are the natural choice.
+
+The second is to combine budget exploration with lift tests. A geo holdout or conversion lift experiment
+(Vaver & Koehler 2011; Gordon et al. 2019) probes a channel at a spend level that the history never visited, which is
+the information the greedy loop does not collect. PyMC-Marketing supports [calibrating saturation curves directly with
+lift test results](https://www.pymc-marketing.io/en/stable/notebooks/mmm/mmm_lift_test.html), and Zhang et al. (2024)
+describe the same calibration through ROAS priors. Exploration keeps the everyday data informative, and lift tests
+anchor the points that matter most.
+
+PyMC Labs develops PyMC-Marketing and works with marketing teams on this kind of measurement design.
+
+### What the Policies Know
+
+A study that compares policies against the truth has to keep the truth out of their decisions, so every policy sees two
+things only: the posterior of the model, re-fit on the weeks it has logged, and the plan that the optimizer derives from
+that posterior. The exploration gate, the choice of donor and recipient channel, the choice of slice size, and the
+whole-budget re-plans of aggressive Thompson all come from posterior draws alone. The directed score also divides by the
+scale of the observation noise, which the model treats as known, so the policy knows what the model knows. The scores
+rate each candidate at its raw weekly spend, and because the market responds to spend smoothed by carryover, a one-week
+move is worth somewhat less than its score suggests, equally for every policy.
+
+The true curves enter in two places, neither of them a decision: they generate the revenue that the loop observes each
+week, and they define the oracle against which we measure the revenue every policy gives up. We fixed the step sizes and
+the cadence in advance, as described in the *Choosing the Settings* section, and never adjusted them against an outcome.
+
+Three simplifications make the simulated world easier than a real one, and they apply to greedy and the explorers alike:
+
+- **Per-channel observations:** the loop observes a noisy contribution per channel each week instead of one aggregate
+  revenue line, so we set aside the attribution problem of a real MMM. The two-year aggregate fit at the start of the
+  paper is the realistic case, and the $94.5\%$ and $5.5\%$ figures come from it.
+- **Known noise and carryover:** the observation noise and the carryover rate are known instead of estimated, and the
+  fitted model has the same functional form as the market. Every failure in the loop is then a failure to identify the
+  curves, never a failure to specify them.
+- **Constructed starting error:** we set how wrong the starting model is. In the stationary world it has a fixed offset
+  from the truth, and in the hidden-gem world it has a confident, wrong belief about one channel. This construction
+  makes the failure of greedy visible, and it is why the size of the hidden-gem result depends on our setup, as the
+  remark in the *A Misjudged Channel* section says.
 
 ### Reproducibility
 
-Every fleet-derived number and figure in this paper comes from one committed dataset and one command. The replication fleet is $20$ seeds times $8$ policies times $3$ worlds (stationary, hidden gem, market shock), run through the packaged closed loop with a full Bayesian re-fit every week at reduced sampler settings (nutpie NUTS, $4$ chains, $200$ tuning steps and $200$ draws per re-fit); each policy's refit stream is seeded as $1000(k+1) + 100000s$ for policy index $k$ and seed $s$, with observation-noise and exploration streams at $53 + 1000s$ and $65 + 1000s$. The raw per-seed records ship in `data/fleet/` of the [mmm-loop repository](https://github.com/pymc-labs/mmm-loop), `pixi run report` reduces them to `data/fleet/fleet_numbers.json` and regenerates every figure in this paper, and the repository's test suite recomputes that reduction and re-checks the numbers quoted in this text on every run. The two-year fit's numbers are frozen the same way in `data/bau_numbers.json` (`pixi run bau`). Two companion notebooks, `adaptive_budget_simulation.ipynb` and `harder_regimes.ipynb`, walk through the mechanism with the same package. Because MCMC trajectories are floating-point sensitive to platform, re-running the fleet reproduces the qualitative results but not bit-exact records; the committed artifacts are the record.
+All the code and data that reproduce this paper are available at <https://github.com/pymc-labs/mmm-loop>, and every
+fleet-derived number and figure in it comes from one committed dataset and one command. The replication fleet is $20$
+seeds times $8$ policies times $3$ worlds (stationary, hidden gem, market shock). We ran it through the packaged closed
+loop with a full Bayesian re-fit every week at reduced sampler settings (nutpie NUTS, $4$ chains, $200$ tuning steps and
+$200$ draws per re-fit). The refit stream of each policy is seeded as $1000(k+1) + 100000s$ for policy index $k$ and
+seed $s$, and the observation-noise and exploration streams use $53 + 1000s$ and $65 + 1000s$.
 
-Three measurement conventions apply throughout. Every dollar difference versus greedy, the stationary \$178k premium included, is a paired per-seed median: within a seed all eight policies share the market-noise stream (and policies with the same randomization pattern share their exploration weeks), so "N of 20 runs" counts are paired comparisons on common random numbers, not independent replications. The oracle is the globally optimal constant split under the true curves, certified against the S-curve basin structure of the allocator. And the fleet's uncertainty widths are equal-tailed $94\%$ intervals of the posterior half-saturation draws, normalized by the exact closed-form prior width; the two-year-fit section's widths are $94\%$ highest-density intervals, the convention of its plotting stack.
+The raw per-seed records ship in `data/fleet/` of that repository, and `pixi run report` reduces them to
+`data/fleet/fleet_numbers.json` and regenerates every figure in this paper. The test suite of the repository recomputes
+that reduction and checks the numbers quoted in this text on every run. The numbers of the two-year fit are frozen the
+same way in `data/bau_numbers.json` (`pixi run bau`).
 
-### Which policy, when
+Two companion notebooks, `adaptive_budget_simulation.ipynb` and `harder_regimes.ipynb`, walk through the mechanism with
+the same package. MCMC trajectories are sensitive to floating-point differences across platforms, so re-running the
+fleet reproduces the qualitative results but not bit-exact records. The committed artifacts are the record.
 
-No single policy wins everywhere, and the reason is the whole paper in miniature: the best move depends on whether your risk is a *wrong model*, a *moving market*, or neither. @tbl-guide condenses our results into a starting recommendation. The short version for most teams: run directed exploration as the default, because it buys the most trustworthy answer per dollar conceded and is never far from the best earner; escalate to a faster reallocator (aggressive Thompson or optimistic UCB) only if you have reason to expect abrupt shifts or a crowded channel roster; and never rely on greedy alone, not because it earns badly (in a calm, well-understood market it is nearly free) but because it cannot tell you when you have left that market.
+Three measurement conventions apply throughout:
+
+- **Paired comparisons:** every dollar difference against greedy, including the stationary \$178k premium, is a paired
+  per-seed median. Within a seed, all eight policies share the market-noise stream, and policies with the same
+  randomization pattern share their exploration weeks. As a result, "N of 20 runs" counts are paired comparisons on
+  common random numbers, not independent replications.
+- **Oracle:** the oracle is the globally optimal constant split under the true curves, checked against the S-curve basin
+  structure of the allocator.
+- **Uncertainty widths:** the uncertainty widths of the fleet are equal-tailed $94\%$ intervals of the posterior
+  half-saturation draws, normalized by the exact closed-form prior width. The widths in the *Two Years of Data* section
+  are $94\%$ highest-density intervals, the convention of its plotting stack.
+
+### Choosing a Policy
+
+No single policy wins everywhere, and the best choice depends on whether the main risk is a *wrong model*, a *moving
+market*, or neither. @tbl-guide turns our results into a starting recommendation.
+
+For most teams, we suggest directed exploration as the default, because it buys the most reliable estimates per dollar
+given up and is never far from the best earner. A faster reallocator (aggressive Thompson or optimistic UCB) is worth
+the switch only if you expect abrupt shifts or have many channels. We do not recommend greedy alone: in a calm,
+well-understood market it earns well and is nearly free, but it cannot tell you when the market has changed.
 
 | Situation | Recommended policy | Why |
 |:--------------------------------|:------------------------|:--------------------------------------|
 | Model already trusted, market stable | greedy, with a small always-on exploration floor | Cheapest allocation, but blind to anything it does not fund, so keep a little exploration on as an early warning |
-| Need to defend the efficiency numbers behind the split | directed exploration | Most identification per point of revenue given up; sharpens exactly the next-dollar returns a CMO has to stand behind |
-| Suspect the model is wrong about an under-funded channel | directed or annealed directed | Aims the probe at what the model is least sure about, so it finds a mispriced channel fastest; recovered ~$\$15$M/yr in our gem regime |
-| Can't compute per-channel uncertainty to aim at | eps-greedy (random shifts) | Cheap insurance that still beats greedy on learning, just less efficiently than aiming |
-| Market may shift abruptly (creative fatigue, competitive shock) | aggressive Thompson / optimistic UCB | Fastest reallocators; pour budget onto a channel the instant it turns valuable, which is what a surge rewards |
-| Many channels, diffuse priors, real upside to chase | optimistic UCB | The one policy that captured the weak tail in the twelve-channel sweep; aimed uncertainty spreads too thin there |
-| Revenue paramount, learning secondary | matched Thompson | Cheapest of the explorers, but learns the least, so only when a sharp model is not the deliverable |
-| Measuring the learning ceiling | constant rotation (spread) | A benchmark for how fast the model *could* learn; never a production policy (gives up ~$17\%$ of revenue) |
+| Need to defend the efficiency numbers behind the split | directed exploration | Most identification per point of revenue given up. Sharpens the next-dollar returns that a team has to defend |
+| Suspect the model is wrong about an under-funded channel | directed or annealed directed | Aims the probe at what the model is least sure about, so it finds a mispriced channel fastest. Recovered ~$\$15$M/yr in our gem regime |
+| Can't compute per-channel uncertainty to aim at | eps-greedy (random shifts) | Low cost, and still beats greedy on learning, but less efficiently than aimed exploration |
+| Market may shift abruptly (creative fatigue, competitive shock) | aggressive Thompson / optimistic UCB | Fastest reallocators. They move budget onto a channel as soon as it becomes valuable, which is what a sudden jump rewards |
+| Many channels, diffuse priors, real upside to chase | optimistic UCB | The one policy that captured the weak tail in the twelve-channel sweep. Aimed uncertainty spreads too thin there |
+| Revenue first, learning second | matched Thompson | Cheapest of the explorers, but learns the least, so only when a sharp model is not the deliverable |
+| Measuring the learning ceiling | constant rotation (spread) | A benchmark for how fast the model *could* learn. Not a production policy (gives up ~$17\%$ of revenue) |
 
-: A starting guide, not a rule. The right choice is regime-matched: match a policy's aggressiveness to how fast you think the world moves, and keep some exploration on at all times because you cannot tell in advance which regime you are in. {#tbl-guide}
+: A starting guide, not a rule. Match how aggressive a policy is to how fast you think the market moves, and keep some exploration on at all times, because you cannot know in advance which regime you are in. {#tbl-guide}
 
-**In one paragraph.** A media mix model used in a loop is only as good as the data the loop feeds it, and a budget that maximizes this quarter's revenue starves it. The fix is cheap: move a small slice of spend about one week in ten, and aim those moves at what the model is least sure about. In a calm, roughly-right market that costs roughly a third of a revenue point a year and roughly halves the model's uncertainty, buying answers a team can defend. In a market where the model is wrong, or one that moves, the very same small budget stops being a cost and becomes the way the loop finds revenue greedy never sees, millions a year in our harder regimes. You do not get to know in advance which market you are in, which is the entire case for keeping a little aimed exploration on, always.
+A marketing mix model used in a loop is only as good as the data the loop gives it, and a budget that maximizes this
+quarter's revenue starves it of information. The fix is cheap: move a small slice of spend about one week in ten, and
+aim those moves at what the model is least sure about.
 
-## Appendix: what learning looks like on the saturation curve
+In a calm market where the model is roughly right, this costs roughly a third of a revenue point a year and roughly
+halves the model's uncertainty, which gives estimates a team can defend. In a market where the model is wrong, or one
+that moves, the same small budget is how the loop finds revenue that greedy does not see, millions a year in our harder
+regimes. We cannot know in advance which market we are in, which is why we recommend keeping a little aimed exploration
+on at all times.
 
-The mechanism at the heart of this paper is easier to see than to say. Every channel has a saturating response curve, and at any moment a policy operates the channel at one spend level on that curve. @fig-curve-probe draws the idea as a schematic: many differently-bent curves pass through a single well-observed operating point, so data collected only there cannot separate them; two probes away from the operating point prune the family down to curves that look like the truth. Exploration is the act of spending a little to move a channel's operating point toward the places that separate the look-alike curves. This is the physical meaning of "aiming the probe": not moving spend at random, but moving it toward the part of the curve the model most needs to see.
+## Appendix: Learning on the Saturation Curve
 
-![Illustrative schematic, not simulation data. Left: curves consistent with observations at a single operating point; many shapes survive. Right: two probes away from the operating point prune the family down to curves near the truth.](figures/curve_probe_schematic.png){#fig-curve-probe width=88%}
+This appendix shows the central mechanism of the paper in two figures. Every channel has a saturating response curve,
+and at any moment a policy operates the channel at one spend level on that curve. @fig-curve-probe draws the idea as a
+schematic: many curves with different bends pass through a single well-observed operating point, so data collected only
+there cannot separate them, while two probes away from the operating point rule out most of these curves and leave the
+ones close to the truth. Exploration spends a little to move the operating point of a channel toward the spend levels
+that separate these similar curves. This is what we mean by aiming a probe: we move spend toward the part of the curve
+the model most needs to see, not at random.
 
-@fig-learning-band turns that picture into real posterior output for a single channel, using an exact grid posterior over the channel's ceiling and half-saturation. On the left, the starting belief leaves the response band wide: many differently-bent curves are still plausible. On the right, three probe observations placed across the spend range collapse that band onto the true curve, cutting the mean band width by about $83\%$. Nothing about data volume drives the left panel: adding more identical weeks at one operating point would not have narrowed the band. What narrows it is *where* the new weeks are spent. That is the whole argument in one figure: the value of a week of data is set by where on the curve it lands, and a revenue-optimal budget keeps landing in the one place that teaches nothing new.
+![Illustrative schematic, not simulation data. Left: curves consistent with observations at a single operating point,
+where many shapes remain plausible. Right: two probes away from the operating point leave only curves near the
+truth.](figures/curve_probe_schematic.png){#fig-curve-probe width=88%}
 
-![What learning looks like on the curve, from an exact grid posterior (single illustrative channel). Left: the prior's $94\%$ band around the response curve is wide. Right: after three probes across the spend range, the band collapses onto the true curve, a roughly $83\%$ reduction in mean band width.](figures/learning_band_collapse.png){#fig-learning-band width=92%}
+@fig-learning-band shows the same idea with real posterior output for a single channel, using an exact grid posterior
+over the ceiling and the half-saturation of the channel. On the left, the starting belief leaves the response band wide,
+so many curves with different bends are still plausible. On the right, three probe observations placed across the spend
+range narrow the band onto the true curve and cut its mean width by about $83\%$.
 
-## Appendix: scoring what one more week of data teaches
+The amount of data does not explain the difference, because more identical weeks at one operating point would not have
+narrowed the band. What narrows it is *where* the new weeks are spent: the value of a week of data depends on where on
+the curve it lands, and a revenue-optimal budget keeps landing in the one place that adds no new information.
 
-The main text claims that a week of spend at the plan's own level teaches the model almost nothing, while the same week spent where the model's plausible curves disagree teaches the most. This appendix makes that claim precise for the technically minded reader, and @fig-informativeness maps it for the flagship channel, using the very posterior the loop was carrying after one quarter of the greedy plan. For every candidate spend level $s$, the curve scores the expected information of one more observation there, $\log(1 + \mathrm{Var}[r_1(s)]/\sigma^2)$: the posterior variance of the channel's mean response at that spend, relative to the week's noise, which for Gaussian quantities is the expected information gain of the observation (Lindley 1956; Chaloner & Verdinelli 1995; Rainforth et al. 2024). The result is stark. At the plan's own operating point the score is a few percent of its peak, because a quarter of data collected exactly there has already taught the model what it will see; one more such week is nearly worthless. The score rises steeply at the spend levels the plan never visits, where the model's plausible curves still disagree about the response, and peaks far from the operating point. The reason is that history at one spend level teaches the model the curve's height at that point, but not the curve's shape, and many different curves pass through that same point. A new observation is valuable exactly to the extent that it separates those look-alike curves, and they disagree most where the data has never been; that is the informative region, and a revenue-maximizing budget never visits it.
+![Learning on the curve, from an exact grid posterior for a single illustrative channel. Left: the $94\%$ band of the
+prior around the response curve is wide. Right: after three probes across the spend range, the band narrows onto the
+true curve, a reduction of roughly $83\%$ in mean band
+width.](figures/learning_band_collapse.png){#fig-learning-band width=92%}
 
-![How much one more week of data at each spend level would teach the model about the flagship channel's saturation, scored on the loop's own posterior after one quarter of the greedy plan. At the plan's operating point (dashed line) the score is a few percent of its peak: one more week there is nearly worthless. The teaching zone is the part of the curve the plan never visits.](figures/informativeness.png){#fig-informativeness width=52%}
+## Appendix: Information Score
 
-## Appendix: the Thompson sampling puzzle, and where UCB fits {#app-thompson}
+The main text says that a week of spend at the plan's own level teaches the model almost nothing, while a week spent
+where the plausible curves disagree teaches the most. This appendix makes this precise, and @fig-informativeness maps
+the idea for the flagship channel, using the posterior that the loop had after one quarter of the greedy plan.
 
-Readers who know the textbook recipe for earning while learning, Thompson sampling, which has a field-tested record in advertising (Schwartz et al. 2017), will expect it to win the revenue race. Before reading that race, keep the caveat from the policy list in view: the aggressive variant re-plans the entire budget every week, vastly more freedom to move than the other explorers' single occasional slice, so its results mix how well it aims with how much it is allowed to move. Given all that freedom, the textbook expectation fails outright: aggressive Thompson finished as the worst earner of all the model-guided policies, beating even the random explorer's revenue in only $1$ of $20$ runs. That same freedom does buy it sharp estimates, sharper than eps-greedy, because thrashing the whole budget moves spend all over the curves; but that is exactly the action-space confound the matched variant is built to strip out, by holding the move to one small occasional slice. The matched variant is the fair test of the idea, because it differs from the other explorers only in what it aims the very same occasional move at. It turned out to be the best earner among the exploring policies, giving up a median of about $0.17$ points of annual revenue against greedy and out-earning fixed directed exploration in $15$ of $20$ runs. But it pays for that thrift on the learning side, ending the year with wider uncertainty than directed exploration in $18$ of $20$ runs. The moral is compact: moves aimed at revenue go where they cost least, which is also where they teach least. Meanwhile directed exploration, the policy with the sharpest estimates of any usable policy, gave up only about a third of a revenue point per year against greedy at the median. One caveat applies to every ordering here: this market's starting beliefs happen to be roughly right, which is exactly the situation where playing it safe pays; the harder-regime section tests the opposite case, where the model starts wrong and exploration earns rather than costs. The deeper point survives all of it: sharper answers are bought with real sales during the learning year, and the case for directed exploration is not that it dodges that cost but that it buys more information per point of it.
+Let $s$ be a candidate spend level, let $\mathrm{Var}[r_1(s)]$ be the posterior variance of the mean response of the
+channel at that spend, and let $\sigma$ be the scale of the weekly noise. We score the expected information of one more
+observation at $s$ by $\log(1 + \mathrm{Var}[r_1(s)]/\sigma^2)$. For Gaussian quantities, this is the expected
+information gain of the observation (Lindley 1956; Chaloner & Verdinelli 1995; Rainforth et al. 2024).
 
-A last word on the other textbook name, optimistic exploration (UCB). In this calm, roughly-right market it was among the cheapest of the exploring policies, giving up about a tenth of a revenue point more than greedy, essentially tied with matched Thompson, and it did edge greedy on identification, ending sharper in $16$ of $20$ runs, but only to a median width still far above the aimed explorers (@tbl-uncert). Optimism spends its moves chasing the channels it *hopes* are strong, which is close to what greedy already does, so it earns cheaply and teaches little. UCB earns its keep in the opposite setting, a diffuse market with many channels and real upside to be optimistic about, not in a stable one where the beliefs are already close, a claim the boundary-condition sweep puts numbers on (it is the one policy that captures the tail when the market has twelve channels).
+At the operating point of the plan, the score is a few percent of its peak: a quarter of data collected at that point
+has already taught the model what it will see there, so one more such week adds almost nothing. In contrast, the score
+rises steeply at the spend levels the plan never visits, where the plausible curves still disagree about the response,
+and it peaks far from the operating point.
 
-## Appendix: reusing the exploration log {#app-log}
+The reason is that history at one spend level tells the model the height of the curve at that point but not its shape,
+and many different curves pass through that point. A new observation is valuable to the extent that it separates these
+curves, and they disagree most where there are no data. That is the informative region, and a revenue-maximizing budget
+never visits it.
 
-There is one more payoff from deliberate variation that none of the main-text charts show: the record it leaves behind. A greedy loop's history can only tell you how the one plan it ran performed. But every exploratory move here is made at random with its probability written down, which makes each one a tiny controlled experiment. That is the very ingredient that makes an A/B test trustworthy, a randomized action with a known chance of being taken, except here it accumulates for free from the exploration the loop is already doing. Stack enough of these small experiments and the log can answer a genuinely causal question, the kind no dashboard built from past spend ever can: what would a completely different budget rule have earned, without ever running it?
+![Information score of one more week of data at each spend level, for the saturation of the flagship channel, computed
+on the posterior of the loop after one quarter of the greedy plan. At the operating point of the plan (dashed line), the
+score is a few percent of its peak, so one more week there adds almost nothing. The informative spend levels are the
+ones the plan never visits.](figures/informativeness.png){#fig-informativeness width=52%}
 
-We put that to the test on the random explorer's log alone, scoring a rule the loop never ran: aim every exploratory move at the channel the data leaves dark, at the same one-week-in-ten cadence. The behavior policy is the eps-greedy arm (twenty replications of $52$ logged weeks, regenerated by `pixi run ope` with the loop logging each move's selection probability), chosen because its randomization is fully stochastic with a known propensity at every step; the directed policies' conditional picks are deterministic given the posterior, which importance weighting cannot invert, a design argument for keeping a stochastic slice running in production. There are two ways to estimate what the unrun rule would have earned (Bottou et al. 2013; Dudík et al. 2011; Li et al. 2011). The naive way, plain inverse-propensity weighting (IPS; Horvitz & Thompson 1952), keeps only the logged weeks that happen to match the new rule and reweights them. It is unbiased but wild here, because barely one week per re-run matches and $10$ of the $20$ replications contain no matching week at all, so it guessed a weekly value of $750.4 \pm 60.3$ against a true $775.2$ (the $\pm$ figures throughout this appendix are spreads, standard deviations across the twenty replications, not standard errors of the mean). The second way, the doubly robust (DR) estimator, starts from the model the loop already carries (the logged decision-time posterior mean's prediction of the rule's revenue) and uses the importance weights only to correct that prediction's error, so no week is wasted. It landed at $776.4 \pm 9.0$, about $6.7$ times steadier than IPS and off by only $0.2\%$ on the point estimate (the full comparison and its figure are in the companion notebook; the numbers are frozen in `data/ope/ope_numbers.json` and re-checked by the test suite). Two constructions of this demo are worth stating plainly. The scored quantity is the rule's one-week value over the very contexts the behavior policy logged, not what a year of actually running the rule would have compounded to. And the headline reward series aligns each logged week with that steady-state target by removing the carryover transient using the simulator's curves before adding back the week's realized noise; a production log would use the raw observed revenue instead, and the raw-log variant, computed alongside in the same file, lands within a tenth of a unit of the headline numbers ($750.5 \pm 62.6$ IPS, $776.5 \pm 9.4$ DR). The commercial meaning is that the log compounds into an asset: as it grows it answers more and more what-if budget questions, and it stays honest, widening its uncertainty exactly where the log is too thin to say.
+## Appendix: Thompson Sampling and UCB {#app-thompson}
+
+Readers who know Thompson sampling, the textbook method for earning while learning, with a field-tested record in
+advertising (Schwartz et al. 2017), will expect it to earn the most. Recall from the policy list, however, that the
+aggressive variant re-plans the entire budget every week. This gives it far more freedom to move than the single
+occasional slice of the other explorers, so its results mix how well it aims with how much it can move.
+
+With all that freedom, aggressive Thompson finished as the worst earner of the model-guided policies, and it beat the
+revenue of the random explorer in only $1$ of $20$ runs. The same freedom does give it sharp estimates, sharper than
+eps-greedy, because re-planning the whole budget every week moves spend across the curves. This is the action-space
+confound that the matched variant removes, by limiting the move to one small occasional slice.
+
+The matched variant is therefore the fair test of the idea, because it differs from the other explorers only in what it
+aims the same occasional move at. It was the best earner among the exploring policies: it gave up a median of about
+$0.17$ points of annual revenue against greedy and out-earned fixed directed exploration in $15$ of $20$ runs. However,
+it ended the year with wider uncertainty than directed exploration in $18$ of $20$ runs, because moves aimed at revenue
+go where they cost the least, which is also where they teach the least.
+
+Directed exploration, the policy with the sharpest estimates among the policies a team would run, gave up only about a
+third of a revenue point per year against greedy at the median. In this stationary market, sharper estimates cost real
+sales during the learning year. Directed exploration does not avoid that cost, but it buys more information per point of
+it.
+
+One caveat applies to every ordering here. The starting beliefs in this market happen to be roughly right, which is the
+situation where playing it safe pays. The *A Misjudged Channel* section tests the opposite case, where the model starts
+wrong and exploration earns revenue instead of costing it.
+
+Optimistic exploration (UCB), the other textbook method, behaves in a similar way in this calm market where the model is
+roughly right. It was among the cheapest exploring policies, giving up about a tenth of a revenue point more than
+greedy, about the same as matched Thompson, and it ended sharper than greedy in $16$ of $20$ runs, but with a median
+width still far above the aimed explorers (@tbl-uncert).
+
+The optimism of UCB spends its moves on the channels it *hopes* are strong, which is close to what greedy already does,
+so UCB earns at a low cost and learns little. UCB does better in the opposite setting: a diffuse market with many
+channels and real upside to be optimistic about. The *Boundary Conditions* section supports this, since UCB is the one
+policy that captures the weak tail when the market has twelve channels.
+
+## Appendix: Reusing the Exploration Log {#app-log}
+
+Deliberate variation has one more benefit: the record it leaves. The history of a greedy loop can only tell how the one
+plan it ran performed, whereas here every exploratory move is random with its probability recorded, which makes each one
+a small randomized experiment. A randomized action with a known probability is also what makes an A/B test trustworthy,
+and here these experiments accumulate at no extra cost from the exploration the loop already does.
+
+With enough of them, the log can answer a causal question that past spend alone cannot: what would a different budget
+rule have earned, without running it? We tested this on the log of the random explorer alone, scoring a rule that the
+loop never ran: aim every exploratory move at the channel the data leave unfunded, at the same cadence of one week in
+ten.
+
+The behavior policy is the eps-greedy arm ($20$ replications of $52$ logged weeks, regenerated by `pixi run ope` with
+the loop logging the selection probability of each move). We chose it because its randomization is fully stochastic,
+with a known propensity at every step. The directed policies, in contrast, make conditional picks that are deterministic
+given the posterior, which importance weighting cannot invert, and this is a design argument for keeping a stochastic
+slice in production.
+
+There are two ways to estimate what the unrun rule would have earned
+(Bottou et al. 2013; Dudík et al. 2011; Li et al. 2011). Plain inverse-propensity weighting
+(IPS; Horvitz & Thompson 1952) keeps only the logged weeks that happen to match the new rule and reweights them. It is
+unbiased but highly variable here, because barely one week per re-run matches and $10$ of the $20$ replications contain
+no matching week at all. It estimated a weekly value of $750.4 \pm 60.3$ against a true $775.2$.
+
+The doubly robust (DR) estimator instead starts from the model the loop already carries, namely the prediction of the
+rule's revenue from the logged decision-time posterior mean. It uses the importance weights only to correct the error of
+that prediction, so it uses every week. It estimated $776.4 \pm 9.0$, about $6.7$ times steadier than IPS and off by
+only $0.2\%$ on the point estimate.
+
+Two details of this demonstration matter. First, the scored quantity is the value of the rule for one week over the
+contexts that the behavior policy logged, not what a year of running the rule would have accumulated. Second, the
+headline reward series aligns each logged week with the steady-state target: it removes the carryover transient using
+the curves of the simulator and then adds back the realized noise of the week. A production log would use the raw
+observed revenue instead, and the raw-log variant, computed in the same file, lands within a tenth of a unit of the
+headline numbers ($750.5 \pm 62.6$ IPS, $776.5 \pm 9.4$ DR).
+
+The $\pm$ figures in this appendix are spreads, the standard deviations across the $20$ replications, not standard
+errors of the mean. The companion notebook shows the full comparison and its figure, and `data/ope/ope_numbers.json`
+freezes the numbers, which the test suite checks. The log becomes more useful as it grows: it answers more what-if
+budget questions, and its uncertainty is wider where the log is too thin to say.
 
 ## References
 
 \footnotesize
 
-- Jin, Y., Wang, Y., Sun, Y., Chan, D., and Koehler, J. (2017). [Bayesian Methods for Media Mix Modeling with Carryover and Shape Effects](https://research.google/pubs/bayesian-methods-for-media-mix-modeling-with-carryover-and-shape-effects/). Google Research.
-- Chan, D. and Perry, M. (2017). [Challenges and Opportunities in Media Mix Modeling](https://research.google/pubs/challenges-and-opportunities-in-media-mix-modeling/). Google Research.
-- Kasy, M. and Sautmann, A. (2021). [Adaptive Treatment Assignment in Experiments for Policy Choice](https://doi.org/10.3982/ECTA17527). Econometrica.
-- Thompson, W. R. (1933). On the Likelihood that One Unknown Probability Exceeds Another in View of the Evidence of Two Samples. Biometrika.
-- Lai, T. L. and Robbins, H. (1985). Asymptotically Efficient Adaptive Allocation Rules. Advances in Applied Mathematics.
-- Auer, P., Cesa-Bianchi, N., and Fischer, P. (2002). Finite-time Analysis of the Multiarmed Bandit Problem. Machine Learning.
-- Russo, D., Van Roy, B., Kazerouni, A., Osband, I., and Wen, Z. (2018). [A Tutorial on Thompson Sampling](https://arxiv.org/abs/1707.02038). Foundations and Trends in Machine Learning.
+- Jin, Y., Wang, Y., Sun, Y., Chan, D., and Koehler, J. (2017). [Bayesian Methods for Media Mix Modeling with Carryover
+  and Shape
+  Effects](https://research.google/pubs/bayesian-methods-for-media-mix-modeling-with-carryover-and-shape-effects/).
+  Google Research.
+- Chan, D. and Perry, M. (2017). [Challenges and Opportunities in Media Mix
+  Modeling](https://research.google/pubs/challenges-and-opportunities-in-media-mix-modeling/). Google Research.
+- Kasy, M. and Sautmann, A. (2021). [Adaptive Treatment Assignment in Experiments for Policy
+  Choice](https://doi.org/10.3982/ECTA17527). Econometrica.
+- Thompson, W. R. (1933). On the Likelihood that One Unknown Probability Exceeds Another in View of the Evidence of Two
+  Samples. Biometrika.
+- Lai, T. L. and Robbins, H. (1985). Asymptotically Efficient Adaptive Allocation Rules. Advances in Applied
+  Mathematics.
+- Auer, P., Cesa-Bianchi, N., and Fischer, P. (2002). Finite-time Analysis of the Multiarmed Bandit Problem. Machine
+  Learning.
+- Russo, D., Van Roy, B., Kazerouni, A., Osband, I., and Wen, Z. (2018). [A Tutorial on Thompson
+  Sampling](https://arxiv.org/abs/1707.02038). Foundations and Trends in Machine Learning.
 - Lindley, D. V. (1956). On a Measure of the Information Provided by an Experiment. Annals of Mathematical Statistics.
 - Chaloner, K. and Verdinelli, I. (1995). Bayesian Experimental Design: A Review. Statistical Science.
-- Bottou, L. et al. (2013). [Counterfactual Reasoning and Learning Systems](https://jmlr.org/papers/v14/bottou13a.html). Journal of Machine Learning Research.
-- Dudík, M., Langford, J., and Li, L. (2011). [Doubly Robust Policy Evaluation and Learning](https://arxiv.org/abs/1103.4601). ICML.
-- [PyMC-Marketing documentation](https://www.pymc-marketing.io/), including [MMM lift test calibration](https://www.pymc-marketing.io/en/stable/notebooks/mmm/mmm_lift_test.html) and [generating synthetic MMM data](https://www.pymc-marketing.io/en/stable/notebooks/mmm/mmm_data_generator.html).
-- Licke Agdur, S. M. (2023). [Sequential Decision Optimization under Uncertainty with Media Mix Models](https://amandaai.com/wp-content/uploads/2024/10/sequential_decision_optimization_under_uncertainty_with_media_mix_models-updated2.pdf). Amanda AI technical report.
-- Lewis, R. A. and Rao, J. M. (2015). [The Unfavorable Economics of Measuring the Returns to Advertising](https://doi.org/10.1093/qje/qjv023). Quarterly Journal of Economics.
-- Blake, T., Nosko, C., and Tadelis, S. (2015). [Consumer Heterogeneity and Paid Search Effectiveness: A Large-Scale Field Experiment](https://doi.org/10.3982/ECTA12423). Econometrica.
-- Gordon, B. R., Zettelmeyer, F., Bhargava, N., and Chapsky, D. (2019). [A Comparison of Approaches to Advertising Measurement: Evidence from Big Field Experiments at Facebook](https://doi.org/10.1287/mksc.2018.1135). Marketing Science.
-- Vaver, J. and Koehler, J. (2011). [Measuring Ad Effectiveness Using Geo Experiments](https://research.google/pubs/measuring-ad-effectiveness-using-geo-experiments/). Google Research.
-- Zhang, Y., Wurm, M., Li, E., Wakim, A., Kelly, J., Price, B., and Liu, Y. (2024). [Media Mix Model Calibration With Bayesian Priors](https://research.google/pubs/media-mix-model-calibration-with-bayesian-priors/). Google Research.
-- Ng, E., Wang, Z., and Dai, A. (2021). [Bayesian Time Varying Coefficient Model with Applications to Marketing Mix Modeling](https://arxiv.org/abs/2106.03322). AdKDD Workshop, KDD.
-- Schwartz, E. M., Bradlow, E. T., and Fader, P. S. (2017). [Customer Acquisition via Display Advertising Using Multi-Armed Bandit Experiments](https://doi.org/10.1287/mksc.2016.1023). Marketing Science.
-- Russo, D. and Van Roy, B. (2018). [Learning to Optimize via Information-Directed Sampling](https://doi.org/10.1287/opre.2017.1663). Operations Research.
+- Bottou, L. et al. (2013). [Counterfactual Reasoning and Learning Systems](https://jmlr.org/papers/v14/bottou13a.html).
+  Journal of Machine Learning Research.
+- Dudík, M., Langford, J., and Li, L. (2011). [Doubly Robust Policy Evaluation and
+  Learning](https://arxiv.org/abs/1103.4601). ICML.
+- [PyMC-Marketing documentation](https://www.pymc-marketing.io/), including [MMM lift test
+  calibration](https://www.pymc-marketing.io/en/stable/notebooks/mmm/mmm_lift_test.html) and [generating synthetic MMM
+  data](https://www.pymc-marketing.io/en/stable/notebooks/mmm/mmm_data_generator.html).
+- Licke Agdur, S. M. (2023). [Sequential Decision Optimization under Uncertainty with Media Mix
+  Models](https://amandaai.com/wp-content/uploads/2024/10/sequential_decision_optimization_under_uncertainty_with_media_mix_models-updated2.pdf).
+  Amanda AI technical report.
+- Lewis, R. A. and Rao, J. M. (2015). [The Unfavorable Economics of Measuring the Returns to
+  Advertising](https://doi.org/10.1093/qje/qjv023). Quarterly Journal of Economics.
+- Blake, T., Nosko, C., and Tadelis, S. (2015). [Consumer Heterogeneity and Paid Search Effectiveness: A Large-Scale
+  Field Experiment](https://doi.org/10.3982/ECTA12423). Econometrica.
+- Gordon, B. R., Zettelmeyer, F., Bhargava, N., and Chapsky, D. (2019). [A Comparison of Approaches to Advertising
+  Measurement: Evidence from Big Field Experiments at Facebook](https://doi.org/10.1287/mksc.2018.1135). Marketing
+  Science.
+- Vaver, J. and Koehler, J. (2011). [Measuring Ad Effectiveness Using Geo
+  Experiments](https://research.google/pubs/measuring-ad-effectiveness-using-geo-experiments/). Google Research.
+- Zhang, Y., Wurm, M., Li, E., Wakim, A., Kelly, J., Price, B., and Liu, Y. (2024). [Media Mix Model Calibration With
+  Bayesian Priors](https://research.google/pubs/media-mix-model-calibration-with-bayesian-priors/). Google Research.
+- Ng, E., Wang, Z., and Dai, A. (2021). [Bayesian Time Varying Coefficient Model with Applications to Marketing Mix
+  Modeling](https://arxiv.org/abs/2106.03322). AdKDD Workshop, KDD.
+- Schwartz, E. M., Bradlow, E. T., and Fader, P. S. (2017). [Customer Acquisition via Display Advertising Using
+  Multi-Armed Bandit Experiments](https://doi.org/10.1287/mksc.2016.1023). Marketing Science.
+- Russo, D. and Van Roy, B. (2018). [Learning to Optimize via Information-Directed
+  Sampling](https://doi.org/10.1287/opre.2017.1663). Operations Research.
 - Lattimore, T. and Szepesvári, C. (2020). Bandit Algorithms. Cambridge University Press.
-- Nuara, A., Trovò, F., Gatti, N., and Restelli, M. (2018). [A Combinatorial-Bandit Algorithm for the Online Joint Bid/Budget Optimization of Pay-per-Click Advertising Campaigns](https://ojs.aaai.org/index.php/AAAI/article/view/11888). AAAI.
-- Gangopadhyay, B., Wang, Z., Chiappa, A. S., and Takamatsu, S. (2025). [Adaptive Budget Optimization for Multichannel Advertising Using Combinatorial Bandits](https://arxiv.org/abs/2502.02920). arXiv:2502.02920.
-- Garivier, A. and Moulines, E. (2011). [On Upper-Confidence Bound Policies for Switching Bandit Problems](https://doi.org/10.1007/978-3-642-24412-4_16). Algorithmic Learning Theory (ALT).
-- Besbes, O., Gur, Y., and Zeevi, A. (2014). [Stochastic Multi-Armed-Bandit Problem with Non-stationary Rewards](https://papers.nips.cc/paper/5378-stochastic-multi-armed-bandit-problem-with-non-stationary-rewards). NeurIPS.
-- Rainforth, T., Foster, A., Ivanova, D. R., and Bickford Smith, F. (2024). [Modern Bayesian Experimental Design](https://doi.org/10.1214/23-STS915). Statistical Science.
-- Horvitz, D. G. and Thompson, D. J. (1952). A Generalization of Sampling Without Replacement from a Finite Universe. Journal of the American Statistical Association.
-- Li, L., Chu, W., Langford, J., and Wang, X. (2011). [Unbiased Offline Evaluation of Contextual-bandit-based News Article Recommendation Algorithms](https://arxiv.org/abs/1003.5956). WSDM.
+- Nuara, A., Trovò, F., Gatti, N., and Restelli, M. (2018). [A Combinatorial-Bandit Algorithm for the Online Joint
+  Bid/Budget Optimization of Pay-per-Click Advertising
+  Campaigns](https://ojs.aaai.org/index.php/AAAI/article/view/11888). AAAI.
+- Gangopadhyay, B., Wang, Z., Chiappa, A. S., and Takamatsu, S. (2025). [Adaptive Budget Optimization for Multichannel
+  Advertising Using Combinatorial Bandits](https://arxiv.org/abs/2502.02920). arXiv:2502.02920.
+- Garivier, A. and Moulines, E. (2011). [On Upper-Confidence Bound Policies for Switching Bandit
+  Problems](https://doi.org/10.1007/978-3-642-24412-4_16). Algorithmic Learning Theory (ALT).
+- Besbes, O., Gur, Y., and Zeevi, A. (2014). [Stochastic Multi-Armed-Bandit Problem with Non-stationary
+  Rewards](https://papers.nips.cc/paper/5378-stochastic-multi-armed-bandit-problem-with-non-stationary-rewards).
+  NeurIPS.
+- Rainforth, T., Foster, A., Ivanova, D. R., and Bickford Smith, F. (2024). [Modern Bayesian Experimental
+  Design](https://doi.org/10.1214/23-STS915). Statistical Science.
+- Horvitz, D. G. and Thompson, D. J. (1952). A Generalization of Sampling Without Replacement from a Finite Universe.
+  Journal of the American Statistical Association.
+- Li, L., Chu, W., Langford, J., and Wang, X. (2011). [Unbiased Offline Evaluation of Contextual-bandit-based News
+  Article Recommendation Algorithms](https://arxiv.org/abs/1003.5956). WSDM.

@@ -18,6 +18,10 @@ ARXIV = REPO / "docs" / "arxiv"
 ARXIV_FIGURES = ARXIV / "figures"
 MAIN_TEX = ARXIV / "main.tex"
 BIB = ARXIV / "references.bib"
+# arXiv's submission form rejects abstracts longer than this. The qmd's
+# abstract is pasted there with its math markup stripped, so checking the
+# marked-up length is the stricter count.
+ARXIV_ABSTRACT_LIMIT = 1920
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -47,6 +51,49 @@ def test_every_figure_the_paper_embeds_ships_with_the_arxiv_source() -> None:
     embedded = set(re.findall(r"\]\(figures/([A-Za-z0-9_-]+\.png)\)", QMD.read_text()))
     assert embedded, "no figures found in the qmd"
     assert embedded <= _pngs(ARXIV_FIGURES)
+
+
+def test_main_tex_carries_the_qmd_abstract() -> None:
+    from mmm_loop.paper import extract_abstract
+
+    qmd_abstract = extract_abstract(QMD.read_text())
+    assert qmd_abstract, "the qmd YAML header has no abstract"
+    tex = MAIN_TEX.read_text()
+    block = re.search(
+        r"\\maketitle\s*\\begin\{abstract\}\n(.*?)\n\\end\{abstract\}",
+        tex,
+        flags=re.DOTALL,
+    )
+    assert block, "main.tex has no abstract right after \\maketitle"
+    # Plain-prose fragments survive the markdown -> LaTeX conversion verbatim.
+    for fragment in (
+        "does not learn on its own",
+        "keep a little aimed exploration on at all times",
+    ):
+        assert fragment in qmd_abstract
+        assert fragment in block.group(1)
+    # The abstract is a single paragraph in both sources.
+    assert "\n\n" not in block.group(1)
+
+
+def test_abstract_fits_the_arxiv_field() -> None:
+    from mmm_loop.paper import extract_abstract
+
+    abstract = extract_abstract(QMD.read_text())
+    assert abstract, "the qmd YAML header has no abstract"
+    assert len(abstract) <= ARXIV_ABSTRACT_LIMIT, (
+        f"abstract is {len(abstract)} characters; arXiv's abstract field "
+        f"cannot be longer than {ARXIV_ABSTRACT_LIMIT}"
+    )
+
+
+def test_table_captions_end_at_their_label() -> None:
+    # A paragraph after a table must not be pulled into its caption.
+    tex = MAIN_TEX.read_text()
+    labels = re.findall(r"\\label\{tbl-[A-Za-z0-9-]+\}", tex)
+    assert labels, "main.tex has no table labels"
+    closed = re.findall(r"\\label\{tbl-[A-Za-z0-9-]+\}\}\\tabularnewline", tex)
+    assert len(closed) == len(labels)
 
 
 def test_every_citation_in_main_tex_has_a_bib_entry() -> None:
