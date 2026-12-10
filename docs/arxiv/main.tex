@@ -38,7 +38,7 @@
 \providecommand{\tightlist}{%
   \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
 
-\title{\textbf{Earning and Learning in Media Mix Models}\\[0.4em]
+\title{\textbf{Earning and Learning in Marketing Mix Models}\\[0.4em]
   \large How budget decisions shape what your model can learn,\\
   \large and what a small exploration budget buys}
 
@@ -54,26 +54,26 @@
 \maketitle
 
 \begin{abstract}
-Media mix models (MMMs) are usually run in a loop: we fit the model on past spend and revenue, an optimizer turns its
-saturation curves into a budget split, we spend that split, and we re-fit the model as new data arrive. We simulate
-this loop in a six-channel synthetic market with known true curves, re-fitting a Bayesian MMM every week for a year,
-and find that it does not learn on its own. When the budget follows the recommendation exactly (the greedy policy),
-each channel stays at one point on its curve, spend stops varying, and the uncertainty about where each channel
-saturates stops shrinking. We compare eight budget policies, among them random shifts, directed exploration aimed at
-posterior disagreement, Thompson sampling, and optimistic upper confidence bound (UCB) exploration, and run each
-policy \(20\) times in three markets: a stationary market, one where the model starts out wrong about a channel, and one
-that shifts mid-year. In the stationary market, moving \(10\%\) or \(25\%\) of the weekly budget about one week in ten is
-cheap: directed exploration gives up \(1.2\%\) of annual revenue against greedy's \(0.8\%\) and eliminates \(52\%\) of the
-starting uncertainty against greedy's \(30\%\). Where the moves land matters more than how many we make. When the model
-is wrong about an under-funded channel, greedy never collects the data that would correct it and gives up about \(34\%\)
-of achievable revenue, while directed exploration gives up \(4.0\%\) and recovers about \$14.9 million a year for a \$50
-million advertiser. A sweep over boundary conditions shows that exploration pays only where greedy is blind and the
-loop keeps re-fitting. The practical rule is to keep a little aimed exploration on at all times, matched to how fast
-the market moves.
+Marketing mix models (MMMs) are usually run in a loop: we fit the model on past spend and revenue, an optimizer turns
+its saturation curves into a budget split, we spend that split, and we re-fit the model as new data arrive. We
+simulate this loop in a six-channel synthetic market with known true curves, re-fitting a Bayesian MMM every week for
+a year, and find that it does not learn on its own. When the budget follows the recommendation exactly (the greedy
+policy), each channel stays at one point on its curve, spend stops varying, and the uncertainty about where each
+channel saturates stops shrinking. We compare eight budget policies, among them random shifts, directed exploration
+aimed at posterior disagreement, Thompson sampling, and optimistic upper confidence bound (UCB) exploration, and run
+each policy \(20\) times in three markets: a stationary market, one where the model starts out wrong about a channel,
+and one that shifts mid-year. In the stationary market, moving \(10\%\) or \(25\%\) of the weekly budget about one week in
+ten is cheap: directed exploration gives up \(1.2\%\) of annual revenue against greedy's \(0.8\%\) and eliminates \(52\%\)
+of the starting uncertainty against greedy's \(30\%\). Where the moves land matters more than how many we make. When the
+model is wrong about an under-funded channel, greedy never collects the data that would correct it and gives up about
+\(34\%\) of achievable revenue, while directed exploration gives up \(4.0\%\) and recovers about \$14.9 million a year for
+a \$50 million advertiser. A sweep over boundary conditions shows that exploration pays only where greedy is blind and
+the loop keeps re-fitting. The practical rule is to keep a little aimed exploration on at all times, matched to how
+fast the market moves.
 \end{abstract}
 
-A media mix model (MMM) estimates how much each marketing channel, such as TV, search or social media, contributes to a
-business outcome like weekly revenue. It describes the outcome as a baseline for trend and seasonality plus one
+A marketing mix model (MMM) estimates how much each marketing channel, such as TV, search or social media, contributes
+to a business outcome like weekly revenue. It describes the outcome as a baseline for trend and seasonality plus one
 contribution per channel, and each contribution reflects two effects: carryover, because an ad keeps working for some
 weeks after it runs, and saturation, because each extra dollar in a channel brings less revenue than the one before.
 Teams fit the model on a few years of weekly spend and revenue, read off the return of each channel, and use those
@@ -106,7 +106,7 @@ as fast as possible while the revenue given up stays small. The moves are small 
 shift a fixed slice of the weekly budget (here \(10\%\) or \(25\%\) of it) from one channel to another, keeping the total
 unchanged and every channel within its guardrails.
 
-This work builds on two lines of research. The first is media mix modeling, where Bayesian MMMs with carryover and
+This work builds on two lines of research. The first is marketing mix modeling, where Bayesian MMMs with carryover and
 saturation are standard \citep{jin2017} and the limits of what a passively collected spend history can identify are
 well documented \citep{chanperry2017,lewis2015}. The second is sequential decision making: \citet{agdur2023}
 formulates MMM budget allocation as a sequential decision problem and names low variance in spend as one of its failure
@@ -1060,7 +1060,7 @@ Revenue first, learning second & matched Thompson & Cheapest of the explorers, b
 Measuring the learning ceiling & constant rotation (spread) & A benchmark for how fast the model \emph{could} learn. Not a production policy (gives up \textasciitilde{}\(17\%\) of revenue) \\
 \end{longtable}
 
-A media mix model used in a loop is only as good as the data the loop gives it, and a budget that maximizes this
+A marketing mix model used in a loop is only as good as the data the loop gives it, and a budget that maximizes this
 quarter's revenue starves it of information. The fix is cheap: move a small slice of spend about one week in ten, and
 aim those moves at what the model is least sure about.
 

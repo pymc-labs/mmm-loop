@@ -78,7 +78,7 @@ def test_split_sections_keys() -> None:
     assert any("Reproducibility" in k for k in sections)
     assert any("Thompson Sampling and UCB" in k for k in sections)
     assert "Abstract" in sections
-    assert sections["Abstract"].startswith("Media mix models (MMMs)")
+    assert sections["Abstract"].startswith("Marketing mix models (MMMs)")
 
 
 def test_abstract_claims_are_anchored_to_the_yaml_abstract(tmp_path) -> None:
