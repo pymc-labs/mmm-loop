@@ -62,7 +62,7 @@ def test_claims_are_section_anchored(tmp_path) -> None:
 def test_split_sections_keys() -> None:
     sections = paper.split_sections(QMD.read_text())
     assert any("Reproducibility" in k for k in sections)
-    assert any("Thompson sampling puzzle" in k for k in sections)
+    assert any("Thompson Sampling and UCB" in k for k in sections)
     assert "Abstract" in sections
     assert sections["Abstract"].startswith("Media mix models (MMMs)")
 
