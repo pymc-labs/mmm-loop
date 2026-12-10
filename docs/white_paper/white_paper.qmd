@@ -105,7 +105,8 @@ revenue (*Exploration Policies*). We then study a market where the model starts 
 that shifts mid-year (*A Misjudged Channel*), and map where exploration wins and where it does not (*Boundary
 Conditions*). The *Conclusion* collects the key findings, the limitations, the assumptions of the simulation, and a
 guide to which policy fits which situation, and the appendices give the details of the mechanism, the comparison with
-Thompson sampling and UCB, and the reuse of the exploration log.
+Thompson sampling and UCB, and the reuse of the exploration log. All the code and data needed to reproduce the results
+are available at <https://github.com/pymc-labs/mmm-loop>, as the *Reproducibility* section describes.
 
 ## What an MMM Estimates
 
@@ -774,16 +775,17 @@ Three simplifications make the simulated world easier than a real one, and they 
 
 ### Reproducibility
 
-Every fleet-derived number and figure in this paper comes from one committed dataset and one command. The replication
-fleet is $20$ seeds times $8$ policies times $3$ worlds (stationary, hidden gem, market shock). We ran it through the
-packaged closed loop with a full Bayesian re-fit every week at reduced sampler settings (nutpie NUTS, $4$ chains, $200$
-tuning steps and $200$ draws per re-fit). The refit stream of each policy is seeded as $1000(k+1) + 100000s$ for policy
-index $k$ and seed $s$, and the observation-noise and exploration streams use $53 + 1000s$ and $65 + 1000s$.
+All the code and data that reproduce this paper are available at <https://github.com/pymc-labs/mmm-loop>, and every
+fleet-derived number and figure in it comes from one committed dataset and one command. The replication fleet is $20$
+seeds times $8$ policies times $3$ worlds (stationary, hidden gem, market shock). We ran it through the packaged closed
+loop with a full Bayesian re-fit every week at reduced sampler settings (nutpie NUTS, $4$ chains, $200$ tuning steps and
+$200$ draws per re-fit). The refit stream of each policy is seeded as $1000(k+1) + 100000s$ for policy index $k$ and
+seed $s$, and the observation-noise and exploration streams use $53 + 1000s$ and $65 + 1000s$.
 
-The raw per-seed records ship in `data/fleet/` of the [mmm-loop repository](https://github.com/pymc-labs/mmm-loop), and
-`pixi run report` reduces them to `data/fleet/fleet_numbers.json` and regenerates every figure in this paper. The test
-suite of the repository recomputes that reduction and checks the numbers quoted in this text on every run. The numbers
-of the two-year fit are frozen the same way in `data/bau_numbers.json` (`pixi run bau`).
+The raw per-seed records ship in `data/fleet/` of that repository, and `pixi run report` reduces them to
+`data/fleet/fleet_numbers.json` and regenerates every figure in this paper. The test suite of the repository recomputes
+that reduction and checks the numbers quoted in this text on every run. The numbers of the two-year fit are frozen the
+same way in `data/bau_numbers.json` (`pixi run bau`).
 
 Two companion notebooks, `adaptive_budget_simulation.ipynb` and `harder_regimes.ipynb`, walk through the mechanism with
 the same package. MCMC trajectories are sensitive to floating-point differences across platforms, so re-running the
