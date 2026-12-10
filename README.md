@@ -1,6 +1,6 @@
 # mmm_loop
 
-The simulation study behind the white paper **"Earning and Learning in Media Mix Models"** (`docs/white_paper/white_paper.qmd`): a closed loop where a media mix model (MMM) is re-fit weekly by exact MCMC, a budget optimizer acts on it, and eight exploration policies compete on what they earn versus what they let the model learn, across three regimes (a stable roughly-right market, a hidden-gem market the model is wrong about, and a mid-year market shock).
+The simulation study behind the white paper **"Earning and Learning in Marketing Mix Models"** (`docs/white_paper/white_paper.qmd`): a closed loop where a marketing mix model (MMM) is re-fit weekly by exact MCMC, a budget optimizer acts on it, and eight exploration policies compete on what they earn versus what they let the model learn, across three regimes (a stable roughly-right market, a hidden-gem market the model is wrong about, and a mid-year market shock).
 
 ## Features
 

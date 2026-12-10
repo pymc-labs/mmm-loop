@@ -87,6 +87,15 @@ def test_abstract_fits_the_arxiv_field() -> None:
     )
 
 
+def test_table_captions_end_at_their_label() -> None:
+    # A paragraph after a table must not be pulled into its caption.
+    tex = MAIN_TEX.read_text()
+    labels = re.findall(r"\\label\{tbl-[A-Za-z0-9-]+\}", tex)
+    assert labels, "main.tex has no table labels"
+    closed = re.findall(r"\\label\{tbl-[A-Za-z0-9-]+\}\}\\tabularnewline", tex)
+    assert len(closed) == len(labels)
+
+
 def test_every_citation_in_main_tex_has_a_bib_entry() -> None:
     cited = set()
     for group in re.findall(r"\\cite[a-z]*\{([^}]+)\}", MAIN_TEX.read_text()):

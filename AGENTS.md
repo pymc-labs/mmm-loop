@@ -23,6 +23,8 @@ When writing text files (`.txt`, `.md`, `.qmd`, and similar), do **not** wrap pr
 
 Exceptions: code blocks, tables, YAML front matter, and anything where the newline is semantically meaningful (e.g. markdown lists, mermaid diagrams) — keep those formatted normally.
 
+The white paper is the one file that wraps: `docs/white_paper/white_paper.qmd` wraps prose (including the YAML abstract) at about 120 characters, and the generated `docs/arxiv/main.tex` inherits those line breaks. Keep that wrap when editing it. Table rows and table captions stay on one line, because `docs/arxiv/build.py` reads each caption as a single line.
+
 ### Latex Formulas
 
 Use explicit name distributions like $\text{Normal}(\mu, \sigma)$ instead of $\mathcal{N}(\mu, \sigma)$.

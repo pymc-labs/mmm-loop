@@ -1,6 +1,6 @@
 """Adaptive-budget simulation study: MMM plus closed-loop budget allocation.
 
-The package behind the white paper "Earning and Learning in Media Mix Models".
+The package behind the white paper "Earning and Learning in Marketing Mix Models".
 Modules (import them directly; the top-level package imports nothing eagerly):
 
 - ``constants``: frozen configuration of the study.
