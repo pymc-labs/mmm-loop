@@ -210,8 +210,10 @@ def convert(qmd: str) -> str:
     body = re.sub(r"@(tbl-[A-Za-z0-9-]+)", r"\\tblref{\1}", body)
 
     # Table caption ids -> a \label that pandoc passes into the caption.
+    # [ \t]*$, not \s*$: \s would eat the blank line after the caption and
+    # pull the next paragraph into it.
     body = re.sub(
-        r"^: (.*?)\s*\{#(tbl-[A-Za-z0-9-]+)\}\s*$",
+        r"^: (.*?)\s*\{#(tbl-[A-Za-z0-9-]+)\}[ \t]*$",
         r": \1 \\label{\2}",
         body,
         flags=re.MULTILINE,
