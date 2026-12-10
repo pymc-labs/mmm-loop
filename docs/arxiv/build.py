@@ -203,7 +203,8 @@ def convert(qmd: str) -> str:
     body = head.rstrip() + "\n"
 
     for pattern, repl in CITES:
-        body, n = re.subn(pattern, repl, body)
+        # The qmd wraps at ~120 characters, so a citation may span a line break.
+        body, n = re.subn(pattern.replace(" ", r"\s+"), repl, body)
         assert n, f"citation pattern never matched: {pattern}"
 
     body = re.sub(r"@(fig-[A-Za-z0-9-]+)", r"\\figref{\1}", body)

@@ -643,8 +643,10 @@ def check_claims(
                 )
             )
             continue
-        body = "\n".join(sections[title] for title in matching)
-        ok = phrase in body
+        # Collapse whitespace so a line break inside a phrase cannot fail it:
+        # the guard checks wording, not where the source wraps.
+        body = " ".join("\n".join(sections[title] for title in matching).split())
+        ok = " ".join(phrase.split()) in body
         detail = "ok" if ok else f"phrase not found in section(s) {matching!r}"
         results.append(Claim(label, section_anchor, phrase, ok, detail))
     return results

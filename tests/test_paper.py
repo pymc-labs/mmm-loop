@@ -1,6 +1,7 @@
 """The white paper claims guard, promoted to CI."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -59,6 +60,19 @@ def test_claims_are_section_anchored(tmp_path) -> None:
     assert "payback dollars" in failed
 
 
+def test_claims_ignore_line_wrapping(tmp_path) -> None:
+    # The qmd wraps at ~120 characters, so a claim phrase can span a line break.
+    text = QMD.read_text()
+    sentence = "The full year costs the directed loop about $\\$584$k and greedy about $\\$411$k."
+    assert sentence in text
+    # Break inside the "payback dollars" phrase "about ... and greedy about ...".
+    wrapped = text.replace(sentence, sentence.replace(" and greedy", "\nand greedy"))
+    mutated_path = tmp_path / "white_paper.qmd"
+    mutated_path.write_text(wrapped)
+    results = paper.check_claims(mutated_path, FLEET_JSON, BAU_JSON, OPE_JSON)
+    assert all(c.ok for c in results)
+
+
 def test_split_sections_keys() -> None:
     sections = paper.split_sections(QMD.read_text())
     assert any("Reproducibility" in k for k in sections)
@@ -73,7 +87,14 @@ def test_abstract_claims_are_anchored_to_the_yaml_abstract(tmp_path) -> None:
     text = QMD.read_text()
     abstract = paper.extract_abstract(text)
     assert abstract
-    stripped = text.replace(abstract, "(abstract removed)")
+    # The YAML block is indented and wrapped, so cut it by pattern, not by text.
+    stripped = re.sub(
+        r"^abstract: \|\n(?:[ \t]+\S.*\n)+",
+        "abstract: |\n  (abstract removed)\n",
+        text,
+        count=1,
+        flags=re.MULTILINE,
+    )
     assert stripped != text
     mutated_path = tmp_path / "white_paper.qmd"
     mutated_path.write_text(stripped + "\n\n## Orphan notes\n\n" + abstract + "\n")
