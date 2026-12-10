@@ -44,11 +44,23 @@ format:
         \setlength{\intextsep}{8pt}
 ---
 
-Most teams that run a media mix model (MMM) use it in a loop: the model reads the history of spend and revenue, an
-optimizer turns its estimates into a recommended budget split, the team spends that split, and next quarter the model is
-re-fit with the new data. We ran this loop in a controlled simulation to see how much it learns on its own. When the
-budget follows the recommendation exactly, spend stops varying, and data without variation add little new information,
-so revenue stays strong while the model's estimates stop improving.
+A media mix model (MMM) estimates how much each marketing channel, such as TV, search or social media, contributes to a
+business outcome like weekly revenue. It describes the outcome as a baseline for trend and seasonality plus one
+contribution per channel, and each contribution reflects two effects: carryover, because an ad keeps working for some
+weeks after it runs, and saturation, because each extra dollar in a channel brings less revenue than the one before.
+Teams fit the model on a few years of weekly spend and revenue, read off the return of each channel, and use those
+estimates to decide how to split the next budget.
+
+These estimates are hard to pin down, however. Historical spend is set by planners rather than assigned at random,
+channels tend to move together, and the spend on each channel rarely strays far from its usual level, so the data often
+cannot show where each curve bends. A Bayesian MMM reports this difficulty as wide uncertainty about the curves, and
+this paper asks whether the routine use of the model collects the data that would narrow it.
+
+In practice, most teams run an MMM in a loop: the model reads the history of spend and revenue, an optimizer turns its
+estimates into a recommended budget split, the team spends that split, and next quarter the model is re-fit with the new
+data. We ran this loop in a controlled simulation to see how much it learns on its own. When the budget follows the
+recommendation exactly, spend stops varying, and data without variation add little new information, so revenue stays
+strong while the model's estimates stop improving.
 
 This stall is a property of the loop, and it does not argue against the model or the team that runs it. Instead, it
 argues for treating the MMM as one part of a learning process: with a small amount of deliberate spend variation, the
