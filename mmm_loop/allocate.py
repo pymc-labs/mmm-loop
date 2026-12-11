@@ -19,14 +19,15 @@ References
 ----------
 .. [1] Nocedal, J. and Wright, S. (2006). Numerical Optimization, 2nd ed.
    Chapter 18, for sequential quadratic programming.
-.. [2] ``docs/simulation_design.md``, section 4, for the start-battery design.
+.. [2] Orduz, J. C. and De Rosa, R. (2026). "Earning and Learning in Marketing
+   Mix Models." arXiv:2612.13736. For the start-battery design.
 """
 
 import numpy as np
 from numpy.typing import NDArray
 from scipy.optimize import minimize
 
-from mmm_loop.constants import S_MIN_FRAC
+from mmm_loop.constants import ALLOCATOR
 from mmm_loop.response import hill_and_marginal
 from mmm_loop.worlds import World
 
@@ -83,7 +84,7 @@ def slsqp_allocate(
     """
     beta, alpha, lam = np.exp(eta_mean.T)
     n = len(beta)
-    s_min = S_MIN_FRAC * budget
+    s_min = ALLOCATOR.s_min_frac * budget
     bounds = [(s_min, budget)] * n
     constraints = [
         {

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from mmm_loop import worlds
-from mmm_loop.constants import BUDGET
+from mmm_loop.constants import FLEET, MARKET
 from mmm_loop.estimate import RefitSampler
 from mmm_loop.explore import spread_design_spend
 from mmm_loop.loop import run_loop
@@ -48,7 +48,7 @@ def test_record_schema_and_shapes(stationary_regime, stub_sampler_factory) -> No
     assert out["decision_ok"].dtype == bool
     assert isinstance(out["divergences"], int)
     np.testing.assert_allclose(out["cum_regret"], np.cumsum(out["regret"]))
-    np.testing.assert_allclose(out["spend"].sum(axis=1), BUDGET, rtol=1e-4)
+    np.testing.assert_allclose(out["spend"].sum(axis=1), MARKET.budget, rtol=1e-4)
 
 
 def test_refit_seed_plumbing(stationary_regime, stub_sampler_factory) -> None:
@@ -129,7 +129,9 @@ def test_spread_acts_the_design(stationary_regime, stub_sampler_factory) -> None
         sampler=stub_sampler_factory(stationary_regime, n_waves),
         n_waves=n_waves,
     )
-    expected = np.stack([spread_design_spend(t, 6, BUDGET) for t in range(n_waves)])
+    expected = np.stack(
+        [spread_design_spend(t, 6, MARKET.budget) for t in range(n_waves)]
+    )
     np.testing.assert_allclose(out["spend"], expected)
     assert not out["explored"].any()
 
@@ -175,7 +177,7 @@ def test_tiny_mcmc_loop(gem_regime, policy: str) -> None:
     assert out["spend"].shape == (n_waves, 6)
     assert np.all(np.isfinite(out["revenue"]))
     np.testing.assert_allclose(out["cum_regret"], np.cumsum(out["regret"]))
-    np.testing.assert_allclose(out["spend"].sum(axis=1), BUDGET, rtol=1e-4)
+    np.testing.assert_allclose(out["spend"].sum(axis=1), MARKET.budget, rtol=1e-4)
 
 
 @pytest.mark.slow
@@ -214,7 +216,9 @@ class TestOffPolicyLogging:
         assert out["eta_mean"].shape == (n_waves, 6, 3)
         assert out["n_feasible"].dtype == int
         np.testing.assert_allclose(out["rev_obs"], out["y_log"].sum(axis=1))
-        np.testing.assert_allclose(out["s_report"].sum(axis=1), BUDGET, rtol=1e-4)
+        np.testing.assert_allclose(
+            out["s_report"].sum(axis=1), MARKET.budget, rtol=1e-4
+        )
 
     def test_eps_greedy_propensities(
         self, stationary_regime, stub_sampler_factory
@@ -281,3 +285,162 @@ class TestOffPolicyLogging:
             n_waves=n_waves,
         )
         assert np.all(np.isnan(matched["propensity"]))
+
+
+class _PriorStub:
+    """Posterior stub pinned at the prior; optionally learns a channel's truth
+    once the loop has actually observed it above ``learn_threshold`` effective
+    spend. No MCMC: the trap mechanism becomes a deterministic statement."""
+
+    def __init__(
+        self,
+        regime: worlds.Regime,
+        n_waves: int,
+        learn_threshold: float | None = None,
+    ) -> None:
+        self._regime = regime
+        self.n_waves = n_waves
+        self._thr = learn_threshold
+        self._gem = regime.gem_channel
+
+    def sample(self, x_hist, y_hist, n_obs, seed, *, tune, draws, chains):
+        rng = np.random.default_rng(seed)
+        m0 = self._regime.prior.m0.copy()
+        sd = self._regime.prior.sd.copy()
+        if (
+            self._thr is not None
+            and n_obs > 0
+            and np.asarray(x_hist)[:n_obs, self._gem].max() > self._thr
+        ):
+            m0[self._gem] = self._regime.world.eta_true[self._gem]
+            sd[self._gem] = 0.01
+        eta = m0[None] + sd[None] * rng.standard_normal((80, *m0.shape))
+        return eta, 0
+
+
+class _TruthStub:
+    """Posterior stub concentrated on the truth: what a fully informed
+    allocator would do."""
+
+    def __init__(self, regime: worlds.Regime, n_waves: int) -> None:
+        self._regime = regime
+        self.n_waves = n_waves
+
+    def sample(self, x_hist, y_hist, n_obs, seed, *, tune, draws, chains):
+        rng = np.random.default_rng(seed)
+        eta_true = self._regime.eta_true_at(0)
+        return eta_true[None] + 0.02 * rng.standard_normal((80, *eta_true.shape)), 0
+
+
+class TestGemTrapMechanism:
+    """The paper's central trap claim as a deterministic statement: greedy
+    cannot correct a belief about a channel it never funds, and an explorer
+    aimed at uncertainty escapes as soon as it observes the channel once."""
+
+    N_WAVES = 12
+
+    def test_greedy_stays_trapped_even_when_learning_is_possible(
+        self, gem_regime
+    ) -> None:
+        # The stub WOULD reveal the gem's truth after one real observation of
+        # it; greedy never produces that observation, so it stays at the
+        # allocator floor all year.
+        out = run_loop(
+            gem_regime,
+            "greedy",
+            sampler=_PriorStub(gem_regime, self.N_WAVES, learn_threshold=30.0),
+            n_waves=self.N_WAVES,
+        )
+        budget = gem_regime.world.budget
+        gem_spend = out["spend"][:, gem_regime.gem_channel]
+        assert gem_spend.max() < FLEET.gem_funded_mean_frac * budget
+
+    def test_informed_allocator_funds_the_gem(self, gem_regime) -> None:
+        out = run_loop(
+            gem_regime,
+            "greedy",
+            sampler=_TruthStub(gem_regime, self.N_WAVES),
+            n_waves=self.N_WAVES,
+        )
+        assert out["spend"][-1, gem_regime.gem_channel] > 100.0
+
+    def test_directed_explorer_escapes_the_trap(self, gem_regime) -> None:
+        # Same learning stub, same world: directed (gate forced open) aims its
+        # first move at the gem (the widest posterior), the observation trips
+        # the stub's learning, and the plan funds the gem from then on.
+        out = run_loop(
+            gem_regime,
+            "directed",
+            eps=1.0,
+            sampler=_PriorStub(gem_regime, self.N_WAVES, learn_threshold=30.0),
+            n_waves=self.N_WAVES,
+        )
+        gem_spend = out["spend"][:, gem_regime.gem_channel]
+        assert gem_spend[0] > 100.0  # the first explore move lands on the gem
+        assert np.all(gem_spend[1:] > 100.0)  # and the plan keeps funding it
+
+
+@pytest.mark.slow
+class TestTinyMcmcMechanism:
+    """The paper's identification and discovery claims on live (tiny) MCMC.
+
+    Coarse margins on purpose: MCMC digits are platform-sensitive, and these
+    runs use far fewer waves and draws than the fleet.
+    """
+
+    def test_identification_ordering_small(self) -> None:
+        from mmm_loop.estimate import RefitSampler
+
+        regime = worlds.stationary()
+        n_waves = 12
+        sampler = RefitSampler(regime, n_waves=n_waves)
+        widths: dict[str, list[float]] = {}
+        for policy in ("greedy", "eps_greedy", "directed"):
+            finals = []
+            for seed in range(2):
+                out = run_loop(
+                    regime,
+                    policy,
+                    eps=0.30,  # raised gate so 12 waves see several moves
+                    seed_base=1000 + 100_000 * seed,
+                    noise_seed=53 + 1000 * seed,
+                    act_seed=65 + 1000 * seed,
+                    mcmc_tune=50,
+                    mcmc_draws=50,
+                    chains=2,
+                    n_waves=n_waves,
+                    sampler=sampler,
+                )
+                finals.append(float(out["ci_lambda"][-1, 0]))
+            widths[policy] = finals
+        assert np.median(widths["directed"]) < np.median(widths["greedy"])
+
+    def test_gem_discovery_mcmc(self) -> None:
+        from mmm_loop.estimate import RefitSampler
+
+        regime = worlds.gem()
+        n_waves = 16
+        sampler = RefitSampler(regime, n_waves=n_waves)
+        gem_ch = regime.gem_channel
+        budget = regime.world.budget
+        greedy = run_loop(
+            regime,
+            "greedy",
+            n_waves=n_waves,
+            sampler=sampler,
+            mcmc_tune=50,
+            mcmc_draws=50,
+            chains=2,
+        )
+        directed = run_loop(
+            regime,
+            "directed",
+            eps=0.30,
+            n_waves=n_waves,
+            sampler=sampler,
+            mcmc_tune=50,
+            mcmc_draws=50,
+            chains=2,
+        )
+        assert greedy["spend"][:, gem_ch].mean() < FLEET.gem_funded_mean_frac * budget
+        assert directed["spend"][:, gem_ch].mean() > FLEET.gem_funded_mean_frac * budget

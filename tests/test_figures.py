@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from mmm_loop import evaluate, figures
-from mmm_loop.constants import PRIOR_WIDTH_LAMBDA1_RECORDED
+from mmm_loop.constants import FLEET
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -17,7 +17,9 @@ def _style():
 @pytest.fixture(scope="module")
 def stat_synthetic(synthetic_runs, stationary_regime) -> evaluate.StationaryReduction:
     return evaluate.reduce_stationary(
-        synthetic_runs, stationary_regime, prior_width=PRIOR_WIDTH_LAMBDA1_RECORDED
+        synthetic_runs,
+        stationary_regime,
+        prior_width=FLEET.prior_width_lambda1_recorded,
     )
 
 
@@ -120,7 +122,7 @@ def test_notebook_figures(
         {
             "prior_vs_truth": figures.prior_vs_truth(stationary_regime),
             "measurement_decay": figures.measurement_decay(
-                demo, PRIOR_WIDTH_LAMBDA1_RECORDED
+                demo, FLEET.prior_width_lambda1_recorded
             ),
             "optimizer_vs_oracle": figures.optimizer_vs_oracle(
                 [100.0] * 6, stationary_regime

@@ -3,7 +3,7 @@
 One simulated year, one policy. Each wave ``t``:
 
 1. **Plan.** SLSQP on the current posterior mean gives the reported greedy
-   allocation (full multi-start basin battery on ``MULTI_START_WAVES``).
+   allocation (full multi-start basin battery on ``ALLOCATOR.multi_start_waves``).
 2. **Act.** The policy perturbs (or replaces) the plan: greedy acts the plan,
    ``spread`` acts its rotating design, the others go through
    :func:`mmm_loop.explore.apply_policy`.
@@ -26,7 +26,8 @@ the table in :mod:`mmm_loop.explore`), and the refit seeds above.
 
 References
 ----------
-.. [1] ``docs/simulation_design.md``, section 5.
+.. [1] Orduz, J. C. and De Rosa, R. (2026). "Earning and Learning in Marketing
+   Mix Models." arXiv:2612.13736.
 .. [2] Kasy, M. and Sautmann, A. (2021). "Adaptive Treatment Assignment in
    Experiments for Policy Choice." Econometrica 89(1).
 """
@@ -35,14 +36,7 @@ from typing import NotRequired, TypedDict
 
 import numpy as np
 
-from mmm_loop.constants import (
-    ACT_SEED,
-    MULTI_START_WAVES,
-    NOISE_SEED,
-    T_WAVES,
-    TRANSFER_STEP_FRACS,
-    loop_settings,
-)
+from mmm_loop.constants import ALLOCATOR, EXPLORATION, MARKET, SEEDS, loop_settings
 from mmm_loop.estimate import RefitSampler, Sampler
 from mmm_loop.explore import (
     PolicyRecord,
@@ -50,6 +44,7 @@ from mmm_loop.explore import (
     spread_design_spend,
     transfer_menu,
 )
+from mmm_loop.names import PolicyKey, RunKey
 from mmm_loop.response import adstock_now, hill
 from mmm_loop.worlds import Regime
 
@@ -94,12 +89,12 @@ def run_loop(
     eps: float = 0.10,
     *,
     seed_base: int = 1_000,
-    noise_seed: int = NOISE_SEED,
-    act_seed: int = ACT_SEED,
+    noise_seed: int = SEEDS.noise,
+    act_seed: int = SEEDS.act,
     mcmc_tune: int | None = None,
     mcmc_draws: int | None = None,
     chains: int | None = None,
-    n_waves: int = T_WAVES,
+    n_waves: int = MARKET.t_waves,
     sampler: Sampler | None = None,
 ) -> RunRecord:
     """Run one policy through one simulated year of the closed loop.
@@ -119,7 +114,7 @@ def run_loop(
         Seeds of the observation-noise and exploration streams.
     mcmc_tune, mcmc_draws, chains : int, optional
         Refit sampler settings; None means :func:`~mmm_loop.constants.loop_settings`.
-    n_waves : int, default T_WAVES
+    n_waves : int, default MARKET.t_waves
         Number of waves; must equal the sampler's compiled shape.
     sampler : Sampler, optional
         Injectable refit sampler (shared across policies in the sweep, stubbed
@@ -151,7 +146,7 @@ def run_loop(
     budget = world.budget
     rng_noise = np.random.default_rng(noise_seed)
     rng_act = np.random.default_rng(act_seed)
-    steps = [frac * budget for frac in TRANSFER_STEP_FRACS]
+    steps = [frac * budget for frac in EXPLORATION.transfer_step_fracs]
     pairs = transfer_menu(n_ch)
     history = regime.burn_in.copy()
     x_log = np.zeros((n_waves, n_ch))
@@ -188,17 +183,17 @@ def run_loop(
             eta_mean,
             budget,
             warm=warm,
-            multi_start=t in MULTI_START_WAVES,
+            multi_start=t in ALLOCATOR.multi_start_waves,
         )
         warm = s_report
-        if policy == "spread":
+        if policy == PolicyKey.SPREAD:
             s_act = spread_design_spend(t, n_ch, budget)
             rec: PolicyRecord = {
-                "eps_t": 0.0,
-                "explored": False,
-                "move": (-1, -1),
-                "u_t": 0.0,
-                "n_feasible": 0,
+                RunKey.EPS_T: 0.0,
+                RunKey.EXPLORED: False,
+                RunKey.MOVE: (-1, -1),
+                RunKey.U_T: 0.0,
+                RunKey.N_FEASIBLE: 0,
             }
         else:
             s_act, rec = apply_policy(
@@ -214,13 +209,13 @@ def run_loop(
                 steps=steps,
                 sigma_obs=world.sigma,
             )
-        eps_arr[t] = rec["eps_t"]
-        explored[t] = rec["explored"]
-        move[t] = rec["move"]
-        u_arr[t] = rec["u_t"]
+        eps_arr[t] = rec[RunKey.EPS_T]
+        explored[t] = rec[RunKey.EXPLORED]
+        move[t] = rec[RunKey.MOVE]
+        u_arr[t] = rec[RunKey.U_T]
         s_report_log[t] = s_report
         eta_mean_log[t] = eta_mean
-        n_feasible[t] = rec["n_feasible"]
+        n_feasible[t] = rec[RunKey.N_FEASIBLE]
         # Propensity of the realized action under the policy (rng-free
         # bookkeeping): the quantity off-policy evaluation consumes. The
         # directed-family and UCB picks are deterministic given the posterior,
@@ -230,15 +225,21 @@ def run_loop(
         # marginal probability of its realized transfer is strictly below
         # eps_t and is not cheaply computable; like aggressive Thompson
         # (which acts off the menu entirely) it logs NaN.
-        if policy == "eps_greedy":
+        if policy == PolicyKey.EPS_GREEDY:
             propensity[t] = (
-                rec["eps_t"] / rec["n_feasible"]
-                if rec["explored"]
-                else 1.0 - rec["eps_t"]
+                rec[RunKey.EPS_T] / rec[RunKey.N_FEASIBLE]
+                if rec[RunKey.EXPLORED]
+                else 1.0 - rec[RunKey.EPS_T]
             )
-        elif policy in ("directed", "directed_anneal", "ucb_matched"):
-            propensity[t] = rec["eps_t"] if rec["explored"] else 1.0 - rec["eps_t"]
-        elif policy in ("thompson", "thompson_matched"):
+        elif policy in (
+            PolicyKey.DIRECTED,
+            PolicyKey.DIRECTED_ANNEAL,
+            PolicyKey.UCB_MATCHED,
+        ):
+            propensity[t] = (
+                rec[RunKey.EPS_T] if rec[RunKey.EXPLORED] else 1.0 - rec[RunKey.EPS_T]
+            )
+        elif policy in (PolicyKey.THOMPSON, PolicyKey.THOMPSON_MATCHED):
             propensity[t] = np.nan
         # greedy and spread act deterministically: propensity stays 1.0
         history = np.vstack([history[1:], s_act[None, :]])
@@ -272,24 +273,24 @@ def run_loop(
         oracle[t] = r_oracle_t
         decision_ok[t] = rev_plan >= 0.95 * r_oracle_t
     out: RunRecord = {
-        "spend": spend,
-        "ci_lambda": ci_lambda,
-        "revenue": revenue,
-        "regret": regret,
-        "cum_regret": cum_regret_arr,
-        "decision_ok": decision_ok,
-        "divergences": divergences,
-        "eps_t": eps_arr,
-        "u_t": u_arr,
-        "explored": explored,
-        "move": move,
-        "x_log": x_log,
-        "y_log": y_log,
-        "s_report": s_report_log,
-        "eta_mean": eta_mean_log,
-        "rev_obs": rev_obs,
-        "n_feasible": n_feasible,
-        "propensity": propensity,
-        "oracle": oracle,
+        RunKey.SPEND: spend,
+        RunKey.CI_LAMBDA: ci_lambda,
+        RunKey.REVENUE: revenue,
+        RunKey.REGRET: regret,
+        RunKey.CUM_REGRET: cum_regret_arr,
+        RunKey.DECISION_OK: decision_ok,
+        RunKey.DIVERGENCES: divergences,
+        RunKey.EPS_T: eps_arr,
+        RunKey.U_T: u_arr,
+        RunKey.EXPLORED: explored,
+        RunKey.MOVE: move,
+        RunKey.X_LOG: x_log,
+        RunKey.Y_LOG: y_log,
+        RunKey.S_REPORT: s_report_log,
+        RunKey.ETA_MEAN: eta_mean_log,
+        RunKey.REV_OBS: rev_obs,
+        RunKey.N_FEASIBLE: n_feasible,
+        RunKey.PROPENSITY: propensity,
+        RunKey.ORACLE: oracle,
     }
     return out

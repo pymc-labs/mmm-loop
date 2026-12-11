@@ -14,7 +14,7 @@ The Hill response of channel :math:`c` at effective spend :math:`x` is
 with ceiling :math:`\\beta_c`, shape :math:`\\alpha_c` (concave for
 :math:`\\alpha < 1`, S-shaped for :math:`\\alpha > 1`), and half-saturation
 :math:`\\lambda_c`. Effective spend is the geometric adstock of the spend
-history with per-channel retention :math:`\\delta_c` over ``L_ADSTOCK + 1``
+history with per-channel retention :math:`\\delta_c` over ``MARKET.l_adstock + 1``
 weeks.
 
 Compilation is lazy: importing this module performs no pytensor work; the
@@ -36,7 +36,8 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
-from mmm_loop.constants import L_ADSTOCK
+from mmm_loop.constants import MARKET
+from mmm_loop.names import Dim
 
 SpendOrParams = float | int | np.floating | np.integer | NDArray[np.float64]
 """A scalar spend/parameter value or a float array of them."""
@@ -64,7 +65,7 @@ def _compiled() -> tuple[Callable, Callable, Callable]:
     from pytensor.graph import rewrite_graph
 
     saturation = HillSaturation()
-    adstock = GeometricAdstock(l_max=L_ADSTOCK + 1)
+    adstock = GeometricAdstock(l_max=MARKET.l_adstock + 1)
 
     s, beta, alpha, lam = (pt.dvector(n) for n in ("s", "beta", "alpha", "lam"))
     r: Any = saturation.function(
@@ -82,11 +83,11 @@ def _compiled() -> tuple[Callable, Callable, Callable]:
     delta = pt.dvector("delta")
     x_now = (
         adstock.function(
-            ptx.as_xtensor(hist, dims=("date", "channel")),
-            ptx.as_xtensor(delta, dims=("channel",)),
+            ptx.as_xtensor(hist, dims=("date", Dim.CHANNEL)),
+            ptx.as_xtensor(delta, dims=(Dim.CHANNEL,)),
             dim="date",
         )
-        .transpose("date", "channel")
+        .transpose("date", Dim.CHANNEL)
         .values[-1]
     )
     f_adstock_now = pytensor.function([hist, delta], x_now)
@@ -172,7 +173,7 @@ def adstock_now(
     Parameters
     ----------
     history : numpy.ndarray
-        Spend history of shape ``(L_ADSTOCK + 1, n_channels)``, oldest week
+        Spend history of shape ``(MARKET.l_adstock + 1, n_channels)``, oldest week
         first, newest (current) week last.
     delta : numpy.ndarray
         Per-channel retention rates in ``[0, 1)``.

@@ -10,7 +10,8 @@ numpy loads to take effect):
 
 One seed of one world runs all eight policies through
 :func:`mmm_loop.loop.run_loop` at the reduced sweep sampler settings
-(``SWEEP_CHAINS`` chains, ``SWEEP_TUNE``/``SWEEP_DRAWS``), sharing a single
+(``FLEET.sampler.chains`` chains, ``FLEET.sampler.tune`` tuning steps and
+``FLEET.sampler.draws`` draws), sharing a single
 compiled sampler, and writes one artifact pickle via
 :mod:`mmm_loop.artifacts`. The committed fleet was produced by exactly this
 procedure; the seed formulas below are its reproducibility contract:
@@ -33,24 +34,19 @@ import argparse
 import time
 from pathlib import Path
 
-from mmm_loop.constants import (
-    MASTER_SEED,
-    N_SWEEP_SEEDS,
-    SWEEP_CHAINS,
-    SWEEP_DRAWS,
-    SWEEP_TUNE,
-)
+from mmm_loop.constants import FLEET, SEEDS
 from mmm_loop.estimate import RefitSampler, Sampler
 from mmm_loop.explore import POLICY_MENU, POLICY_ORDER
 from mmm_loop.loop import RunRecord, run_loop
+from mmm_loop.names import Dir, File, PolicyLabel, RegimeName, RunKey
 from mmm_loop.worlds import Regime
 
 from mmm_loop import artifacts, worlds  # isort: skip
 
 WORLD_FACTORIES = {
-    "stationary": worlds.stationary,
-    "gem": worlds.gem,
-    "shock": worlds.shock,
+    RegimeName.STATIONARY: worlds.stationary,
+    RegimeName.GEM: worlds.gem,
+    RegimeName.SHOCK: worlds.shock,
 }
 
 
@@ -71,8 +67,8 @@ def sweep_seeds(policy_index: int, seed_index: int) -> tuple[int, int, int]:
     """
     return (
         1_000 * (policy_index + 1) + 100_000 * seed_index,
-        MASTER_SEED + 11 + 1_000 * seed_index,
-        MASTER_SEED + 23 + 1_000 * seed_index,
+        SEEDS.noise + 1_000 * seed_index,
+        SEEDS.act + 1_000 * seed_index,
     )
 
 
@@ -80,9 +76,9 @@ def run_seed(
     regime: Regime,
     seed_index: int,
     *,
-    tune: int = SWEEP_TUNE,
-    draws: int = SWEEP_DRAWS,
-    chains: int = SWEEP_CHAINS,
+    tune: int = FLEET.sampler.tune,
+    draws: int = FLEET.sampler.draws,
+    chains: int = FLEET.sampler.chains,
     sampler: Sampler | None = None,
 ) -> dict[str, RunRecord]:
     """Run all eight policies for one replication of one world.
@@ -170,15 +166,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--world", required=True, choices=sorted(WORLD_FACTORIES))
     parser.add_argument(
         "--seeds",
-        default=f"0-{N_SWEEP_SEEDS - 1}",
+        default=f"0-{FLEET.n_seeds - 1}",
         help='seed indices, e.g. "3", "0-19", or "0,2,7-9" (default: %(default)s)',
     )
     parser.add_argument(
-        "--out", type=Path, default=Path("results"), help="output root directory"
+        "--out", type=Path, default=Path(Dir.RESULTS), help="output root directory"
     )
-    parser.add_argument("--tune", type=int, default=SWEEP_TUNE)
-    parser.add_argument("--draws", type=int, default=SWEEP_DRAWS)
-    parser.add_argument("--chains", type=int, default=SWEEP_CHAINS)
+    parser.add_argument("--tune", type=int, default=FLEET.sampler.tune)
+    parser.add_argument("--draws", type=int, default=FLEET.sampler.draws)
+    parser.add_argument("--chains", type=int, default=FLEET.sampler.chains)
     args = parser.parse_args(argv)
 
     regime = WORLD_FACTORIES[args.world]()
@@ -199,10 +195,12 @@ def main(argv: list[str] | None = None) -> int:
             chains=args.chains,
             sampler=sampler,
         )
-        path = args.out / args.world / f"seed_{s}.pkl"
+        path = args.out / args.world / f"{File.SEED_PREFIX}{s}.pkl"
         artifacts.save_seed(path, runs)
         greedy_regret = (
-            100 * runs["greedy"]["cum_regret"][-1] / regime.annual_oracle_units
+            100
+            * runs[PolicyLabel.GREEDY][RunKey.CUM_REGRET][-1]
+            / regime.annual_oracle_units
         )
         print(
             f"  seed {s:2d} {time.perf_counter() - t0:6.1f}s | "

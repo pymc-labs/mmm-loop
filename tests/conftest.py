@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from mmm_loop import artifacts, worlds
-from mmm_loop.constants import T_WAVES
+from mmm_loop.constants import MARKET
 
 
 @pytest.fixture(scope="session")
@@ -48,7 +48,7 @@ class StubSampler:
     """
 
     def __init__(
-        self, regime: worlds.Regime, n_waves: int = T_WAVES, n_draws: int = 80
+        self, regime: worlds.Regime, n_waves: int = MARKET.t_waves, n_draws: int = 80
     ) -> None:
         self._regime = regime
         self.n_waves = n_waves
@@ -67,7 +67,7 @@ class StubSampler:
 def stub_sampler_factory():
     """Factory of :class:`StubSampler` doubles bound to a regime."""
 
-    def make(regime: worlds.Regime, n_waves: int = T_WAVES) -> StubSampler:
+    def make(regime: worlds.Regime, n_waves: int = MARKET.t_waves) -> StubSampler:
         return StubSampler(regime, n_waves=n_waves)
 
     return make
@@ -92,32 +92,33 @@ def synthetic_runs(stationary_regime: worlds.Regime) -> list[dict[str, dict]]:
     from mmm_loop.explore import POLICY_ORDER
 
     n_ch = stationary_regime.world.n_channels
+    n_waves = MARKET.t_waves
     r_oracle = stationary_regime.oracle_pre[1]
     seeds = []
     for s in range(2):
         runs = {}
         for k, label in enumerate(POLICY_ORDER):
             rng = np.random.default_rng(1000 * (k + 1) + s)
-            revenue = r_oracle - np.abs(rng.normal(5.0 + 3.0 * k, 2.0, T_WAVES))
+            revenue = r_oracle - np.abs(rng.normal(5.0 + 3.0 * k, 2.0, n_waves))
             regret = r_oracle - revenue
-            explored = rng.random(T_WAVES) < (0.1 if k >= 2 else 0.0)
-            u_t = np.where(explored, rng.choice([0.10, 0.25], T_WAVES), 0.0)
-            move = np.full((T_WAVES, 2), -1, dtype=int)
+            explored = rng.random(n_waves) < (0.1 if k >= 2 else 0.0)
+            u_t = np.where(explored, rng.choice([0.10, 0.25], n_waves), 0.0)
+            move = np.full((n_waves, 2), -1, dtype=int)
             move[explored] = rng.integers(0, n_ch, (int(explored.sum()), 2))
             runs[label] = {
-                "spend": rng.uniform(10.0, 200.0, (T_WAVES, n_ch)),
-                "ci_lambda": np.abs(rng.normal(60.0 - 2.0 * k, 5.0, (T_WAVES, n_ch))),
+                "spend": rng.uniform(10.0, 200.0, (n_waves, n_ch)),
+                "ci_lambda": np.abs(rng.normal(60.0 - 2.0 * k, 5.0, (n_waves, n_ch))),
                 "revenue": revenue,
                 "regret": regret,
                 "cum_regret": np.cumsum(regret),
-                "decision_ok": rng.random(T_WAVES) < 0.9,
+                "decision_ok": rng.random(n_waves) < 0.9,
                 "divergences": 0,
-                "eps_t": np.full(T_WAVES, 0.10 if k >= 2 else 0.0),
+                "eps_t": np.full(n_waves, 0.10 if k >= 2 else 0.0),
                 "u_t": u_t,
                 "explored": explored,
                 "move": move,
-                "x_log": rng.uniform(10.0, 200.0, (T_WAVES, n_ch)),
-                "y_log": rng.normal(100.0, 25.0, (T_WAVES, n_ch)),
+                "x_log": rng.uniform(10.0, 200.0, (n_waves, n_ch)),
+                "y_log": rng.normal(100.0, 25.0, (n_waves, n_ch)),
             }
         seeds.append(runs)
     return seeds

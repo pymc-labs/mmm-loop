@@ -1,9 +1,11 @@
 """Adaptive-budget simulation study: MMM plus closed-loop budget allocation.
 
-The package behind the white paper "Earning and Learning in Marketing Mix Models".
-Modules (import them directly; the top-level package imports nothing eagerly):
+The package behind the paper "Earning and Learning in Marketing Mix Models"
+(Orduz and De Rosa, 2026, arXiv:2612.13736). Modules (import them directly; the
+top-level package imports nothing eagerly):
 
-- ``constants``: frozen configuration of the study.
+- ``names``: string names shared across modules and artifacts.
+- ``constants``: frozen configuration of the study, one ``NamedTuple`` per component.
 - ``response``: ground-truth Hill/adstock response functions.
 - ``worlds``: world, prior, and regime definitions (stationary, gem, shock).
 - ``allocate``: SLSQP budget allocator and oracle.
@@ -17,6 +19,7 @@ Modules (import them directly; the top-level package imports nothing eagerly):
 - ``report``: the fleet report CLI (numbers plus paper figures).
 - ``paper``: the white-paper claims guard.
 - ``bau``: the business-as-usual data generator and MMM demo helpers.
+- ``offpolicy``: off-policy evaluation of an unrun budget rule from the exploration log.
 """
 
 from beartype.claw import beartype_this_package
@@ -33,6 +36,7 @@ __all__ = [
     "explore",
     "figures",
     "loop",
+    "names",
     "offpolicy",
     "paper",
     "report",

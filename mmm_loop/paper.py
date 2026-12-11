@@ -20,6 +20,23 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from mmm_loop.names import (
+    Aimed,
+    BauKey,
+    Count,
+    Dial,
+    Dir,
+    File,
+    FleetKey,
+    MoveSizeKey,
+    OpeKey,
+    Pct,
+    PolicyLabel,
+    PolicyStat,
+    RegimeName,
+    Section,
+)
+
 
 @dataclass(frozen=True)
 class Claim:
@@ -51,7 +68,7 @@ def split_sections(qmd_text: str) -> dict[str, str]:
     sections: dict[str, str] = {}
     abstract = extract_abstract(qmd_text)
     if abstract is not None:
-        sections["Abstract"] = abstract
+        sections[Section.ABSTRACT] = abstract
     current = ""
     body: list[str] = []
     for line in qmd_text.splitlines():
@@ -145,118 +162,133 @@ def build_claims(
 
     Parameters
     ----------
-    fleet, bau : dict
-        The committed ``fleet_numbers.json`` and ``bau_numbers.json`` payloads.
+    fleet, bau, ope : dict
+        The committed ``fleet_numbers.json``, ``bau_numbers.json`` and
+        ``ope_numbers.json`` payloads.
 
     Returns
     -------
     list of tuple
         One entry per claim.
     """
-    stat = fleet["stationary"]
-    pol = stat["policies"]
-    counts = stat["counts"]
-    pcts = stat["pcts"]
-    gem = fleet["gem"]["policies"]
-    shock = fleet["shock"]["policies"]
-    payback = stat["payback_year_end"]
-    payback_usd = stat["payback_year_end_usd_k"]
-    move = fleet["meta"]["move_size_panel"]
+    stat = fleet[RegimeName.STATIONARY]
+    pol = stat[FleetKey.POLICIES]
+    counts = stat[FleetKey.COUNTS]
+    pcts = stat[FleetKey.PCTS]
+    gem = fleet[RegimeName.GEM][FleetKey.POLICIES]
+    shock = fleet[RegimeName.SHOCK][FleetKey.POLICIES]
+    payback = stat[FleetKey.PAYBACK_YEAR_END]
+    payback_usd = stat[FleetKey.PAYBACK_YEAR_END_USD_K]
+    move = fleet[FleetKey.META][FleetKey.MOVE_SIZE_PANEL]
     if move is None:
         raise ValueError(
             "fleet_numbers.json carries a null move_size_panel; regenerate "
             "with 'pixi run report'"
         )
-    if stat["decision_ok_worst_pct"] != 100.0:
+    if stat[FleetKey.DECISION_OK_WORST_PCT] != 100.0:
         raise ValueError(
             "the paper claims every week of every re-run stayed within 5% of "
             f"the oracle, but decision_ok_worst_pct is "
-            f"{stat['decision_ok_worst_pct']}; reword the decision-quality "
+            f"{stat[FleetKey.DECISION_OK_WORST_PCT]}; reword the decision-quality "
             "passages"
         )
-    anchor = fleet["meta"]["dollar_anchor_usd"]
+    anchor = fleet[FleetKey.META][FleetKey.DOLLAR_ANCHOR_USD]
+    greedy = PolicyLabel.GREEDY
+    spread = PolicyLabel.SPREAD
+    eps = PolicyLabel.EPS_GREEDY
+    directed = PolicyLabel.DIRECTED
+    annealed = PolicyLabel.ANNEALED_DIRECTED
+    matched = PolicyLabel.THOMPSON_MATCHED
+    aggressive = PolicyLabel.THOMPSON_AGGRESSIVE
+    ucb_matched = PolicyLabel.UCB_MATCHED
+    regret = PolicyStat.REGRET_PCT_MED
+    extra = PolicyStat.EXTRA_M_VS_GREEDY
+    beats = PolicyStat.BEATS_GREEDY
+    blur = PolicyStat.BLUR_REMOVED_PCT
+    dials = PolicyStat.DIALS
+    funds = fleet[RegimeName.GEM][FleetKey.FUNDS_GEM]
 
     claims: list[tuple[str, str, str]] = [
         # ---- the abstract (YAML header, keyed "Abstract") ---------------
         (
             "abstract payback pct",
-            "Abstract",
-            rf"gives up ${payback['directed 0.10'][0]:.1f}\%$ of annual revenue "
-            rf"against greedy's ${payback['greedy'][0]:.1f}\%$",
+            Section.ABSTRACT,
+            rf"gives up ${payback[directed][0]:.1f}\%$ of annual revenue "
+            rf"against greedy's ${payback[greedy][0]:.1f}\%$",
         ),
         (
             "abstract blur",
-            "Abstract",
-            rf"eliminates ${payback['directed 0.10'][1]:.0f}\%$ of the starting "
-            rf"uncertainty against greedy's ${payback['greedy'][1]:.0f}\%$",
+            Section.ABSTRACT,
+            rf"eliminates ${payback[directed][1]:.0f}\%$ of the starting "
+            rf"uncertainty against greedy's ${payback[greedy][1]:.0f}\%$",
         ),
         (
             "abstract gem greedy",
-            "Abstract",
-            "gives up about " + _pct_int(gem["greedy"]["regret_pct_med"]),
+            Section.ABSTRACT,
+            "gives up about " + _pct_int(gem[greedy][regret]),
         ),
         (
             "abstract gem directed",
-            "Abstract",
+            Section.ABSTRACT,
             "gives up "
-            + _pct(gem["directed 0.10"]["regret_pct_med"])
+            + _pct(gem[directed][regret])
             + " and recovers about "
-            + _million(gem["directed 0.10"]["extra_M_vs_greedy"]),
+            + _million(gem[directed][extra]),
         ),
         # ---- the two-year BAU fit --------------------------------------
-        ("bau capture", "Two Years of Data", _pct(bau["oracle_capture_pct"])),
-        ("bau missing", "Two Years of Data", _pct(bau["missing_pct"])),
+        ("bau capture", "Two Years of Data", _pct(bau[BauKey.ORACLE_CAPTURE_PCT])),
+        ("bau missing", "Two Years of Data", _pct(bau[BauKey.MISSING_PCT])),
         (
             "bau blur ratio",
             "Two Years of Data",
-            f"roughly {_times_word(bau['width_ratio_worst_best'])} times",
+            f"roughly {_times_word(bau[BauKey.WIDTH_RATIO_WORST_BEST])} times",
         ),
         (
             "bau missing dollars",
             "Cost in Dollars",
-            _million(bau["missing_usd_M"]),
+            _million(bau[BauKey.MISSING_USD_M]),
         ),
         (
             "bau capture repeated",
             "Key Findings",
-            _pct(bau["oracle_capture_pct"]),
+            _pct(bau[BauKey.ORACLE_CAPTURE_PCT]),
         ),
         # ---- the trap ---------------------------------------------------
         (
             "trap spread tighter",
             "The Greedy Loop",
-            f"about {_pct_int(pcts['spread_vs_greedy_pct_tighter'])} less uncertainty",
+            f"about {_pct_int(pcts[Pct.SPREAD_VS_GREEDY_PCT_TIGHTER])} less uncertainty",
         ),
         # ---- stationary identification race ----------------------------
         (
             "directed tighter than eps",
             "Uncertainty by Policy",
-            f"${counts['directed_tighter_than_eps']}$ of the $20$ runs, "
-            f"by about {_pct_int(pcts['directed_vs_eps_pct_tighter'])}",
+            f"${counts[Count.DIRECTED_TIGHTER_THAN_EPS]}$ of the $20$ runs, "
+            f"by about {_pct_int(pcts[Pct.DIRECTED_VS_EPS_PCT_TIGHTER])}",
         ),
         (
             "directed tighter than matched",
             "Uncertainty by Policy",
-            f"${counts['directed_tighter_than_matched']}$ of the $20$ runs, "
-            f"by about {_pct_int(pcts['directed_vs_matched_pct_tighter'])}",
+            f"${counts[Count.DIRECTED_TIGHTER_THAN_MATCHED]}$ of the $20$ runs, "
+            f"by about {_pct_int(pcts[Pct.DIRECTED_VS_MATCHED_PCT_TIGHTER])}",
         ),
         (
             "ucb tighter count",
             "Uncertainty by Policy",
-            f"${counts['ucb_tighter_than_greedy']}$ of $20$",
+            f"${counts[Count.UCB_TIGHTER_THAN_GREEDY]}$ of $20$",
         ),
         (
             "directed and eps vs greedy counts",
             "Uncertainty by Policy",
-            f"${counts['directed_tighter_than_greedy']}$ and "
-            f"${counts['eps_tighter_than_greedy']}$ of $20$",
+            f"${counts[Count.DIRECTED_TIGHTER_THAN_GREEDY]}$ and "
+            f"${counts[Count.EPS_TIGHTER_THAN_GREEDY]}$ of $20$",
         ),
         # ---- tbl-uncert rows -------------------------------------------
         *[
             (
                 f"tbl-uncert {la}",
                 "Uncertainty by Policy",
-                rf"${pol[la]['width_med']}\ [{pol[la]['width_iqr'][0]},\ {pol[la]['width_iqr'][1]}]$",
+                rf"${pol[la][PolicyStat.WIDTH_MED]}\ [{pol[la][PolicyStat.WIDTH_IQR][0]},\ {pol[la][PolicyStat.WIDTH_IQR][1]}]$",
             )
             for la in pol
         ],
@@ -264,27 +296,27 @@ def build_claims(
         (
             "aimed dark shares",
             "Uncertainty by Policy",
-            rf"sent ${stat['aimed']['directed 0.10']['into_dark_pct']}\%$ of its moves "
+            rf"sent ${stat[FleetKey.AIMED][directed][Aimed.INTO_DARK_PCT]}\%$ of its moves "
             "into that starved channel, against the random explorer's even-handed "
-            rf"${stat['aimed']['eps-greedy 0.10']['into_dark_pct']}\%$",
+            rf"${stat[FleetKey.AIMED][eps][Aimed.INTO_DARK_PCT]}\%$",
         ),
         # ---- costs and payback -----------------------------------------
         (
             "greedy payback",
             "Revenue Cost",
-            f"${payback['greedy'][0]:.1f}" + r"\%$",
+            f"${payback[greedy][0]:.1f}" + r"\%$",
         ),
         (
             "directed payback",
             "Revenue Cost",
-            rf"${payback['directed 0.10'][0]:.1f}\%$ of annual revenue and eliminated "
-            rf"${payback['directed 0.10'][1]:.0f}\%$",
+            rf"${payback[directed][0]:.1f}\%$ of annual revenue and eliminated "
+            rf"${payback[directed][1]:.0f}\%$",
         ),
         (
             "payback dollars",
             "Revenue Cost",
-            rf"about $\${payback_usd['directed 0.10']}$k and greedy about "
-            rf"$\${payback_usd['greedy']}$k",
+            rf"about $\${payback_usd[directed]}$k and greedy about "
+            rf"$\${payback_usd[greedy]}$k",
         ),
         # The "every week of every re-run" wording of the next two claims is
         # gated above on decision_ok_worst_pct being exactly 100. The datum is
@@ -302,52 +334,51 @@ def build_claims(
             r"within $5\%$ of the best split in every week of every re-run "
             "of the stationary market",
         ),
-        ("premium", "Cost in Dollars", _k(stat["premium_usd_50M"])),
+        ("premium", "Cost in Dollars", _k(stat[FleetKey.PREMIUM_USD_50M])),
         (
             "greedy dollars",
             "Cost in Dollars",
-            rf"roughly \${payback_usd['greedy']}k a year",
+            rf"roughly \${payback_usd[greedy]}k a year",
         ),
         (
             "directed dollars",
             "Cost in Dollars",
-            rf"roughly \${payback_usd['directed 0.10']}k",
+            rf"roughly \${payback_usd[directed]}k",
         ),
         (
             "greedy pct in dollars section",
             "Cost in Dollars",
-            f"about ${payback['greedy'][0]:.1f}" + r"\%$ of annual revenue",
+            f"about ${payback[greedy][0]:.1f}" + r"\%$ of annual revenue",
         ),
         (
             "directed pct in dollars section",
             "Cost in Dollars",
-            f"about ${payback['directed 0.10'][0]:.1f}" + r"\%$",
+            f"about ${payback[directed][0]:.1f}" + r"\%$",
         ),
         (
             "greedy blur",
             "Cost in Dollars",
-            f"${pol['greedy']['blur_removed_pct']:.0f}" + r"\%$",
+            f"${pol[greedy][blur]:.0f}" + r"\%$",
         ),
         (
             "directed blur",
             "Cost in Dollars",
-            f"${pol['directed 0.10']['blur_removed_pct']:.0f}" + r"\%$ of the blur",
+            f"${pol[directed][blur]:.0f}" + r"\%$ of the blur",
         ),
         (
             "matched cost",
             "Cost in Dollars",
-            _k(pol["thompson matched"]["dollars_given_up_M"] * 1e6),
+            _k(pol[matched][PolicyStat.DOLLARS_GIVEN_UP_M] * 1e6),
         ),
         (
             "matched blur",
             "Cost in Dollars",
-            f"removes ${pol['thompson matched']['blur_removed_pct']:.0f}"
-            + r"\%$ of the blur",
+            f"removes ${pol[matched][blur]:.0f}" + r"\%$ of the blur",
         ),
         (
             "rotation dollars",
             "Cost in Dollars",
-            _million(pol["spread"]["regret_pct_med"] / 100 * anchor / 1e6),
+            _million(pol[spread][regret] / 100 * anchor / 1e6),
         ),
         # The ladder must scale the UNROUNDED premium (premium_usd_50M), not
         # the display-rounded premium_pts: figures.dollars_payback labels its
@@ -355,250 +386,257 @@ def build_claims(
         (
             "premium at 10M",
             "Cost in Dollars",
-            _k(stat["premium_usd_50M"] / 5),
+            _k(stat[FleetKey.PREMIUM_USD_50M] / 5),
         ),
         (
             "premium at 200M",
             "Cost in Dollars",
-            _k(stat["premium_usd_50M"] * 4),
+            _k(stat[FleetKey.PREMIUM_USD_50M] * 4),
         ),
         # ---- the two dials ---------------------------------------------
         (
             "small step cost",
             "Choosing the Settings",
-            _pct(move["steps"]["0.10"]["weekly_cost_pct"], 1),
+            _pct(
+                move[MoveSizeKey.STEPS][MoveSizeKey.SMALL_STEP][
+                    MoveSizeKey.WEEKLY_COST_PCT
+                ],
+                1,
+            ),
         ),
         (
             "large step cost",
             "Choosing the Settings",
-            _pct_int(move["steps"]["0.25"]["weekly_cost_pct"]),
+            _pct_int(
+                move[MoveSizeKey.STEPS][MoveSizeKey.LARGE_STEP][
+                    MoveSizeKey.WEEKLY_COST_PCT
+                ]
+            ),
         ),
         (
             "annealed moves split",
             "Step Size and Frequency",
-            f"${pol['annealed directed']['dials']['moves_total']}$ moves the annealed policy "
-            f"made all year, ${pol['annealed directed']['dials']['moves_first_half']}$ fall in "
-            f"the first half and ${pol['annealed directed']['dials']['moves_second_half']}$",
+            f"${pol[annealed][dials][Dial.MOVES_TOTAL]}$ moves the annealed policy "
+            f"made all year, ${pol[annealed][dials][Dial.MOVES_FIRST_HALF]}$ fall in "
+            f"the first half and ${pol[annealed][dials][Dial.MOVES_SECOND_HALF]}$",
         ),
         (
             "annealed large share",
             "Step Size and Frequency",
-            _pct_int(pol["annealed directed"]["dials"]["large_step_share"]),
+            _pct_int(pol[annealed][dials][Dial.LARGE_STEP_SHARE]),
         ),
         (
             "directed large share",
             "Exploration Policies",
-            _pct_int(pol["directed 0.10"]["dials"]["large_step_share"]),
+            _pct_int(pol[directed][dials][Dial.LARGE_STEP_SHARE]),
         ),
         (
             "annealed vs directed counts",
             "Step Size and Frequency",
-            f"${counts['annealed_tighter_than_directed']}$ of $20$ runs and cheaper in "
-            f"${counts['annealed_cheaper_than_directed']}$",
+            f"${counts[Count.ANNEALED_TIGHTER_THAN_DIRECTED]}$ of $20$ runs and cheaper in "
+            f"${counts[Count.ANNEALED_CHEAPER_THAN_DIRECTED]}$",
         ),
         (
             "annealed explore rate",
             "Step Size and Frequency",
             "explored in about "
-            f"{_pct_int(100 * pol['annealed directed']['dials']['explore_rate'])} of weeks",
+            f"{_pct_int(100 * pol[annealed][dials][Dial.EXPLORE_RATE])} of weeks",
         ),
         # ---- gem regime -------------------------------------------------
         (
             "gem greedy",
             "A Misjudged Channel",
-            _pct_int(gem["greedy"]["regret_pct_med"]),
+            _pct_int(gem[greedy][regret]),
         ),
         (
             "gem directed",
             "A Misjudged Channel",
-            _pct(gem["directed 0.10"]["regret_pct_med"]),
+            _pct(gem[directed][regret]),
         ),
         (
             "gem annealed",
             "A Misjudged Channel",
-            _pct(gem["annealed directed"]["regret_pct_med"]),
+            _pct(gem[annealed][regret]),
         ),
         (
             "gem aggressive",
             "A Misjudged Channel",
-            _pct(gem["thompson aggressive"]["regret_pct_med"]),
+            _pct(gem[aggressive][regret]),
         ),
         (
             "gem ucb",
             "A Misjudged Channel",
-            _pct(gem["ucb matched"]["regret_pct_med"]),
+            _pct(gem[ucb_matched][regret]),
         ),
         (
             "gem matched",
             "A Misjudged Channel",
-            _pct(gem["thompson matched"]["regret_pct_med"]),
+            _pct(gem[matched][regret]),
         ),
         (
             "gem spread",
             "A Misjudged Channel",
-            _pct(gem["spread"]["regret_pct_med"]),
+            _pct(gem[spread][regret]),
         ),
         (
             "gem directed dollars",
             "A Misjudged Channel",
-            _million(gem["directed 0.10"]["extra_M_vs_greedy"]),
+            _million(gem[directed][extra]),
         ),
         (
             "gem matched dollars",
             "A Misjudged Channel",
-            _million(gem["thompson matched"]["extra_M_vs_greedy"]),
+            _million(gem[matched][extra]),
         ),
         (
             "gem spread dollars",
             "A Misjudged Channel",
-            _million(gem["spread"]["extra_M_vs_greedy"]),
+            _million(gem[spread][extra]),
         ),
         (
             "gem eps dollars",
             "A Misjudged Channel",
-            _million(gem["eps-greedy 0.10"]["extra_M_vs_greedy"]),
+            _million(gem[eps][extra]),
         ),
         (
             "gem win counts",
             "A Misjudged Channel",
-            f"directed and optimistic UCB beat greedy in ${gem['directed 0.10']['beats_greedy']}$ "
+            f"directed and optimistic UCB beat greedy in ${gem[directed][beats]}$ "
             f"of $20$ runs, annealed directed and aggressive Thompson in all "
-            f"${gem['thompson aggressive']['beats_greedy']}$, and even capped matched Thompson "
-            f"in ${gem['thompson matched']['beats_greedy']}$",
+            f"${gem[aggressive][beats]}$, and even capped matched Thompson "
+            f"in ${gem[matched][beats]}$",
         ),
         (
             "gem funds counts",
             "A Misjudged Channel",
-            f"${fleet['gem']['funds_gem']['thompson matched']}$ of $20$ runs",
+            f"${funds[matched]}$ of $20$ runs",
         ),
         (
             "gem greedy never funds",
             "A Misjudged Channel",
-            f"never once funded the gem (${fleet['gem']['funds_gem']['greedy']}$ "
-            "of $20$ runs)",
+            f"never once funded the gem (${funds[greedy]}$ of $20$ runs)",
         ),
         (
             "gem eps stumbles",
             "A Misjudged Channel",
-            f"in only ${fleet['gem']['funds_gem']['eps-greedy 0.10']}$ of the $20$ runs",
+            f"in only ${funds[eps]}$ of the $20$ runs",
         ),
         (
             "gem short dollars trio",
             "A Misjudged Channel",
-            f"annealed directed ({_m_short(gem['annealed directed']['extra_M_vs_greedy'])}), "
-            f"aggressive Thompson ({_m_short(gem['thompson aggressive']['extra_M_vs_greedy'])}) "
-            f"and optimistic UCB ({_m_short(gem['ucb matched']['extra_M_vs_greedy'])})",
+            f"annealed directed ({_m_short(gem[annealed][extra])}), "
+            f"aggressive Thompson ({_m_short(gem[aggressive][extra])}) "
+            f"and optimistic UCB ({_m_short(gem[ucb_matched][extra])})",
         ),
         (
             "gem greedy share",
             "A Misjudged Channel",
-            f"near ${fleet['gem']['policies']['greedy']['final_share_pct']:.0f}"
-            + r"\%$",
+            f"near ${gem[greedy][PolicyStat.FINAL_SHARE_PCT]:.0f}" + r"\%$",
         ),
         (
             "gem oracle spend",
             "A Misjudged Channel",
-            f"${fleet['meta']['gem_oracle_spend']:.0f}$ per week",
+            f"${fleet[FleetKey.META][FleetKey.GEM_ORACLE_SPEND]:.0f}$ per week",
         ),
         # ---- shock regime ----------------------------------------------
         (
             "shock greedy",
             "A Market Shock",
-            _pct_int(shock["greedy"]["regret_pct_med"]),
+            _pct_int(shock[greedy][regret]),
         ),
         (
             "shock aggressive",
             "A Market Shock",
-            _million(shock["thompson aggressive"]["extra_M_vs_greedy"])
-            + f" a year over greedy (${shock['thompson aggressive']['beats_greedy']}$ of $20$",
+            _million(shock[aggressive][extra])
+            + f" a year over greedy (${shock[aggressive][beats]}$ of $20$",
         ),
         (
             "shock matched",
             "A Market Shock",
-            _million(shock["thompson matched"]["extra_M_vs_greedy"]),
+            _million(shock[matched][extra]),
         ),
         (
             "shock directed",
             "A Market Shock",
-            _million(shock["directed 0.10"]["extra_M_vs_greedy"]),
+            _million(shock[directed][extra]),
         ),
         (
             "shock annealed",
             "A Market Shock",
-            _million(shock["annealed directed"]["extra_M_vs_greedy"]),
+            _million(shock[annealed][extra]),
         ),
         (
             "shock eps",
             "A Market Shock",
-            _million(shock["eps-greedy 0.10"]["extra_M_vs_greedy"]),
+            _million(shock[eps][extra]),
         ),
         (
             "shock ucb",
             "A Market Shock",
-            _million(shock["ucb matched"]["extra_M_vs_greedy"])
-            + f" (${shock['ucb matched']['beats_greedy']}$ of $20$",
+            _million(shock[ucb_matched][extra])
+            + f" (${shock[ucb_matched][beats]}$ of $20$",
         ),
         (
             "shock surge count",
             "A Market Shock",
-            f"captured the surge in ${fleet['shock']['funds_gem']['greedy']}$ "
+            f"captured the surge in ${fleet[RegimeName.SHOCK][FleetKey.FUNDS_GEM][greedy]}$ "
             "of $20$ runs",
         ),
         # ---- takeaways and appendix ------------------------------------
         (
             "family sharpest",
             "Key Findings",
-            f"ended sharpest in ${counts['directed_family_sharpest_of_active']}$ of $20$ runs, "
+            f"ended sharpest in ${counts[Count.DIRECTED_FAMILY_SHARPEST_OF_ACTIVE]}$ of $20$ runs, "
             f"and the greedy loop ended blurriest of all seven in "
-            f"${counts['greedy_blurriest_of_active']}$",
+            f"${counts[Count.GREEDY_BLURRIEST_OF_ACTIVE]}$",
         ),
         (
             "aggressive earns puzzle",
             "Thompson Sampling and UCB",
-            f"only ${counts['aggressive_earns_more_than_eps']}$ of $20$ runs",
+            f"only ${counts[Count.AGGRESSIVE_EARNS_MORE_THAN_EPS]}$ of $20$ runs",
         ),
         (
             "matched earns count",
             "Thompson Sampling and UCB",
-            f"${counts['matched_earns_more_than_directed']}$ of $20$ runs",
+            f"${counts[Count.MATCHED_EARNS_MORE_THAN_DIRECTED]}$ of $20$ runs",
         ),
         (
             "matched premium",
             "Thompson Sampling and UCB",
-            f"about ${pol['thompson matched']['regret_pct_med'] - pol['greedy']['regret_pct_med']:.2f}$ points",
+            f"about ${pol[matched][regret] - pol[greedy][regret]:.2f}$ points",
         ),
         # ---- reproducibility -------------------------------------------
         (
             "fleet shape",
             "Reproducibility",
-            f"${fleet['meta']['n_seeds']}$ seeds times $8$ policies times $3$ worlds",
+            f"${fleet[FleetKey.META][FleetKey.N_SEEDS]}$ seeds times $8$ policies times $3$ worlds",
         ),
         # ---- the off-policy appendix ------------------------------------
         (
             "ope ips",
             "Reusing the Exploration Log",
-            rf"${ope['ips_mean']:.1f} \pm {ope['ips_std']:.1f}$ against a true "
-            rf"${ope['true_value']:.1f}$",
+            rf"${ope[OpeKey.IPS_MEAN]:.1f} \pm {ope[OpeKey.IPS_STD]:.1f}$ against a true "
+            rf"${ope[OpeKey.TRUE_VALUE]:.1f}$",
         ),
         (
             "ope dr",
             "Reusing the Exploration Log",
-            rf"${ope['dr_mean']:.1f} \pm {ope['dr_std']:.1f}$",
+            rf"${ope[OpeKey.DR_MEAN]:.1f} \pm {ope[OpeKey.DR_STD]:.1f}$",
         ),
         (
             "ope spread ratio",
             "Reusing the Exploration Log",
-            rf"${ope['spread_ratio']:.1f}$ times steadier",
+            rf"${ope[OpeKey.SPREAD_RATIO]:.1f}$ times steadier",
         ),
         (
             "ope error",
             "Reusing the Exploration Log",
-            rf"${ope['dr_error_pct']:.1f}\%$",
+            rf"${ope[OpeKey.DR_ERROR_PCT]:.1f}\%$",
         ),
         (
             "ope zero matches",
             "Reusing the Exploration Log",
-            f"${ope['zero_match_runs']}$ of the ${ope['n_replications']}$ replications",
+            f"${ope[OpeKey.ZERO_MATCH_RUNS]}$ of the ${ope[OpeKey.N_REPLICATIONS]}$ replications",
         ),
     ]
     return claims
@@ -668,10 +706,10 @@ def main(argv: list[str] | None = None) -> int:
     from mmm_loop.artifacts import REPO_ROOT
 
     results = check_claims(
-        REPO_ROOT / "docs" / "white_paper" / "white_paper.qmd",
-        REPO_ROOT / "data" / "fleet" / "fleet_numbers.json",
-        REPO_ROOT / "data" / "bau_numbers.json",
-        REPO_ROOT / "data" / "ope" / "ope_numbers.json",
+        REPO_ROOT / Dir.DOCS / Dir.WHITE_PAPER / "white_paper.qmd",
+        REPO_ROOT / Dir.DATA / Dir.FLEET / File.FLEET_NUMBERS_JSON,
+        REPO_ROOT / Dir.DATA / File.BAU_NUMBERS_JSON,
+        REPO_ROOT / Dir.DATA / Dir.OPE / File.OPE_NUMBERS_JSON,
     )
     failures = [c for c in results if not c.ok]
     for claim in results:

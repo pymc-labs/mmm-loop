@@ -16,7 +16,7 @@ renders the paper figures of :data:`mmm_loop.figures.PAPER_FIGURES` into
 
 The move-size panel and the informativeness figure reduce the committed
 posterior draws ``data/fleet/move_size_eta_panel.npz`` (one refit of the
-greedy loop's 13-week history at seed ``MOVE_SIZE_SEED``; MCMC is
+greedy loop's 13-week history at seed ``MOVE_SIZE.seed``; MCMC is
 platform-sensitive, so the draws are frozen like the fleet itself and the
 default report runs no MCMC at all). ``--refit-move-size`` re-measures the
 panel and rewrites the frozen draws. The prior width of ``lambda_1`` defaults
@@ -24,7 +24,7 @@ to the exact lognormal closed form (``Regime.prior_width_lambda1``), which
 anchors every blur-removed percentage; ``--recompute-prior-width`` measures
 the same quantity with a fresh MCMC prior fit as a cross-check (a Monte Carlo
 estimate, so expect small shifts; the historical recorded estimate is
-``PRIOR_WIDTH_LAMBDA1_RECORDED``).
+``FLEET.prior_width_lambda1_recorded``).
 """
 
 import argparse
@@ -32,18 +32,13 @@ from pathlib import Path
 
 import numpy as np
 
-from mmm_loop.constants import PRIOR_WIDTH_LAMBDA1_RECORDED
+from mmm_loop.constants import FLEET, MOVE_SIZE
+from mmm_loop.names import Dir, FigureName, File, PolicyLabel, RegimeName, RunKey
 
 from mmm_loop import artifacts, evaluate, figures, worlds  # isort: skip
 
-MOVE_SIZE_HISTORY_WEEKS = 13
-"""Posterior vintage of the move-size panel: one quarter of the greedy loop."""
-
-MOVE_SIZE_SEED = 20260730
-"""Refit seed of the move-size panel's posterior."""
-
 MOVE_SIZE_DRAWS_PATH = (
-    artifacts.REPO_ROOT / "data" / "fleet" / "move_size_eta_panel.npz"
+    artifacts.REPO_ROOT / Dir.DATA / Dir.FLEET / "move_size_eta_panel.npz"
 )
 """The frozen move-size posterior draws (committed; see the module note)."""
 
@@ -68,7 +63,7 @@ def load_move_size_draws(path: Path | None = None) -> np.ndarray:
             "'pixi run report --refit-move-size'"
         )
     with np.load(path) as data:
-        return np.asarray(data["eta_draws"], dtype=float)
+        return np.asarray(data[File.ETA_DRAWS_KEY], dtype=float)
 
 
 def refit_move_size_draws(
@@ -94,16 +89,16 @@ def refit_move_size_draws(
 
     sampler = RefitSampler(regime)
     eta_panel, _ = sampler.sample(
-        np.asarray(greedy_run["x_log"]),
-        np.asarray(greedy_run["y_log"]),
-        MOVE_SIZE_HISTORY_WEEKS,
-        MOVE_SIZE_SEED,
-        tune=500,
-        draws=500,
-        chains=4,
+        np.asarray(greedy_run[RunKey.X_LOG]),
+        np.asarray(greedy_run[RunKey.Y_LOG]),
+        MOVE_SIZE.history_weeks,
+        MOVE_SIZE.seed,
+        tune=MOVE_SIZE.sampler.tune,
+        draws=MOVE_SIZE.sampler.draws,
+        chains=MOVE_SIZE.sampler.chains,
     )
     path.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(path, eta_draws=eta_panel)
+    np.savez_compressed(path, **{File.ETA_DRAWS_KEY: eta_panel})  # ty: ignore[invalid-argument-type]
     return eta_panel
 
 
@@ -133,10 +128,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--figures",
         type=Path,
-        default=artifacts.REPO_ROOT / "docs" / "white_paper" / "figures",
+        default=artifacts.REPO_ROOT / Dir.DOCS / Dir.WHITE_PAPER / "figures",
     )
     parser.add_argument(
-        "--numbers", type=Path, default=artifacts.REPO_ROOT / "data" / "fleet"
+        "--numbers", type=Path, default=artifacts.REPO_ROOT / Dir.DATA / Dir.FLEET
     )
     parser.add_argument(
         "--move-size-draws",
@@ -178,18 +173,20 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"recomputed prior width on lambda_1: {prior_width:.2f} "
             f"(exact closed form: {stationary_regime.prior_width_lambda1:.2f}, "
-            f"recorded MCMC estimate: {PRIOR_WIDTH_LAMBDA1_RECORDED})",
+            f"recorded MCMC estimate: {FLEET.prior_width_lambda1_recorded})",
             flush=True,
         )
 
     print("reducing the three worlds ...", flush=True)
-    stationary_runs = artifacts.load_world(root, "stationary")
+    stationary_runs = artifacts.load_world(root, RegimeName.STATIONARY)
     stat = evaluate.reduce_stationary(
         stationary_runs, stationary_regime, prior_width=prior_width
     )
-    gem_red = evaluate.reduce_regime(artifacts.load_world(root, "gem"), gem_regime)
+    gem_red = evaluate.reduce_regime(
+        artifacts.load_world(root, RegimeName.GEM), gem_regime
+    )
     shock_red = evaluate.reduce_regime(
-        artifacts.load_world(root, "shock"), shock_regime
+        artifacts.load_world(root, RegimeName.SHOCK), shock_regime
     )
 
     if args.refit_move_size:
@@ -197,7 +194,9 @@ def main(argv: list[str] | None = None) -> int:
             "refitting the move-size panel posterior (500/500, one fit) ...", flush=True
         )
         eta_panel = refit_move_size_draws(
-            stationary_regime, stationary_runs[0]["greedy"], args.move_size_draws
+            stationary_regime,
+            stationary_runs[0][PolicyLabel.GREEDY],
+            args.move_size_draws,
         )
         print(f"froze the draws to {args.move_size_draws}", flush=True)
     else:
@@ -209,34 +208,42 @@ def main(argv: list[str] | None = None) -> int:
         gem_red,
         shock_red,
         gem_oracle_spend=float(gem_regime.oracle_pre[0][gem_regime.gem_channel]),
-        move_size=evaluate.move_size_meta(panel, MOVE_SIZE_HISTORY_WEEKS),
+        move_size=evaluate.move_size_meta(panel, MOVE_SIZE.history_weeks),
         dark_channel=stationary_regime.gem_channel,
     )
     evaluate.write_fleet_numbers(
-        payload, args.numbers / "fleet_numbers.json", args.numbers / "fleet_numbers.txt"
+        payload,
+        args.numbers / File.FLEET_NUMBERS_JSON,
+        args.numbers / File.FLEET_NUMBERS_TXT,
     )
     print(f"wrote {args.numbers}/fleet_numbers.{{json,txt}}", flush=True)
 
     args.figures.mkdir(parents=True, exist_ok=True)
     renders = {
-        "saturation_curves": lambda: figures.saturation_curves(stationary_regime),
-        "policy_comparison": lambda: figures.policy_comparison(stat),
-        "aimed_vs_unaimed": lambda: figures.aimed_vs_unaimed(stat, stationary_regime),
-        "regret_tradeoff": lambda: figures.regret_tradeoff(stat),
-        "payback_curve": lambda: figures.payback_curve(stat),
-        "dollars_payback": lambda: figures.dollars_payback(stat),
-        "gem_spend": lambda: figures.gem_spend(gem_red, gem_regime),
-        "earn_curve": lambda: figures.earn_curve(gem_red),
-        "dollars_bar": lambda: figures.dollars_bar(gem_red),
-        "shock_trajectory": lambda: figures.shock_trajectory(shock_red, shock_regime),
-        "curve_probe_schematic": figures.curve_probe_schematic,
-        "learning_band_collapse": lambda: figures.learning_band_collapse(
+        FigureName.SATURATION_CURVES: lambda: figures.saturation_curves(
             stationary_regime
         ),
-        "move_size_annealing": lambda: figures.move_size_annealing(
+        FigureName.POLICY_COMPARISON: lambda: figures.policy_comparison(stat),
+        FigureName.AIMED_VS_UNAIMED: lambda: figures.aimed_vs_unaimed(
+            stat, stationary_regime
+        ),
+        FigureName.REGRET_TRADEOFF: lambda: figures.regret_tradeoff(stat),
+        FigureName.PAYBACK_CURVE: lambda: figures.payback_curve(stat),
+        FigureName.DOLLARS_PAYBACK: lambda: figures.dollars_payback(stat),
+        FigureName.GEM_SPEND: lambda: figures.gem_spend(gem_red, gem_regime),
+        FigureName.EARN_CURVE: lambda: figures.earn_curve(gem_red),
+        FigureName.DOLLARS_BAR: lambda: figures.dollars_bar(gem_red),
+        FigureName.SHOCK_TRAJECTORY: lambda: figures.shock_trajectory(
+            shock_red, shock_regime
+        ),
+        FigureName.CURVE_PROBE_SCHEMATIC: figures.curve_probe_schematic,
+        FigureName.LEARNING_BAND_COLLAPSE: lambda: figures.learning_band_collapse(
+            stationary_regime
+        ),
+        FigureName.MOVE_SIZE_ANNEALING: lambda: figures.move_size_annealing(
             stat, panel, stationary_regime
         ),
-        "informativeness": lambda: figures.informativeness(
+        FigureName.INFORMATIVENESS: lambda: figures.informativeness(
             stationary_regime, eta_panel
         ),
     }
@@ -244,7 +251,13 @@ def main(argv: list[str] | None = None) -> int:
         path = args.figures / f"{name}.png"
         save_dpi = (
             150
-            if name in ("gem_spend", "earn_curve", "shock_trajectory", "dollars_bar")
+            if name
+            in (
+                FigureName.GEM_SPEND,
+                FigureName.EARN_CURVE,
+                FigureName.SHOCK_TRAJECTORY,
+                FigureName.DOLLARS_BAR,
+            )
             else 160
         )
         figures.save_figure(renders[name](), path, dpi=save_dpi)

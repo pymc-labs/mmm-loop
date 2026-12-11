@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mmm_loop import artifacts, evaluate
-from mmm_loop.constants import PRIOR_WIDTH_LAMBDA1_RECORDED
+from mmm_loop import artifacts, evaluate, worlds
+from mmm_loop.constants import FLEET, MOVE_SIZE
 
 REPO = Path(__file__).resolve().parent.parent
 COMMITTED_NUMBERS = REPO / "data" / "fleet" / "fleet_numbers.json"
@@ -45,7 +45,9 @@ class TestSyntheticReductions:
         self, synthetic_runs, stationary_regime
     ) -> None:
         stat = evaluate.reduce_stationary(
-            synthetic_runs, stationary_regime, prior_width=PRIOR_WIDTH_LAMBDA1_RECORDED
+            synthetic_runs,
+            stationary_regime,
+            prior_width=FLEET.prior_width_lambda1_recorded,
         )
         assert stat.n_seeds == 2
         assert stat.t_waves == 52
@@ -77,7 +79,9 @@ class TestSyntheticReductions:
 
     def test_dials_schema(self, synthetic_runs, stationary_regime) -> None:
         stat = evaluate.reduce_stationary(
-            synthetic_runs, stationary_regime, prior_width=PRIOR_WIDTH_LAMBDA1_RECORDED
+            synthetic_runs,
+            stationary_regime,
+            prior_width=FLEET.prior_width_lambda1_recorded,
         )
         # Non-exploring policies carry the reduced 3-key schema.
         assert stat.dials["greedy"] == {
@@ -163,7 +167,7 @@ def regenerated(fleet_root, committed) -> dict:
         gem_red,
         shock_red,
         gem_oracle_spend=float(gem_regime.oracle_pre[0][gem_regime.gem_channel]),
-        move_size=evaluate.move_size_meta(panel, report.MOVE_SIZE_HISTORY_WEEKS),
+        move_size=evaluate.move_size_meta(panel, MOVE_SIZE.history_weeks),
         dark_channel=stationary_regime.gem_channel,
     )
 
@@ -196,3 +200,58 @@ class TestReproductionGuard:
     def test_annual_oracle_anchors(self, regenerated) -> None:
         annual = regenerated["meta"]["annual_oracle"]
         assert annual == {"stationary": 40803.1, "gem": 43880.3, "shock": 45848.0}
+
+
+class TestFleetRegretAccounting:
+    """Regret recomputed from the oracle-free revenue log against the
+    certified oracle: cumulative regret is positive in every committed run,
+    while weekly regret keeps a small negative tail (the carryover transient
+    the paper's oracle fine print names)."""
+
+    # (negative weekly-regret count out of 8320, minimum terminal cum regret)
+    EXPECTED = {
+        "stationary": (146, 212.9),
+        "gem": (99, 406.4),
+        "shock": (65, 853.0),
+    }
+
+    @pytest.mark.parametrize("world", ["stationary", "gem", "shock"])
+    def test_accounting(self, fleet_root, world: str) -> None:
+        regime = getattr(worlds, world)()
+        runs = artifacts.load_world(fleet_root, world)
+        oracle = np.array([regime.oracle_at(t)[1] for t in range(52)])
+        n_neg = 0
+        min_final = np.inf
+        for r in runs:
+            for rec in r.values():
+                regret_t = oracle - np.asarray(rec["revenue"])
+                n_neg += int((regret_t < -1e-9).sum())
+                min_final = min(min_final, float(regret_t.sum()))
+        exp_neg, exp_min = self.EXPECTED[world]
+        assert n_neg == exp_neg
+        assert min_final == pytest.approx(exp_min, abs=0.1)
+        assert min_final > 0.0
+
+    def test_stationary_identity_with_stored_arrays(self, fleet_root) -> None:
+        # The stationary oracle is unchanged by the battery fix, so there the
+        # recompute must reproduce the loop's stored cum_regret exactly.
+        regime = worlds.stationary()
+        runs = artifacts.load_world(fleet_root, "stationary")
+        oracle = np.array([regime.oracle_at(t)[1] for t in range(52)])
+        for r in runs:
+            for rec in r.values():
+                recomputed = np.cumsum(oracle - np.asarray(rec["revenue"]))
+                np.testing.assert_allclose(
+                    recomputed, np.asarray(rec["cum_regret"]), atol=1e-6
+                )
+
+
+def test_premium_is_the_paired_median(fleet_root) -> None:
+    regime = worlds.stationary()
+    stat = evaluate.reduce_stationary(
+        artifacts.load_world(fleet_root, "stationary"),
+        regime,
+        prior_width=regime.prior_width_lambda1,
+    )
+    paired = float(np.median(stat.rpct["directed 0.10"] - stat.rpct["greedy"]))
+    assert stat.premium_pts == pytest.approx(paired, abs=1e-12)
