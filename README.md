@@ -1,59 +1,97 @@
-# mmm_loop
+# Earning and Learning in Marketing Mix Models
 
-The simulation study behind the white paper **"Earning and Learning in Marketing Mix Models"** (`docs/white_paper/white_paper.qmd`): a closed loop where a marketing mix model (MMM) is re-fit weekly by exact MCMC, a budget optimizer acts on it, and eight exploration policies compete on what they earn versus what they let the model learn, across three regimes (a stable roughly-right market, a hidden-gem market the model is wrong about, and a mid-year market shock).
+This repository contains the code to reproduce the results of the paper [Earning and Learning in Marketing Mix Models](https://arxiv.org/abs/2612.13736) (Orduz and De Rosa, 2026).
+
+Marketing mix models (MMMs) usually run in a loop. We fit the model on past spend and revenue, an optimizer turns its saturation curves into a budget split, we spend that split, and we fit the model again when new data arrive. The paper simulates this loop in a market with $6$ channels and known true curves. It fits a Bayesian MMM again every week for one simulated year and compares $8$ budget policies on what they earn and on what they let the model learn. Each policy runs $20$ times in $3$ markets:
+
+- **Stationary:** The model starts roughly right and the market does not change.
+- **Hidden gem:** The model starts wrong about one channel that gets almost no budget.
+- **Shock:** The hidden-gem market, where the ceiling of that channel jumps in the middle of the year.
+
+## Citation
+
+If you use this code, please cite the paper:
+
+```bibtex
+@misc{orduz2026earninglearningmarketingmix,
+  title={Earning and Learning in Marketing Mix Models},
+  author={Juan Camilo Orduz and Rocco De Rosa},
+  year={2026},
+  eprint={2612.13736},
+  archivePrefix={arXiv},
+  primaryClass={q-fin.TR},
+  url={https://arxiv.org/abs/2612.13736},
+}
+```
 
 ## Features
 
-- A known-truth six-channel MMM world (Hill saturation, geometric adstock) built from its KKT optimality conditions, with the truth evaluated through the actual pymc-marketing component graphs.
-- The closed plan/act/observe/refit loop with a nutpie-compiled Bayesian refit every week and eight budget policies (greedy, rotating spread, eps-greedy, directed information-gain, annealed directed, matched UCB, matched Thompson, aggressive Thompson).
-- Committed raw fleet artifacts (20 seeds x 8 policies x 3 worlds in `data/fleet/`) plus deterministic reductions, so every number and figure in the white paper regenerates from one command and is re-checked by the test suite on every CI run.
+- **Known truth:** Each channel has Hill saturation and geometric adstock. We build each market from its Karush-Kuhn-Tucker (KKT) optimality conditions and evaluate the truth through the component graphs of pymc-marketing.
+- **Closed loop:** Every week we plan, act, observe, and fit the Bayesian model again with nutpie. The $8$ budget policies are greedy, rotating spread, eps-greedy, directed information gain, annealed directed, matched UCB, matched Thompson, and aggressive Thompson.
+- **Committed results:** The raw fleet ($20$ seeds, $8$ policies, $3$ markets) is in `data/fleet/`, and the off-policy logs are in `data/ope/`. Deterministic reductions turn them into the fleet and off-policy numbers and figures of the paper. On every CI run, the test suite recomputes these numbers from the committed files and checks the prose of the paper against the frozen number sheets in `data/`.
+
+## Installation
+
+We manage the environment with [pixi](https://pixi.sh/latest/). The package needs Python $3.12$ or higher.
+
+```shell
+pixi install
+```
 
 ## Usage
 
+The pixi tasks regenerate the results of the paper:
+
 ```shell
-pixi run report                       # regenerate data/fleet/fleet_numbers.{json,txt} + all paper figures
-pixi run bau                          # regenerate data/bau_numbers.json (the two-year MMM demo numbers)
-pixi run sweep --world gem --seeds 0  # re-run one fleet replication (all 8 policies, ~10-20 min)
-pixi run paper                        # render the white paper PDF with quarto
+pixi run report                       # data/fleet/fleet_numbers.{json,txt} and the paper figures
+pixi run bau                          # data/bau_numbers.json (the two-year MMM demo)
+pixi run ope                          # data/ope/ (the off-policy evaluation logs and numbers)
+pixi run sweep --world gem --seeds 0  # one fleet replication (all eight policies, 10 to 20 minutes)
+pixi run paper                        # the white paper PDF with Quarto
 ```
 
-From Python, everything is importable:
+`pixi run report` reads the committed fleet and runs no MCMC. The sweep runs MCMC, and MCMC results depend on the platform and the library builds. So a new sweep reproduces the qualitative results but not the exact pickles. The committed fleet is the reference for the numbers of the paper (see `data/fleet/README.md`).
+
+From Python, we import the modules directly:
 
 ```python
-from mmm_loop import worlds, estimate
+from mmm_loop import estimate, worlds
 from mmm_loop.loop import run_loop
+from mmm_loop.names import PolicyKey
 
 regime = worlds.gem()
-run = run_loop(regime, "directed", eps=0.10, sampler=estimate.RefitSampler(regime))
+run = run_loop(regime, PolicyKey.DIRECTED, eps=0.10, sampler=estimate.RefitSampler(regime))
 ```
 
-The two committed notebooks (`notebooks/adaptive_budget_simulation.ipynb` for the stationary regime, `notebooks/harder_regimes.ipynb` for the hidden-gem and shock regimes) tell the story with package calls only.
+The story of the paper is in $2$ notebooks that only call the package:
+
+- `notebooks/adaptive_budget_simulation.ipynb`: the stationary market.
+- `notebooks/harder_regimes.ipynb`: the hidden-gem and shock markets.
 
 ## Project Structure
 
-- `mmm_loop/`: the package (world construction, allocator, policies, refit, loop, sweep, artifact handling, reductions, figures, the report/bau CLIs, and the white-paper claims guard)
-- `tests/`: pytest suite mirroring the package, including the reproduction guard that recomputes the fleet reduction from the committed tarball and the claims guard that checks the paper's prose against the frozen numbers
-- `notebooks/`: the two committed story notebooks (authored as jupytext `py:percent`, executed end to end; see `AGENTS.md`)
-- `data/`: the committed fleet tarball with provenance (`data/fleet/README.md`) and the frozen number sheets the paper quotes
-- `docs/`: the white paper (qmd, figures, PDF) and the simulation design document
+- `mmm_loop/`: The package. It holds the simulated markets, the allocator, the policies, the refit, the loop, the sweep, the artifacts, the reductions, the figures, the command-line tools, and the claims guard of the paper. `names.py` holds the string names that the modules share, and `constants.py` holds the frozen configuration of the study.
+- `tests/`: The pytest suite, with one test file per module. The reproduction guard recomputes the fleet reduction from the committed tarball, and the claims guard checks the numbers in the paper against the frozen number sheets.
+- `notebooks/`: The story notebooks.
+- `data/`: The committed fleet tarball with its provenance (`data/fleet/README.md`), the off-policy logs, and the frozen number sheets that the paper quotes.
+- `docs/`: The white paper (Quarto source, figures, and PDF), the arXiv source, and a blog post.
 
 ## Development
 
-This package has been created with [pymc-labs/project-starter](https://github.com/pymc-labs/project-starter). It features:
+We created this package with [pymc-labs/project-starter](https://github.com/pymc-labs/project-starter). It uses these tools:
 
-- 📦 **`pixi`** for dependency and environment management.
-- 🧹 **`pre-commit`** for formatting, spellcheck, etc. If everyone uses the same standard formatting, then PRs won't have flaky formatting updates that distract from the actual contribution. Reviewing code will be much easier.
-- 🏷️ **`beartype`** for runtime type checking. If you know what's going in and out of functions just by reading the code, then it's easier to debug. And if these types are even enforced at runtime with tools like `beartype`, then there's a whole class of bugs that can never enter your code.
-- 🧪 **`pytest`** for testing. Meanwhile, with `beartype` handling type checks, tests do not have to assert types, and can merely focus on whether the actual logic works.
-- 🔄 **Github Actions** for running the pre-commit checks on each PR, automated testing and dependency management (dependabot).
+- **pixi:** We manage the dependencies and the environments with pixi.
+- **pre-commit:** Before every commit, ruff formats and lints the code, ty checks the types, and codespell checks the spelling.
+- **beartype:** It checks the type hints of the package at run time.
+- **pytest:** The fast tests run with `pixi run test` and the slow MCMC tests with `pixi run test-slow`.
+- **GitHub Actions:** The pre-commit checks and the tests run on every pull request, and Dependabot keeps the GitHub Actions up to date.
 
-### Prerequisites
+To install the pre-commit hooks, run:
 
-- Python 3.11 or higher
-- [Pixi package manager](https://pixi.sh/latest/)
+```shell
+pixi run pre-commit install
+```
 
-### Get started
+## License
 
-1. Run `pixi install` to install the dependencies.
-2. Run `pixi r test` to run the tests.
-3. Run `pre-commit install` to set up pre-commit hooks.
+This project is licensed under the [Apache License 2.0](LICENSE).
