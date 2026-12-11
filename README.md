@@ -78,8 +78,6 @@ The story of the paper is in $2$ notebooks that only call the package:
 
 ## Development
 
-We created this package with [pymc-labs/project-starter](https://github.com/pymc-labs/project-starter). It uses these tools:
-
 - **pixi:** We manage the dependencies and the environments with pixi.
 - **pre-commit:** Before every commit, ruff formats and lints the code, ty checks the types, and codespell checks the spelling.
 - **beartype:** It checks the type hints of the package at run time.
