@@ -782,10 +782,9 @@ loop with a full Bayesian re-fit every week at reduced sampler settings (nutpie 
 $200$ draws per re-fit). The refit stream of each policy is seeded as $1000(k+1) + 100000s$ for policy index $k$ and
 seed $s$, and the observation-noise and exploration streams use $53 + 1000s$ and $65 + 1000s$.
 
-The raw per-seed records ship in `data/fleet/` of that repository, and `pixi run report` reduces them to
-`data/fleet/fleet_numbers.json` and regenerates every figure in this paper. The test suite of the repository recomputes
-that reduction and checks the numbers quoted in this text on every run. The numbers of the two-year fit are frozen the
-same way in `data/bau_numbers.json` (`pixi run bau`).
+The raw per-seed records ship with the repository, together with the code that reduces them to every number and figure
+in this paper, and the repository README explains how to run it. The test suite of the repository checks the numbers
+quoted in this text, including those of the two-year fit, against the committed records on every run.
 
 Two companion notebooks, `adaptive_budget_simulation.ipynb` and `harder_regimes.ipynb`, walk through the mechanism with
 the same package. MCMC trajectories are sensitive to floating-point differences across platforms, so re-running the
