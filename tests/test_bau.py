@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from mmm_loop import bau
+from mmm_loop.constants import BAU
 
 
 def test_bau_rng_is_deterministic() -> None:
@@ -31,9 +32,9 @@ def test_bau_summary_rounding() -> None:
 @pytest.mark.slow
 def test_generate_bau_data_shapes_and_reproducibility(stationary_regime) -> None:
     x1, y1 = bau.generate_bau_data(stationary_regime, bau.bau_rng())
-    assert len(x1) == bau.T_BAU
+    assert len(x1) == BAU.t_bau
     assert list(x1.columns) == ["date", *stationary_regime.world.channels]
-    assert len(y1) == bau.T_BAU
+    assert len(y1) == BAU.t_bau
     assert np.all(x1[stationary_regime.world.channels].to_numpy() > 0)
     x2, y2 = bau.generate_bau_data(stationary_regime, bau.bau_rng())
     np.testing.assert_array_equal(

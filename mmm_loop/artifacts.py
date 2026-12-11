@@ -19,17 +19,21 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from mmm_loop.explore import POLICY_ORDER
+from mmm_loop.names import Dir, File, PolicyLabel, RegimeName
 
-CANONICAL_LABELS = {"thompson": "thompson aggressive", "ucb": "ucb matched"}
+CANONICAL_LABELS = {
+    PolicyLabel.THOMPSON: PolicyLabel.THOMPSON_AGGRESSIVE,
+    PolicyLabel.UCB: PolicyLabel.UCB_MATCHED,
+}
 """Engine label to display label; all other labels are already canonical."""
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 """The repository root, anchored to the package location (works from any cwd)."""
 
-FLEET_TARBALL = REPO_ROOT / "data" / "fleet" / "mmm_fleet_raw_20260728.tar.gz"
+FLEET_TARBALL = REPO_ROOT / Dir.DATA / Dir.FLEET / "mmm_fleet_raw_20260728.tar.gz"
 """The committed raw fleet."""
 
-FLEET_WORLDS = ("stationary", "gem", "shock")
+FLEET_WORLDS = (RegimeName.STATIONARY, RegimeName.GEM, RegimeName.SHOCK)
 """Worlds contained in the fleet tarball."""
 
 
@@ -104,8 +108,8 @@ def load_world(root: Path, world: str) -> list[dict[str, dict]]:
         One ``{policy_label: run_record}`` per seed, in seed order.
     """
     paths = sorted(
-        (root / world).glob("seed_*.pkl"),
-        key=lambda p: int(p.stem.removeprefix("seed_")),
+        (root / world).glob(File.SEED_GLOB),
+        key=lambda p: int(p.stem.removeprefix(File.SEED_PREFIX)),
     )
     if not paths:
         raise FileNotFoundError(f"no seed pickles under {root / world}")
@@ -132,7 +136,7 @@ def ensure_fleet(root: Path | None = None, tarball: Path | None = None) -> Path:
         Directory containing ``stationary/``, ``gem/``, and ``shock/``.
     """
     tarball = FLEET_TARBALL if tarball is None else tarball
-    root = REPO_ROOT / "results" / "fleet-cache" if root is None else root
+    root = REPO_ROOT / Dir.RESULTS / "fleet-cache" if root is None else root
     # The sentinel is written last, so an interrupted extraction (world
     # directories present but incomplete) is re-extracted instead of trusted.
     sentinel = root / ".extract-complete"
@@ -147,7 +151,7 @@ def ensure_fleet(root: Path | None = None, tarball: Path | None = None) -> Path:
             if not member.isfile():
                 continue
             relative = Path(member.name)
-            if relative.parts and relative.parts[0] == "results":
+            if relative.parts and relative.parts[0] == Dir.RESULTS:
                 relative = Path(*relative.parts[1:])
             target = root / relative
             if not target.resolve().is_relative_to(resolved_root):

@@ -20,57 +20,62 @@ import matplotlib.pyplot as plt
 import numpy as np
 from numpy.typing import NDArray
 
-from mmm_loop.constants import ANNUAL_REVENUE_USD, SPREAD_HOLD
+from mmm_loop.constants import EXPLORATION, MARKET
 from mmm_loop.evaluate import NAMES, MoveSizePanel, RegimeReduction, StationaryReduction
+from mmm_loop.names import FigureName, Group, MMMVar, PolicyLabel, RunKey
 from mmm_loop.response import hill
 from mmm_loop.worlds import Regime
 
 COLORS = {
-    "greedy": "C7",
-    "thompson aggressive": "C0",
-    "eps-greedy 0.10": "C1",
-    "directed 0.10": "C3",
-    "spread": "C2",
-    "thompson matched": "C9",
-    "annealed directed": "C4",
-    "ucb matched": "C6",
+    PolicyLabel.GREEDY: "C7",
+    PolicyLabel.THOMPSON_AGGRESSIVE: "C0",
+    PolicyLabel.EPS_GREEDY: "C1",
+    PolicyLabel.DIRECTED: "C3",
+    PolicyLabel.SPREAD: "C2",
+    PolicyLabel.THOMPSON_MATCHED: "C9",
+    PolicyLabel.ANNEALED_DIRECTED: "C4",
+    PolicyLabel.UCB_MATCHED: "C6",
 }
 """Per-policy colors; single styling source of paper and notebooks."""
 
-LS = {"thompson matched": "--", "annealed directed": "--", "ucb matched": "-."}
+LS = {
+    PolicyLabel.THOMPSON_MATCHED: "--",
+    PolicyLabel.ANNEALED_DIRECTED: "--",
+    PolicyLabel.UCB_MATCHED: "-.",
+}
 """Per-policy line styles (solid unless listed)."""
 
 GLOSS = {
-    "greedy": "no exploration",
-    "spread": "measurement ceiling",
-    "eps-greedy 0.10": "unaimed",
-    "directed 0.10": "aimed at learning",
-    "annealed directed": "aimed, annealed rate",
-    "thompson matched": "aimed at revenue",
-    "ucb matched": "aimed at revenue via optimism",
-    "thompson aggressive": "uncapped",
+    PolicyLabel.GREEDY: "no exploration",
+    PolicyLabel.SPREAD: "measurement ceiling",
+    PolicyLabel.EPS_GREEDY: "unaimed",
+    PolicyLabel.DIRECTED: "aimed at learning",
+    PolicyLabel.ANNEALED_DIRECTED: "aimed, annealed rate",
+    PolicyLabel.THOMPSON_MATCHED: "aimed at revenue",
+    PolicyLabel.UCB_MATCHED: "aimed at revenue via optimism",
+    PolicyLabel.THOMPSON_AGGRESSIVE: "uncapped",
 }
 """The plain-language tag the paper attaches to each policy name."""
 
 PAPER_FIGURES = (
-    "saturation_curves",
-    "policy_comparison",
-    "aimed_vs_unaimed",
-    "regret_tradeoff",
-    "payback_curve",
-    "dollars_payback",
-    "move_size_annealing",
-    "gem_spend",
-    "earn_curve",
-    "dollars_bar",
-    "shock_trajectory",
-    "curve_probe_schematic",
-    "informativeness",
-    "learning_band_collapse",
+    FigureName.SATURATION_CURVES,
+    FigureName.POLICY_COMPARISON,
+    FigureName.AIMED_VS_UNAIMED,
+    FigureName.REGRET_TRADEOFF,
+    FigureName.PAYBACK_CURVE,
+    FigureName.DOLLARS_PAYBACK,
+    FigureName.MOVE_SIZE_ANNEALING,
+    FigureName.GEM_SPEND,
+    FigureName.EARN_CURVE,
+    FigureName.DOLLARS_BAR,
+    FigureName.SHOCK_TRAJECTORY,
+    FigureName.CURVE_PROBE_SCHEMATIC,
+    FigureName.INFORMATIVENESS,
+    FigureName.LEARNING_BAND_COLLAPSE,
 )
 """The fourteen figures the white paper embeds, in order of appearance."""
 
-DOLLAR_ANCHOR = ANNUAL_REVENUE_USD
+DOLLAR_ANCHOR = MARKET.annual_revenue_usd
 
 
 def style() -> None:
@@ -258,7 +263,18 @@ def _dollar_secondary_x(ax, unit: str = "M") -> Any:
 # paper figures, stationary regime
 # --------------------------------------------------------------------------
 def saturation_curves(regime: Regime) -> matplotlib.figure.Figure:
-    """The six true Hill curves with the oracle operating points (fig-saturation)."""
+    """The six true Hill curves with the oracle operating points (fig-saturation).
+
+    Parameters
+    ----------
+    regime : Regime
+        Supplies the true curves and the oracle spend.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     world = regime.world
     s_oracle = regime.oracle_pre[0]
     s_grid = np.linspace(0.0, world.budget, 400)
@@ -282,10 +298,21 @@ def saturation_curves(regime: Regime) -> matplotlib.figure.Figure:
 
 
 def policy_comparison(stat: StationaryReduction) -> matplotlib.figure.Figure:
-    """Median identification trajectories across re-runs (fig-policies)."""
+    """Median identification trajectories across re-runs (fig-policies).
+
+    Parameters
+    ----------
+    stat : StationaryReduction
+        The reduced stationary fleet.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     waves = np.arange(1, stat.t_waves + 1)
     fig, ax = plt.subplots(figsize=(12, 7))
-    for la in ("greedy", "directed 0.10", "spread"):
+    for la in (PolicyLabel.GREEDY, PolicyLabel.DIRECTED, PolicyLabel.SPREAD):
         q1, q3 = np.quantile(stat.width_traj[la], [0.25, 0.75], axis=0)
         ax.fill_between(waves, q1, q3, color=COLORS[la], alpha=0.15)
     for la in NAMES:
@@ -309,12 +336,28 @@ def policy_comparison(stat: StationaryReduction) -> matplotlib.figure.Figure:
 def aimed_vs_unaimed(
     stat: StationaryReduction, regime: Regime
 ) -> matplotlib.figure.Figure:
-    """Who receives the moved slice, and where it lands on the curve (fig-aimed)."""
+    """Who receives the moved slice, and where it lands on the curve (fig-aimed).
+
+    Parameters
+    ----------
+    stat : StationaryReduction
+        The reduced stationary fleet.
+    regime : Regime
+        The stationary regime (supplies the channel names).
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     world = regime.world
     gem_ch = regime.gem_channel
     fig, axes = plt.subplots(1, 2, figsize=(13, 6), layout="constrained")
     bw = 0.38
-    for off, la in ((-bw / 2, "eps-greedy 0.10"), (bw / 2, "directed 0.10")):
+    for off, la in (
+        (-bw / 2, PolicyLabel.EPS_GREEDY),
+        (bw / 2, PolicyLabel.DIRECTED),
+    ):
         recip = stat.land[la][0]
         share = 100.0 * np.bincount(recip, minlength=world.n_channels) / len(recip)
         axes[0].bar(
@@ -331,7 +374,7 @@ def aimed_vs_unaimed(
     )
     axes[0].set_title("who receives the moved slice")
     axes[0].legend()
-    for la in ("eps-greedy 0.10", "directed 0.10"):
+    for la in (PolicyLabel.EPS_GREEDY, PolicyLabel.DIRECTED):
         axes[1].hist(
             stat.land[la][1],
             bins=np.linspace(0, 1, 26),
@@ -358,7 +401,18 @@ def aimed_vs_unaimed(
 
 
 def regret_tradeoff(stat: StationaryReduction) -> matplotlib.figure.Figure:
-    """Cost paid versus identification bought, per policy (fig-cost)."""
+    """Cost paid versus identification bought, per policy (fig-cost).
+
+    Parameters
+    ----------
+    stat : StationaryReduction
+        The reduced stationary fleet.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     fig, ax = plt.subplots(figsize=(11, 6.8))
     for la in NAMES:
         ax.scatter(
@@ -408,10 +462,21 @@ def regret_tradeoff(stat: StationaryReduction) -> matplotlib.figure.Figure:
 
 
 def payback_curve(stat: StationaryReduction) -> matplotlib.figure.Figure:
-    """Identification bought per point of revenue given up (fig-payback)."""
+    """Identification bought per point of revenue given up (fig-payback).
+
+    Parameters
+    ----------
+    stat : StationaryReduction
+        The reduced stationary fleet.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     fig, ax = plt.subplots(figsize=(12, 7))
     marks = [12, 25, 38, 51]
-    for la in ("greedy", "directed 0.10"):
+    for la in (PolicyLabel.GREEDY, PolicyLabel.DIRECTED):
         x, y = stat.payback[la]
         ax.plot(x, y, color=COLORS[la], lw=2.2, label=f"{la} ({GLOSS[la]})")
         ax.scatter(x[marks], y[marks], color=COLORS[la], s=45, zorder=3)
@@ -453,9 +518,20 @@ def payback_curve(stat: StationaryReduction) -> matplotlib.figure.Figure:
 
 
 def dollars_payback(stat: StationaryReduction) -> matplotlib.figure.Figure:
-    """The cost of each loop in dollars, and the premium across scales (fig-dollars)."""
+    """The cost of each loop in dollars, and the premium across scales (fig-dollars).
+
+    Parameters
+    ----------
+    stat : StationaryReduction
+        The reduced stationary fleet.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.8))
-    pols = ["greedy", "thompson matched", "directed 0.10"]
+    pols = [PolicyLabel.GREEDY, PolicyLabel.THOMPSON_MATCHED, PolicyLabel.DIRECTED]
     dnames = [
         "greedy\n(just optimize)",
         "matched Thompson\n(aimed at revenue)",
@@ -488,7 +564,7 @@ def dollars_payback(stat: StationaryReduction) -> matplotlib.figure.Figure:
     axd.set_xticklabels(dnames, fontsize=8.5)
     axd.set_ylabel(r"annual revenue given up (\$k/yr)")
     axd.set_ylim(0, max(dollars) * 1.35)
-    rot = float(np.median(stat.rpct["spread"]))
+    rot = float(np.median(stat.rpct[PolicyLabel.SPREAD]))
     axd.set_title(
         f"What each loop costs on \\${DOLLAR_ANCHOR / 1e6:.0f}M/yr\n"
         f"(constant rotation is off-scale: {rot:.0f}% = "
@@ -499,7 +575,7 @@ def dollars_payback(stat: StationaryReduction) -> matplotlib.figure.Figure:
     axr = axes[1]
     scales = [10_000_000, 50_000_000, 200_000_000]
     prem = [stat.premium_pts / 100 * sc / 1e3 for sc in scales]
-    axr.bar(np.arange(3), prem, 0.55, color=COLORS["directed 0.10"])
+    axr.bar(np.arange(3), prem, 0.55, color=COLORS[PolicyLabel.DIRECTED])
     for xi, pr in zip(range(3), prem):
         axr.text(
             xi,
@@ -508,7 +584,7 @@ def dollars_payback(stat: StationaryReduction) -> matplotlib.figure.Figure:
             ha="center",
             va="bottom",
             fontsize=9,
-            color=COLORS["directed 0.10"],
+            color=COLORS[PolicyLabel.DIRECTED],
             fontweight="bold",
         )
     axr.set_xticks(np.arange(3))
@@ -528,7 +604,22 @@ def dollars_payback(stat: StationaryReduction) -> matplotlib.figure.Figure:
 def move_size_annealing(
     stat: StationaryReduction, panel: MoveSizePanel, regime: Regime
 ) -> matplotlib.figure.Figure:
-    """The two exploration dials: how far to move, and how often (fig-dials)."""
+    """The two exploration dials: how far to move, and how often (fig-dials).
+
+    Parameters
+    ----------
+    stat : StationaryReduction
+        The reduced stationary fleet (supplies the annealed policy's moves).
+    panel : MoveSizePanel
+        The slice-size sweep of :func:`mmm_loop.evaluate.move_size_curves`.
+    regime : Regime
+        The stationary regime (supplies the budget).
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     budget = regime.world.budget
     fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(15, 6.8), layout="constrained")
     ax_l.plot(
@@ -548,7 +639,7 @@ def move_size_annealing(
     )
     ax_cost.set_ylabel("revenue given up that week (% of the week)", color="C3")
     ax_cost.grid(None)
-    for frac in (0.10, 0.25):
+    for frac in EXPLORATION.transfer_step_fracs:
         ax_l.axvline(100 * frac, color="gray", ls=":")
         ax_l.annotate(
             f"menu step: {frac:.0%} of the weekly budget",
@@ -576,7 +667,7 @@ def move_size_annealing(
     u = stat.anneal_u
     ex = stat.anneal_explored.astype(bool)
     t_waves = stat.t_waves
-    block = SPREAD_HOLD
+    block = EXPLORATION.spread_hold
     n_blocks = t_waves // block
     centers = np.arange(n_blocks) * block + block / 2.0 + 0.5
     realized = (
@@ -650,7 +741,20 @@ def move_size_annealing(
 # paper figures, gem and shock regimes
 # --------------------------------------------------------------------------
 def gem_spend(red: RegimeReduction, regime: Regime) -> matplotlib.figure.Figure:
-    """Median weekly spend on the hidden gem per policy (fig-trap)."""
+    """Median weekly spend on the hidden gem per policy (fig-trap).
+
+    Parameters
+    ----------
+    red : RegimeReduction
+        The reduced gem fleet.
+    regime : Regime
+        The gem regime (supplies the budget, gem channel and oracle).
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     budget = regime.world.budget
     oracle_gem = float(regime.oracle_pre[0][regime.gem_channel])
     waves = np.arange(1, red.t_waves + 1)
@@ -719,7 +823,18 @@ def _share_figure(
 
 
 def earn_curve(red: RegimeReduction) -> matplotlib.figure.Figure:
-    """Cumulative revenue share of oracle in the gem regime (fig-earn)."""
+    """Cumulative revenue share of oracle in the gem regime (fig-earn).
+
+    Parameters
+    ----------
+    red : RegimeReduction
+        The reduced gem fleet.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     return _share_figure(red, None, None)
 
 
@@ -730,6 +845,18 @@ def shock_trajectory(red: RegimeReduction, regime: Regime) -> matplotlib.figure.
     (wave ``t_shock`` is the first post-shock week, week ``t_shock + 1`` in
     the 1-based coordinates of the figure), so the marker sits at
     ``t_shock + 0.5``.
+
+    Parameters
+    ----------
+    red : RegimeReduction
+        The reduced shock fleet.
+    regime : Regime
+        The shock regime (supplies ``t_shock``).
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
     """
     assert regime.t_shock is not None
     return _share_figure(
@@ -738,8 +865,19 @@ def shock_trajectory(red: RegimeReduction, regime: Regime) -> matplotlib.figure.
 
 
 def dollars_bar(red: RegimeReduction) -> matplotlib.figure.Figure:
-    """Extra annual revenue versus greedy in the gem regime (fig-dollars-hard)."""
-    bars = [la for la in NAMES if la != "greedy"]
+    """Extra annual revenue versus greedy in the gem regime (fig-dollars-hard).
+
+    Parameters
+    ----------
+    red : RegimeReduction
+        The reduced gem fleet.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
+    bars = [la for la in NAMES if la != PolicyLabel.GREEDY]
     vals = [float(np.median(red.extra_m[la])) for la in bars]
     fig, ax = plt.subplots(figsize=(7.8, 4.6))
     ax.bar(range(len(bars)), vals, color=[COLORS[la] for la in bars])
@@ -764,6 +902,11 @@ def curve_probe_schematic() -> matplotlib.figure.Figure:
     Purely schematic (no simulation data): a Hill curve observed only near one
     operating point supports many plausible curves; two probes away from it
     collapse the family.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
     """
     beta, alpha, lam = 300.0, 1.0, 90.0
     s_grid = np.linspace(0.0, 400.0, 300)
@@ -823,6 +966,20 @@ def informativeness(
     Scores each spend level by the directed policy's own objective for that
     channel, :math:`\\log(1 + \\operatorname{Var}[r_c(s)]/\\sigma^2)`, from a
     posterior the loop actually carries.
+
+    Parameters
+    ----------
+    regime : Regime
+        Supplies the budget, observation noise and channel names.
+    eta_draws : numpy.ndarray
+        Posterior draws in eta-space, shape ``(S, C, 3)``.
+    channel : int, default 0
+        The channel to score.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
     """
     world = regime.world
     s_grid = np.linspace(1.0, world.budget, 250)
@@ -877,6 +1034,18 @@ def learning_band_collapse(regime: Regime, seed: int = 11) -> matplotlib.figure.
     grid posterior, response band before and after a handful of probe
     observations. Returns the figure; the achieved band-width reduction is
     printed in the axes title (the paper quotes it).
+
+    Parameters
+    ----------
+    regime : Regime
+        Supplies the true curve of the first channel and the noise.
+    seed : int, default 11
+        Seed of the probe observation noise.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
     """
     world = regime.world
     c = 0
@@ -964,7 +1133,20 @@ def learning_band_collapse(regime: Regime, seed: int = 11) -> matplotlib.figure.
 # notebook-only figures (never written to docs/white_paper/figures/)
 # --------------------------------------------------------------------------
 def prior_vs_truth(regime: Regime, channel: int = 0) -> matplotlib.figure.Figure:
-    """Imperfect prior beliefs versus ground truth for one channel."""
+    """Imperfect prior beliefs versus ground truth for one channel.
+
+    Parameters
+    ----------
+    regime : Regime
+        Supplies the prior and the truth.
+    channel : int, default 0
+        The channel to plot.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     import preliz as pz
 
     world = regime.world
@@ -1017,14 +1199,18 @@ def curve_recovery(
     m_c = x_bau[world.channels].max().to_numpy()
     post = az.extract(
         idata,
-        group="posterior",
-        var_names=["saturation_slope", "saturation_kappa", "saturation_beta"],
+        group=Group.POSTERIOR,
+        var_names=[
+            MMMVar.SATURATION_SLOPE,
+            MMMVar.SATURATION_KAPPA,
+            MMMVar.SATURATION_BETA,
+        ],
         num_samples=500,
         random_seed=1,
     )
-    sat_slope = post["saturation_slope"].to_numpy()  # each is (channel, sample)
-    sat_kappa = post["saturation_kappa"].to_numpy()
-    sat_beta = post["saturation_beta"].to_numpy()
+    sat_slope = post[MMMVar.SATURATION_SLOPE].to_numpy()  # each is (channel, sample)
+    sat_kappa = post[MMMVar.SATURATION_KAPPA].to_numpy()
+    sat_beta = post[MMMVar.SATURATION_BETA].to_numpy()
     m_y = 1.0  # target scaler; the generator builds y in revenue units
     s_grid = np.linspace(0.0, 350.0, 200)
     fig, axes = plt.subplots(2, 3, figsize=(13, 7), layout="constrained", sharex=True)
@@ -1057,13 +1243,26 @@ def curve_recovery(
 def measurement_decay(
     runs: Mapping[str, Mapping[str, Any]], stat_prior_width: float
 ) -> matplotlib.figure.Figure:
-    """Featured-run identification trajectories (the notebook's trap figure)."""
+    """Featured-run identification trajectories (the notebook's trap figure).
+
+    Parameters
+    ----------
+    runs : dict
+        One seed's ``{policy_label: run_record}``.
+    stat_prior_width : float
+        The prior :math:`94\\%` width of ``lambda_1`` (drawn as a reference line).
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     fig, ax = plt.subplots(figsize=(11, 5.5))
-    t = len(next(iter(runs.values()))["revenue"])
+    t = len(next(iter(runs.values()))[RunKey.REVENUE])
     waves = np.arange(1, t + 1)
     for la, record in runs.items():
         color = COLORS.get(la, None)
-        ax.plot(waves, record["ci_lambda"][:, 0], lw=2, label=la, color=color)
+        ax.plot(waves, record[RunKey.CI_LAMBDA][:, 0], lw=2, label=la, color=color)
     ax.axhline(stat_prior_width, color="gray", ls=":", label="prior width")
     ax.set(
         xlabel="week of the closed loop",
@@ -1081,7 +1280,20 @@ def measurement_decay(
 def optimizer_vs_oracle(
     alloc_weekly: Iterable[float], regime: Regime
 ) -> matplotlib.figure.Figure:
-    """Budget-optimizer allocation against the true oracle (notebook demo)."""
+    """Budget-optimizer allocation against the true oracle (notebook demo).
+
+    Parameters
+    ----------
+    alloc_weekly : iterable of float
+        The optimizer's weekly spend per channel.
+    regime : Regime
+        Supplies the oracle spend and channel names.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     world = regime.world
     s_oracle = regime.oracle_pre[0]
     alloc = np.asarray(list(alloc_weekly), dtype=float)
@@ -1103,11 +1315,20 @@ def optimizer_vs_oracle(
 
 
 def shock_schedule(regime: Regime) -> matplotlib.figure.Figure:
-    """The shock regime's moving truth and oracle (no MCMC; notebook figure)."""
-    from mmm_loop.constants import T_WAVES
+    """The shock regime's moving truth and oracle (no MCMC; notebook figure).
 
+    Parameters
+    ----------
+    regime : Regime
+        The shock regime.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     assert regime.t_shock is not None
-    t_grid = np.arange(T_WAVES)
+    t_grid = np.arange(MARKET.t_waves)
     gem_ch = regime.gem_channel
     beta_path = np.array([regime.beta_at(int(t))[gem_ch] for t in t_grid])
     oracle_path_ = np.array([regime.oracle_at(int(t))[1] for t in t_grid])
@@ -1132,13 +1353,26 @@ def shock_schedule(regime: Regime) -> matplotlib.figure.Figure:
 def demo_gem_spend(
     runs: Mapping[str, Mapping[str, Any]], regime: Regime
 ) -> matplotlib.figure.Figure:
-    """Featured-run gem spend trajectories (notebook demo of the trap)."""
+    """Featured-run gem spend trajectories (notebook demo of the trap).
+
+    Parameters
+    ----------
+    runs : dict
+        One seed's ``{policy_label: run_record}``.
+    regime : Regime
+        Supplies the gem channel and its oracle spend.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     oracle_gem = float(regime.oracle_pre[0][regime.gem_channel])
-    t = len(next(iter(runs.values()))["revenue"])
+    t = len(next(iter(runs.values()))[RunKey.REVENUE])
     waves = np.arange(1, t + 1)
     fig, ax = plt.subplots(figsize=(11, 5.5))
     for la, record in runs.items():
-        ax.plot(waves, record["spend"][:, regime.gem_channel], lw=2, label=la)
+        ax.plot(waves, record[RunKey.SPEND][:, regime.gem_channel], lw=2, label=la)
     ax.axhline(
         oracle_gem, color="k", ls="--", label=f"oracle gem spend ({oracle_gem:.0f})"
     )

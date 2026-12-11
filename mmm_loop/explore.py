@@ -44,49 +44,55 @@ References
    A Review." Statistical Science 10(3). For the information-gain score.
 """
 
-from typing import TypedDict
+from typing import NamedTuple, TypedDict
 
 import numpy as np
 from numpy.typing import NDArray
 
 from mmm_loop.allocate import slsqp_allocate
+from mmm_loop.constants import EXPLORATION
+from mmm_loop.names import PolicyKey, PolicyLabel, RunKey
 from mmm_loop.response import hill
 
 POLICY_ORDER: tuple[str, ...] = (
-    "greedy",
-    "spread",
-    "eps-greedy 0.10",
-    "directed 0.10",
-    "thompson",
-    "ucb",
-    "annealed directed",
-    "thompson matched",
+    PolicyLabel.GREEDY,
+    PolicyLabel.SPREAD,
+    PolicyLabel.EPS_GREEDY,
+    PolicyLabel.DIRECTED,
+    PolicyLabel.THOMPSON,
+    PolicyLabel.UCB,
+    PolicyLabel.ANNEALED_DIRECTED,
+    PolicyLabel.THOMPSON_MATCHED,
 )
 """Canonical roster order; index ``k`` fixes each policy's sweep MCMC seed."""
 
-POLICY_MENU: dict[str, tuple[str, float]] = {
-    "greedy": ("greedy", 0.0),
-    "spread": ("spread", 0.0),
-    "eps-greedy 0.10": ("eps_greedy", 0.10),
-    "directed 0.10": ("directed", 0.10),
-    "thompson": ("thompson", 0.0),
-    "ucb": ("ucb_matched", 0.10),
-    "annealed directed": ("directed_anneal", 0.10),
-    "thompson matched": ("thompson_matched", 0.10),
+
+class PolicySpec(NamedTuple):
+    """Decision rule and gate probability of one menu policy.
+
+    Attributes
+    ----------
+    key : str
+        Decision-rule key (a :class:`~mmm_loop.names.PolicyKey` value).
+    eps : float
+        Gate probability of the gated explorers (0.0 for ungated rules).
+    """
+
+    key: str
+    eps: float
+
+
+POLICY_MENU: dict[str, PolicySpec] = {
+    PolicyLabel.GREEDY: PolicySpec(PolicyKey.GREEDY, 0.0),
+    PolicyLabel.SPREAD: PolicySpec(PolicyKey.SPREAD, 0.0),
+    PolicyLabel.EPS_GREEDY: PolicySpec(PolicyKey.EPS_GREEDY, 0.10),
+    PolicyLabel.DIRECTED: PolicySpec(PolicyKey.DIRECTED, 0.10),
+    PolicyLabel.THOMPSON: PolicySpec(PolicyKey.THOMPSON, 0.0),
+    PolicyLabel.UCB: PolicySpec(PolicyKey.UCB_MATCHED, 0.10),
+    PolicyLabel.ANNEALED_DIRECTED: PolicySpec(PolicyKey.DIRECTED_ANNEAL, 0.10),
+    PolicyLabel.THOMPSON_MATCHED: PolicySpec(PolicyKey.THOMPSON_MATCHED, 0.10),
 }
-"""Canonical menu shared by every world: label to ``(policy_key, eps)``."""
-
-UCB_KAPPA = 1.5
-"""Optimism weight of matched-cadence UCB (scores ``mean + kappa * sd``)."""
-
-ANNEAL_EPS_MAX = 0.14
-"""Annealed explorer starting eps (roughly 1-in-7)."""
-
-ANNEAL_EPS_FLOOR = 0.02
-"""Annealed explorer floor eps (roughly 1-in-50), permanent drift insurance."""
-
-ANNEAL_STEP_U = 0.25
-"""The large transfer step fraction, used by the reducer to read the annealed schedule."""
+"""Canonical menu shared by every world: label to ``PolicySpec(key, eps)``."""
 
 
 class PolicyRecord(TypedDict):
@@ -117,7 +123,10 @@ class PolicyRecord(TypedDict):
 
 
 def anneal_eps(t: int, n_waves: int) -> float:
-    """Linear eps schedule ``ANNEAL_EPS_MAX`` to ``ANNEAL_EPS_FLOOR``, floored.
+    """Linear eps schedule from the annealing maximum to its floor, floored.
+
+    The schedule runs from ``EXPLORATION.anneal_eps_max`` at wave 0 to
+    ``EXPLORATION.anneal_eps_floor`` at the last wave.
 
     Parameters
     ----------
@@ -133,7 +142,9 @@ def anneal_eps(t: int, n_waves: int) -> float:
     """
     frac = t / (n_waves - 1)
     return max(
-        ANNEAL_EPS_FLOOR, ANNEAL_EPS_MAX + (ANNEAL_EPS_FLOOR - ANNEAL_EPS_MAX) * frac
+        EXPLORATION.anneal_eps_floor,
+        EXPLORATION.anneal_eps_max
+        + (EXPLORATION.anneal_eps_floor - EXPLORATION.anneal_eps_max) * frac,
     )
 
 
@@ -157,8 +168,8 @@ def spread_design_spend(t: int, n_channels: int, budget: float) -> NDArray[np.fl
     """Rotating fixed-fraction reference design (the ``spread`` policy).
 
     A fixed menu of unequal budget fractions rotates across channels every
-    ``SPREAD_HOLD`` weeks, so each channel is eventually observed at several
-    distinct spend levels while adstock settles within each hold.
+    ``EXPLORATION.spread_hold`` weeks, so each channel is eventually observed
+    at several distinct spend levels while adstock settles within each hold.
 
     Parameters
     ----------
@@ -174,11 +185,9 @@ def spread_design_spend(t: int, n_channels: int, budget: float) -> NDArray[np.fl
     numpy.ndarray
         The designed allocation of wave ``t``; sums to ``budget``.
     """
-    from mmm_loop.constants import SPREAD_HOLD
-
     raw = np.linspace(0.02, 0.31, n_channels)
     fractions = raw / raw.sum()
-    idx = (np.arange(n_channels) + t // SPREAD_HOLD) % n_channels
+    idx = (np.arange(n_channels) + t // EXPLORATION.spread_hold) % n_channels
     return fractions[idx] * budget
 
 
@@ -261,20 +270,20 @@ def apply_policy(
         :class:`PolicyRecord`.
     """
     s_act = s_report.copy()
-    eps_t = anneal_eps(t, n_waves) if policy == "directed_anneal" else eps
+    eps_t = anneal_eps(t, n_waves) if policy == PolicyKey.DIRECTED_ANNEAL else eps
     record: PolicyRecord = {
-        "eps_t": eps_t,
-        "explored": False,
-        "move": (-1, -1),
-        "u_t": 0.0,
-        "n_feasible": 0,
+        RunKey.EPS_T: eps_t,
+        RunKey.EXPLORED: False,
+        RunKey.MOVE: (-1, -1),
+        RunKey.U_T: 0.0,
+        RunKey.N_FEASIBLE: 0,
     }
 
-    if policy == "spread":
+    if policy == PolicyKey.SPREAD:
         raise ValueError("spread is a fixed design; the world loop applies it")
-    if policy == "greedy":
+    if policy == PolicyKey.GREEDY:
         return s_act, record
-    if policy == "thompson":
+    if policy == PolicyKey.THOMPSON:
         # Aggressive Thompson: re-solve the WHOLE budget on one posterior draw,
         # every wave (no gate, no capped-slice menu).
         draw = eta_draws[rng_act.integers(eta_draws.shape[0])]
@@ -282,23 +291,23 @@ def apply_policy(
         return s_act, record
 
     gated = policy in (
-        "eps_greedy",
-        "directed",
-        "directed_anneal",
-        "thompson_matched",
-        "ucb_matched",
+        PolicyKey.EPS_GREEDY,
+        PolicyKey.DIRECTED,
+        PolicyKey.DIRECTED_ANNEAL,
+        PolicyKey.THOMPSON_MATCHED,
+        PolicyKey.UCB_MATCHED,
     )
     if not (gated and rng_act.random() < eps_t):
         return s_act, record
 
     feasible = _feasible_transfers(s_report, pairs, steps, budget)
-    record["n_feasible"] = len(feasible)
+    record[RunKey.N_FEASIBLE] = len(feasible)
     if not feasible:
         return s_act, record
 
-    if policy == "eps_greedy":
+    if policy == PolicyKey.EPS_GREEDY:
         pick = feasible[rng_act.integers(len(feasible))]
-    elif policy == "thompson_matched":
+    elif policy == PolicyKey.THOMPSON_MATCHED:
         # Matched-cadence Thompson: same gate + capped-slice menu as directed;
         # score each candidate transfer by total revenue under ONE sampled
         # posterior draw. Thompson's act-on-a-draw analog of UCB optimism at the
@@ -312,7 +321,7 @@ def apply_policy(
             np.exp(draw[:, 2]),
         )  # (candidates, channels) under the single sampled world
         pick = feasible[int(np.argmax(r_cand.sum(axis=1)))]
-    elif policy == "ucb_matched":
+    elif policy == PolicyKey.UCB_MATCHED:
         # Matched-cadence UCB: same gate + menu; score each candidate by
         # optimistic total revenue, sum_c(mean + kappa*sd) over the posterior.
         cand = _candidate_grid(s_report, feasible)
@@ -322,7 +331,9 @@ def apply_policy(
             np.exp(eta_draws[None, :, :, 1]),
             np.exp(eta_draws[None, :, :, 2]),
         )  # (candidates, draws, channels)
-        score = (r_cand.mean(axis=1) + UCB_KAPPA * r_cand.std(axis=1)).sum(axis=1)
+        score = (r_cand.mean(axis=1) + EXPLORATION.ucb_kappa * r_cand.std(axis=1)).sum(
+            axis=1
+        )
         pick = feasible[int(np.argmax(score))]
     else:
         # directed / directed_anneal: draw-based D-style information gain.
@@ -338,7 +349,7 @@ def apply_policy(
 
     s_act[pick[0]] -= pick[2]
     s_act[pick[1]] += pick[2]
-    record["explored"] = True
-    record["move"] = (pick[0], pick[1])
-    record["u_t"] = pick[2] / budget
+    record[RunKey.EXPLORED] = True
+    record[RunKey.MOVE] = (pick[0], pick[1])
+    record[RunKey.U_T] = pick[2] / budget
     return s_act, record

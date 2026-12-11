@@ -21,35 +21,49 @@ References
 .. [1] ``data/fleet/README.md`` for the fleet's provenance.
 """
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
 from mmm_loop.artifacts import canonicalize
-from mmm_loop.constants import ANNUAL_REVENUE_USD, GEM_FUNDED_MEAN_FRAC
-from mmm_loop.explore import ANNEAL_STEP_U
+from mmm_loop.constants import EXPLORATION, FLEET, GEM, MARKET
+from mmm_loop.names import (
+    Aimed,
+    Count,
+    Dial,
+    FleetKey,
+    LedgerKey,
+    MoveSizeKey,
+    Pct,
+    PolicyLabel,
+    PolicyStat,
+    RegimeName,
+    RunKey,
+)
 from mmm_loop.response import hill
 from mmm_loop.worlds import Regime
 
 NAMES = [
-    "greedy",
-    "thompson matched",
-    "ucb matched",
-    "eps-greedy 0.10",
-    "thompson aggressive",
-    "annealed directed",
-    "directed 0.10",
-    "spread",
+    PolicyLabel.GREEDY,
+    PolicyLabel.THOMPSON_MATCHED,
+    PolicyLabel.UCB_MATCHED,
+    PolicyLabel.EPS_GREEDY,
+    PolicyLabel.THOMPSON_AGGRESSIVE,
+    PolicyLabel.ANNEALED_DIRECTED,
+    PolicyLabel.DIRECTED,
+    PolicyLabel.SPREAD,
 ]
 """Display order of the paper's figures and tables (not the engine order)."""
 
-ACTIVE = [la for la in NAMES if la != "spread"]
+ACTIVE = [la for la in NAMES if la != PolicyLabel.SPREAD]
 """The seven policies that follow the model (spread ignores it)."""
 
-AIMED_POLICIES = ("eps-greedy 0.10", "directed 0.10")
+AIMED_POLICIES = (PolicyLabel.EPS_GREEDY, PolicyLabel.DIRECTED)
 """The paired-by-seed duo of the aimed-versus-unaimed comparison.
 
 They share world and noise seeds but not ``rng_act`` streams: the two sit in
@@ -135,10 +149,10 @@ def oracle_path(runs: list[dict[str, dict]], regime: Regime) -> NDArray[np.float
     numpy.ndarray
         Oracle revenue per wave, shape ``(T,)``.
     """
-    r0 = runs[0].get("greedy")
+    r0 = runs[0].get(PolicyLabel.GREEDY)
     if r0 is None:
         raise ValueError("oracle_path needs the greedy record of the first seed")
-    t = int(np.asarray(r0["revenue"]).shape[0])
+    t = int(np.asarray(r0[RunKey.REVENUE]).shape[0])
     return np.array([regime.oracle_at(w)[1] for w in range(t)])
 
 
@@ -156,7 +170,9 @@ def _cum_regret(
     the battery fix provably does not change.
     """
     return {
-        la: np.stack([np.cumsum(oracle - np.asarray(r[la]["revenue"])) for r in seeds])
+        la: np.stack(
+            [np.cumsum(oracle - np.asarray(r[la][RunKey.REVENUE])) for r in seeds]
+        )
         for la in NAMES
     }
 
@@ -170,7 +186,10 @@ def _dollars(
 ) -> dict[str, NDArray[np.float64]]:
     # Paired per-seed dollars over greedy (all policies share a seed's noise).
     return {
-        la: (regret["greedy"] - regret[la]) / annual * ANNUAL_REVENUE_USD / 1e6
+        la: (regret[PolicyLabel.GREEDY] - regret[la])
+        / annual
+        * MARKET.annual_revenue_usd
+        / 1e6
         for la in NAMES
     }
 
@@ -201,13 +220,13 @@ def reduce_stationary(
     oracle = oracle_path(seeds, regime)
     annual = float(oracle.sum())
     t_waves = len(oracle)
-    width = _per_seed(seeds, lambda r: r["ci_lambda"][-1, 0])
+    width = _per_seed(seeds, lambda r: r[RunKey.CI_LAMBDA][-1, 0])
     cum = _cum_regret(seeds, oracle)
     regret = {la: cum[la][:, -1] for la in NAMES}
     rpct = {la: 100.0 * regret[la] / annual for la in NAMES}
     extra_m = _dollars(regret, annual)
     width_traj = {
-        la: np.stack([r[la]["ci_lambda"][:, 0] for r in seeds]) for la in NAMES
+        la: np.stack([r[la][RunKey.CI_LAMBDA][:, 0] for r in seeds]) for la in NAMES
     }
 
     def cnt(a: NDArray, b: NDArray) -> int:
@@ -216,79 +235,74 @@ def reduce_stationary(
     def pct_tighter(a: str, b: str) -> float:
         return float(np.median(100 * (1 - width[a] / width[b])))
 
+    greedy, eps, directed = (
+        PolicyLabel.GREEDY,
+        PolicyLabel.EPS_GREEDY,
+        PolicyLabel.DIRECTED,
+    )
+    matched, annealed = PolicyLabel.THOMPSON_MATCHED, PolicyLabel.ANNEALED_DIRECTED
+    ucb, aggressive = PolicyLabel.UCB_MATCHED, PolicyLabel.THOMPSON_AGGRESSIVE
     counts = {
-        "directed_tighter_than_eps": cnt(
-            width["directed 0.10"], width["eps-greedy 0.10"]
-        ),
-        "directed_tighter_than_greedy": cnt(width["directed 0.10"], width["greedy"]),
-        "eps_tighter_than_greedy": cnt(width["eps-greedy 0.10"], width["greedy"]),
-        "ucb_tighter_than_greedy": cnt(width["ucb matched"], width["greedy"]),
-        "matched_tighter_than_greedy": cnt(width["thompson matched"], width["greedy"]),
-        "annealed_tighter_than_greedy": cnt(
-            width["annealed directed"], width["greedy"]
-        ),
-        "directed_tighter_than_matched": cnt(
-            width["directed 0.10"], width["thompson matched"]
-        ),
-        "annealed_tighter_than_directed": cnt(
-            width["annealed directed"], width["directed 0.10"]
-        ),
-        "annealed_cheaper_than_directed": cnt(
-            regret["annealed directed"], regret["directed 0.10"]
-        ),
-        "ucb_cheaper_than_greedy": cnt(regret["ucb matched"], regret["greedy"]),
-        "matched_earns_more_than_directed": cnt(
-            regret["thompson matched"], regret["directed 0.10"]
-        ),
-        "aggressive_earns_more_than_eps": cnt(
-            regret["thompson aggressive"], regret["eps-greedy 0.10"]
-        ),
-        "aggressive_earns_more_than_directed": cnt(
-            regret["thompson aggressive"], regret["directed 0.10"]
+        Count.DIRECTED_TIGHTER_THAN_EPS: cnt(width[directed], width[eps]),
+        Count.DIRECTED_TIGHTER_THAN_GREEDY: cnt(width[directed], width[greedy]),
+        Count.EPS_TIGHTER_THAN_GREEDY: cnt(width[eps], width[greedy]),
+        Count.UCB_TIGHTER_THAN_GREEDY: cnt(width[ucb], width[greedy]),
+        Count.MATCHED_TIGHTER_THAN_GREEDY: cnt(width[matched], width[greedy]),
+        Count.ANNEALED_TIGHTER_THAN_GREEDY: cnt(width[annealed], width[greedy]),
+        Count.DIRECTED_TIGHTER_THAN_MATCHED: cnt(width[directed], width[matched]),
+        Count.ANNEALED_TIGHTER_THAN_DIRECTED: cnt(width[annealed], width[directed]),
+        Count.ANNEALED_CHEAPER_THAN_DIRECTED: cnt(regret[annealed], regret[directed]),
+        Count.UCB_CHEAPER_THAN_GREEDY: cnt(regret[ucb], regret[greedy]),
+        Count.MATCHED_EARNS_MORE_THAN_DIRECTED: cnt(regret[matched], regret[directed]),
+        Count.AGGRESSIVE_EARNS_MORE_THAN_EPS: cnt(regret[aggressive], regret[eps]),
+        Count.AGGRESSIVE_EARNS_MORE_THAN_DIRECTED: cnt(
+            regret[aggressive], regret[directed]
         ),
     }
     pcts = {
-        "directed_vs_eps_pct_tighter": pct_tighter("directed 0.10", "eps-greedy 0.10"),
-        "directed_vs_greedy_pct_tighter": pct_tighter("directed 0.10", "greedy"),
-        "directed_vs_matched_pct_tighter": pct_tighter(
-            "directed 0.10", "thompson matched"
-        ),
-        "spread_vs_greedy_pct_tighter": pct_tighter("spread", "greedy"),
+        Pct.DIRECTED_VS_EPS_PCT_TIGHTER: pct_tighter(directed, eps),
+        Pct.DIRECTED_VS_GREEDY_PCT_TIGHTER: pct_tighter(directed, greedy),
+        Pct.DIRECTED_VS_MATCHED_PCT_TIGHTER: pct_tighter(directed, matched),
+        Pct.SPREAD_VS_GREEDY_PCT_TIGHTER: pct_tighter(PolicyLabel.SPREAD, greedy),
     }
     w_active = np.stack([width[la] for la in ACTIVE])
     winners = np.array(ACTIVE)[w_active.argmin(axis=0)]  # ties break by ACTIVE order
-    counts["directed_family_sharpest_of_active"] = int(
-        np.sum((winners == "directed 0.10") | (winners == "annealed directed"))
+    counts[Count.DIRECTED_FAMILY_SHARPEST_OF_ACTIVE] = int(
+        np.sum((winners == directed) | (winners == annealed))
     )
-    counts["greedy_blurriest_of_active"] = int(
-        np.sum(np.array(ACTIVE)[w_active.argmax(axis=0)] == "greedy")
+    counts[Count.GREEDY_BLURRIEST_OF_ACTIVE] = int(
+        np.sum(np.array(ACTIVE)[w_active.argmax(axis=0)] == greedy)
     )
 
     dials: dict[str, dict[str, Any]] = {}
     for la in NAMES:
-        ex = np.stack([r[la]["explored"] for r in seeds])
-        u = np.stack([r[la]["u_t"] for r in seeds])
-        eps = np.stack([r[la]["eps_t"] for r in seeds])
+        ex = np.stack([r[la][RunKey.EXPLORED] for r in seeds])
+        u = np.stack([r[la][RunKey.U_T] for r in seeds])
+        eps_t = np.stack([r[la][RunKey.EPS_T] for r in seeds])
         if not ex.any():
-            dials[la] = {"explore_rate": 0.0, "large_step_share": None, "eps_mean": 0.0}
+            dials[la] = {
+                Dial.EXPLORE_RATE: 0.0,
+                Dial.LARGE_STEP_SHARE: None,
+                Dial.EPS_MEAN: 0.0,
+            }
             continue
         mid = ex.shape[1] // 2
         dials[la] = {
-            "explore_rate": round(float(ex.mean()), 4),
-            "large_step_share": round(
-                100.0 * float(np.mean(u[ex] >= ANNEAL_STEP_U)), 2
+            Dial.EXPLORE_RATE: round(float(ex.mean()), 4),
+            Dial.LARGE_STEP_SHARE: round(
+                100.0 * float(np.mean(u[ex] >= EXPLORATION.anneal_step_u)), 2
             ),
-            "eps_mean": round(float(eps.mean()), 4),
-            "moves_total": int(ex.sum()),
-            "moves_first_half": int(ex[:, :mid].sum()),
-            "moves_second_half": int(ex[:, mid:].sum()),
+            Dial.EPS_MEAN: round(float(eps_t.mean()), 4),
+            Dial.MOVES_TOTAL: int(ex.sum()),
+            Dial.MOVES_FIRST_HALF: int(ex[:, :mid].sum()),
+            Dial.MOVES_SECOND_HALF: int(ex[:, mid:].sum()),
         }
 
     payback = {}
-    for la in ("greedy", "directed 0.10"):
+    for la in (greedy, directed):
         xs = 100.0 * cum[la] / annual
         ys = np.stack(
-            [100.0 * (1.0 - r[la]["ci_lambda"][:, 0] / prior_width) for r in seeds]
+            [100.0 * (1.0 - r[la][RunKey.CI_LAMBDA][:, 0] / prior_width) for r in seeds]
         )
         payback[la] = (np.median(xs, axis=0), np.median(ys, axis=0))
     blur = {
@@ -296,19 +310,23 @@ def reduce_stationary(
     }
     # Paired per-seed median, the same convention as _dollars and the gem/shock
     # extra_M_vs_greedy figures (all policies share a seed's noise stream).
-    premium_pts = float(np.median(rpct["directed 0.10"] - rpct["greedy"]))
+    premium_pts = float(np.median(rpct[directed] - rpct[greedy]))
     ok_min = min(
-        float(r[la]["decision_ok"].mean())
+        float(r[la][RunKey.DECISION_OK].mean())
         for la in ACTIVE
-        if la != "thompson aggressive"
+        if la != aggressive
         for r in seeds
     )
 
     world = regime.world
     land = {}
     for la in AIMED_POLICIES:
-        moves = np.concatenate([r[la]["move"][r[la]["explored"]] for r in seeds])
-        spends = np.concatenate([r[la]["spend"][r[la]["explored"]] for r in seeds])
+        moves = np.concatenate(
+            [r[la][RunKey.MOVE][r[la][RunKey.EXPLORED]] for r in seeds]
+        )
+        spends = np.concatenate(
+            [r[la][RunKey.SPEND][r[la][RunKey.EXPLORED]] for r in seeds]
+        )
         recip = moves[:, 1].astype(int)
         s_land = spends[np.arange(len(recip)), recip]
         h = hill(s_land, 1.0, world.alpha[recip], world.lam[recip])
@@ -332,9 +350,9 @@ def reduce_stationary(
         payback=payback,
         decision_ok_worst=ok_min,
         land=land,
-        anneal_eps=np.stack([r["annealed directed"]["eps_t"] for r in seeds]),
-        anneal_u=np.stack([r["annealed directed"]["u_t"] for r in seeds]),
-        anneal_explored=np.stack([r["annealed directed"]["explored"] for r in seeds]),
+        anneal_eps=np.stack([r[annealed][RunKey.EPS_T] for r in seeds]),
+        anneal_u=np.stack([r[annealed][RunKey.U_T] for r in seeds]),
+        anneal_explored=np.stack([r[annealed][RunKey.EXPLORED] for r in seeds]),
     )
 
 
@@ -360,14 +378,15 @@ def reduce_regime(runs: list[dict[str, dict]], regime: Regime) -> RegimeReductio
     annual = float(oracle.sum())
     gem_ch = regime.gem_channel
     budget = regime.world.budget
-    width = _per_seed(seeds, lambda r: r["ci_lambda"][-1, 0])
+    width = _per_seed(seeds, lambda r: r[RunKey.CI_LAMBDA][-1, 0])
     cum = _cum_regret(seeds, oracle)
     regret = {la: cum[la][:, -1] for la in NAMES}
     rpct = {la: 100.0 * regret[la] / annual for la in NAMES}
     extra_m = _dollars(regret, annual)
     gem_spend_med = {
         la: np.median(
-            np.stack([np.asarray(r[la]["spend"])[:, gem_ch] for r in seeds]), axis=0
+            np.stack([np.asarray(r[la][RunKey.SPEND])[:, gem_ch] for r in seeds]),
+            axis=0,
         )
         for la in NAMES
     }
@@ -376,7 +395,10 @@ def reduce_regime(runs: list[dict[str, dict]], regime: Regime) -> RegimeReductio
         la: 100.0
         * np.median(
             np.stack(
-                [np.cumsum(np.asarray(r[la]["revenue"])) / cum_oracle for r in seeds]
+                [
+                    np.cumsum(np.asarray(r[la][RunKey.REVENUE])) / cum_oracle
+                    for r in seeds
+                ]
             ),
             axis=0,
         )
@@ -385,10 +407,10 @@ def reduce_regime(runs: list[dict[str, dict]], regime: Regime) -> RegimeReductio
     funds_gem = {
         la: int(
             np.sum(
-                np.stack([np.asarray(r[la]["spend"])[:, gem_ch] for r in seeds]).mean(
-                    axis=1
-                )
-                > GEM_FUNDED_MEAN_FRAC * budget
+                np.stack(
+                    [np.asarray(r[la][RunKey.SPEND])[:, gem_ch] for r in seeds]
+                ).mean(axis=1)
+                > FLEET.gem_funded_mean_frac * budget
             )
         )
         for la in NAMES
@@ -431,21 +453,25 @@ def dollars_ledger(
         earned and given up, dollars versus greedy, and terminal gem spend.
     """
     annual_units = regime.annual_oracle_units
-    usd_per_unit = ANNUAL_REVENUE_USD / annual_units
+    usd_per_unit = MARKET.annual_revenue_usd / annual_units
     # Regret is recomputed from the oracle-free revenue log rather than read
     # from the stored cum_regret, so records produced before the oracle
     # battery fix reduce against the corrected oracle too.
-    greedy_cr = annual_units - float(np.sum(np.asarray(runs["greedy"]["revenue"])))
+    greedy_cr = annual_units - float(
+        np.sum(np.asarray(runs[PolicyLabel.GREEDY][RunKey.REVENUE]))
+    )
     rows = {}
     for label, record in runs.items():
-        cr = annual_units - float(np.sum(np.asarray(record["revenue"])))
+        cr = annual_units - float(np.sum(np.asarray(record[RunKey.REVENUE])))
         rows[label] = {
-            "cum_regret_units": cr,
-            "regret_pct_of_oracle": 100.0 * cr / annual_units,
-            "regret_usd": cr * usd_per_unit,
-            "earned_usd": ANNUAL_REVENUE_USD - cr * usd_per_unit,
-            "extra_vs_greedy_usd": (greedy_cr - cr) * usd_per_unit,
-            "gem_terminal_spend": float(record["spend"][-1, regime.gem_channel]),
+            LedgerKey.CUM_REGRET_UNITS: cr,
+            LedgerKey.REGRET_PCT_OF_ORACLE: 100.0 * cr / annual_units,
+            LedgerKey.REGRET_USD: cr * usd_per_unit,
+            LedgerKey.EARNED_USD: MARKET.annual_revenue_usd - cr * usd_per_unit,
+            LedgerKey.EXTRA_VS_GREEDY_USD: (greedy_cr - cr) * usd_per_unit,
+            LedgerKey.GEM_TERMINAL_SPEND: float(
+                record[RunKey.SPEND][-1, regime.gem_channel]
+            ),
         }
     return rows
 
@@ -540,11 +566,11 @@ def move_size_curves(
     gain_share = np.array(gain_raw) / np.max(gain_raw)
     cost = np.array(cost_pct)
     step_stats = {}
-    for frac in (0.10, 0.25):
+    for frac in EXPLORATION.transfer_step_fracs:
         i = int(np.argmin(np.abs(deltas_used - frac * budget)))
         step_stats[f"{frac:.2f}"] = {
-            "gain_share_pct": round(100.0 * float(gain_share[i]), 1),
-            "weekly_cost_pct": round(float(cost[i]), 2),
+            MoveSizeKey.GAIN_SHARE_PCT: round(100.0 * float(gain_share[i]), 1),
+            MoveSizeKey.WEEKLY_COST_PCT: round(float(cost[i]), 2),
         }
     return MoveSizePanel(
         deltas=deltas_used,
@@ -571,7 +597,10 @@ def move_size_meta(panel: MoveSizePanel, history_weeks: int) -> dict[str, Any]:
     dict
         The json block of ``fleet_numbers.json``.
     """
-    return {"history_weeks": history_weeks, "steps": panel.step_stats}
+    return {
+        MoveSizeKey.HISTORY_WEEKS: history_weeks,
+        MoveSizeKey.STEPS: panel.step_stats,
+    }
 
 
 def fleet_payload(
@@ -581,7 +610,7 @@ def fleet_payload(
     *,
     gem_oracle_spend: float,
     move_size: dict[str, Any] | None,
-    dark_channel: int = 2,
+    dark_channel: int = GEM.channel,
 ) -> dict[str, Any]:
     """Assemble the ``fleet_numbers.json`` payload from the reduced worlds.
 
@@ -599,7 +628,7 @@ def fleet_payload(
     move_size : dict, optional
         The :func:`move_size_meta` block, or None when the panel is
         unavailable.
-    dark_channel : int, default 2
+    dark_channel : int, default ``GEM.channel``
         The channel the data leaves dark (the aimed block's target); pass
         ``regime.gem_channel``.
 
@@ -608,62 +637,68 @@ def fleet_payload(
     dict
         The json payload.
     """
-    dollar_anchor = int(ANNUAL_REVENUE_USD)
+    dollar_anchor = int(MARKET.annual_revenue_usd)
     sw, rpct = stationary.width, stationary.rpct
     payload: dict[str, Any] = {
-        "meta": {
-            "n_seeds": stationary.n_seeds,
-            "waves": stationary.t_waves,
-            "dollar_anchor_usd": dollar_anchor,
-            "prior_width_lambda1": round(stationary.prior_width, 2),
-            "annual_oracle": {
-                "stationary": round(stationary.annual, 1),
-                "gem": round(gem.annual, 1),
-                "shock": round(shock.annual, 1),
+        FleetKey.META: {
+            FleetKey.N_SEEDS: stationary.n_seeds,
+            FleetKey.WAVES: stationary.t_waves,
+            FleetKey.DOLLAR_ANCHOR_USD: dollar_anchor,
+            FleetKey.PRIOR_WIDTH_LAMBDA1: round(stationary.prior_width, 2),
+            FleetKey.ANNUAL_ORACLE: {
+                RegimeName.STATIONARY: round(stationary.annual, 1),
+                RegimeName.GEM: round(gem.annual, 1),
+                RegimeName.SHOCK: round(shock.annual, 1),
             },
-            "canonical_names": NAMES,
-            "gem_oracle_spend": round(gem_oracle_spend, 1),
-            "move_size_panel": move_size,
-            "provenance": (
+            FleetKey.CANONICAL_NAMES: NAMES,
+            FleetKey.GEM_ORACLE_SPEND: round(gem_oracle_spend, 1),
+            FleetKey.MOVE_SIZE_PANEL: move_size,
+            FleetKey.PROVENANCE: (
                 "8-policy fleet from mmm_loop, 20 seeds x 3 worlds, tune=draws=200; "
                 "regenerate with 'pixi run report'"
             ),
         },
-        "stationary": {
-            "policies": {
+        RegimeName.STATIONARY: {
+            FleetKey.POLICIES: {
                 la: {
-                    "width_med": round(float(np.median(sw[la])), 1),
-                    "width_iqr": [
+                    PolicyStat.WIDTH_MED: round(float(np.median(sw[la])), 1),
+                    PolicyStat.WIDTH_IQR: [
                         round(float(np.quantile(sw[la], 0.25)), 1),
                         round(float(np.quantile(sw[la], 0.75)), 1),
                     ],
-                    "regret_pct_med": round(float(np.median(rpct[la])), 2),
-                    "dollars_given_up_M": round(
+                    PolicyStat.REGRET_PCT_MED: round(float(np.median(rpct[la])), 2),
+                    PolicyStat.DOLLARS_GIVEN_UP_M: round(
                         float(np.median(rpct[la])) / 100 * dollar_anchor / 1e6, 3
                     ),
-                    "blur_removed_pct": round(stationary.blur[la], 0),
-                    "dials": stationary.dials[la],
+                    PolicyStat.BLUR_REMOVED_PCT: round(stationary.blur[la], 0),
+                    PolicyStat.DIALS: stationary.dials[la],
                 }
                 for la in NAMES
             },
-            "counts": stationary.counts,
-            "pcts": {k: round(v, 0) for k, v in stationary.pcts.items()},
-            "premium_pts_directed_vs_greedy": round(stationary.premium_pts, 2),
-            "premium_usd_50M": round(stationary.premium_pts / 100 * dollar_anchor),
-            "payback_year_end": {
+            FleetKey.COUNTS: stationary.counts,
+            FleetKey.PCTS: {k: round(v, 0) for k, v in stationary.pcts.items()},
+            FleetKey.PREMIUM_PTS_DIRECTED_VS_GREEDY: round(stationary.premium_pts, 2),
+            FleetKey.PREMIUM_USD_50M: round(
+                stationary.premium_pts / 100 * dollar_anchor
+            ),
+            FleetKey.PAYBACK_YEAR_END: {
                 la: [round(float(x[-1]), 2), round(float(y[-1]), 0)]
                 for la, (x, y) in stationary.payback.items()
             },
-            "payback_year_end_usd_k": {
+            FleetKey.PAYBACK_YEAR_END_USD_K: {
                 la: round(float(x[-1]) / 100 * dollar_anchor / 1e3)
                 for la, (x, _) in stationary.payback.items()
             },
-            "decision_ok_worst_pct": round(100 * stationary.decision_ok_worst, 0),
-            "aimed": {
+            FleetKey.DECISION_OK_WORST_PCT: round(
+                100 * stationary.decision_ok_worst, 0
+            ),
+            FleetKey.AIMED: {
                 la: {
-                    "explore_weeks": int(len(recip)),
-                    "into_dark_pct": round(100 * float(np.mean(recip == dark_channel))),
-                    "bend_band_pct": round(
+                    Aimed.EXPLORE_WEEKS: int(len(recip)),
+                    Aimed.INTO_DARK_PCT: round(
+                        100 * float(np.mean(recip == dark_channel))
+                    ),
+                    Aimed.BEND_BAND_PCT: round(
                         100
                         * float(np.mean(np.abs(h[recip != dark_channel] - 0.5) <= 0.2))
                         if np.any(recip != dark_channel)
@@ -676,17 +711,21 @@ def fleet_payload(
     }
     for red in (gem, shock):
         payload[red.world] = {
-            "policies": {
+            FleetKey.POLICIES: {
                 la: {
-                    "regret_pct_med": round(float(np.median(red.rpct[la])), 2),
-                    "extra_M_vs_greedy": round(float(np.median(red.extra_m[la])), 2),
-                    "beats_greedy": int(np.sum(red.regret[la] < red.regret["greedy"])),
-                    "width_med": round(float(np.median(red.width[la])), 1),
-                    "final_share_pct": round(float(red.share[la][-1]), 1),
+                    PolicyStat.REGRET_PCT_MED: round(float(np.median(red.rpct[la])), 2),
+                    PolicyStat.EXTRA_M_VS_GREEDY: round(
+                        float(np.median(red.extra_m[la])), 2
+                    ),
+                    PolicyStat.BEATS_GREEDY: int(
+                        np.sum(red.regret[la] < red.regret[PolicyLabel.GREEDY])
+                    ),
+                    PolicyStat.WIDTH_MED: round(float(np.median(red.width[la])), 1),
+                    PolicyStat.FINAL_SHARE_PCT: round(float(red.share[la][-1]), 1),
                 }
                 for la in NAMES
             },
-            "funds_gem": red.funds_gem,
+            FleetKey.FUNDS_GEM: red.funds_gem,
         }
     return payload
 
@@ -707,47 +746,52 @@ def render_sheet(payload: dict[str, Any]) -> str:
     str
         The ``fleet_numbers.txt`` content.
     """
-    meta = payload["meta"]
+    meta = payload[FleetKey.META]
     lines = [
-        f"fleet: {meta['n_seeds']} seeds x 8 policies x 3 worlds, {meta['waves']} waves, "
-        "engine=mmm_loop.explore",
+        f"fleet: {meta[FleetKey.N_SEEDS]} seeds x 8 policies x 3 worlds, "
+        f"{meta[FleetKey.WAVES]} waves, engine=mmm_loop.explore",
         "annual oracle: "
-        + ", ".join(f"{w}={v:.1f}" for w, v in meta["annual_oracle"].items()),
-        f"prior 94% width on lambda_1 = {meta['prior_width_lambda1']:.2f}",
-        f"dollar anchor = ${meta['dollar_anchor_usd'] / 1e6:.0f}M annual revenue",
+        + ", ".join(f"{w}={v:.1f}" for w, v in meta[FleetKey.ANNUAL_ORACLE].items()),
+        f"prior 94% width on lambda_1 = {meta[FleetKey.PRIOR_WIDTH_LAMBDA1]:.2f}",
+        f"dollar anchor = ${meta[FleetKey.DOLLAR_ANCHOR_USD] / 1e6:.0f}M annual revenue",
     ]
-    stat = payload["stationary"]["policies"]
+    stationary = payload[RegimeName.STATIONARY]
+    stat = stationary[FleetKey.POLICIES]
     lines.append("")
     lines.append("===== stationary: terminal 94% width on lambda_1 =====")
     lines.append(
         f"{'policy':22s} {'med':>6s} {'q25':>6s} {'q75':>6s} {'regret%':>8s} {'$M/yr':>7s}"
     )
-    for la in sorted(NAMES, key=lambda la: -stat[la]["width_med"]):
+    for la in sorted(NAMES, key=lambda la: -stat[la][PolicyStat.WIDTH_MED]):
         p = stat[la]
+        iqr = p[PolicyStat.WIDTH_IQR]
         lines.append(
-            f"{la:22s} {p['width_med']:6.1f} {p['width_iqr'][0]:6.1f} {p['width_iqr'][1]:6.1f} "
-            f"{p['regret_pct_med']:8.2f} {p['dollars_given_up_M']:7.2f}"
+            f"{la:22s} {p[PolicyStat.WIDTH_MED]:6.1f} {iqr[0]:6.1f} {iqr[1]:6.1f} "
+            f"{p[PolicyStat.REGRET_PCT_MED]:8.2f} {p[PolicyStat.DOLLARS_GIVEN_UP_M]:7.2f}"
         )
     lines.append("")
     lines.append("===== stationary win-counts (of 20) =====")
-    for k, v in payload["stationary"]["counts"].items():
+    for k, v in stationary[FleetKey.COUNTS].items():
         lines.append(f"  {k:38s} {v}")
-    for k, v in payload["stationary"]["pcts"].items():
+    for k, v in stationary[FleetKey.PCTS].items():
         lines.append(f"  {k:38s} {v:.0f}%")
     lines.append(
-        f"  directed premium over greedy: {payload['stationary']['premium_pts_directed_vs_greedy']}"
-        f" pts -> ${payload['stationary']['premium_usd_50M'] / 1e3:.0f}k on $50M"
+        "  directed premium over greedy: "
+        f"{stationary[FleetKey.PREMIUM_PTS_DIRECTED_VS_GREEDY]}"
+        f" pts -> ${stationary[FleetKey.PREMIUM_USD_50M] / 1e3:.0f}k on $50M"
     )
     lines.append(
         "  blur removed by policy: "
-        + ", ".join(f"{la}={stat[la]['blur_removed_pct']:.0f}%" for la in NAMES)
+        + ", ".join(
+            f"{la}={stat[la][PolicyStat.BLUR_REMOVED_PCT]:.0f}%" for la in NAMES
+        )
     )
     lines.append(
         "  worst decision_ok share (capped explorers + greedy): "
-        f"{payload['stationary']['decision_ok_worst_pct']:.0f}% of weeks"
+        f"{stationary[FleetKey.DECISION_OK_WORST_PCT]:.0f}% of weeks"
     )
-    for world in ("gem", "shock"):
-        block = payload[world]["policies"]
+    for world in (RegimeName.GEM, RegimeName.SHOCK):
+        block = payload[world][FleetKey.POLICIES]
         lines.append("")
         lines.append(f"===== {world.upper()} =====")
         lines.append(
@@ -756,33 +800,37 @@ def render_sheet(payload: dict[str, Any]) -> str:
         for la in NAMES:
             p = block[la]
             lines.append(
-                f"{la:22s} {p['regret_pct_med']:8.2f} {p['extra_M_vs_greedy']:13.2f} "
-                f"{p['beats_greedy']:9d} {p['width_med']:7.1f}"
+                f"{la:22s} {p[PolicyStat.REGRET_PCT_MED]:8.2f} "
+                f"{p[PolicyStat.EXTRA_M_VS_GREEDY]:13.2f} "
+                f"{p[PolicyStat.BEATS_GREEDY]:9d} {p[PolicyStat.WIDTH_MED]:7.1f}"
             )
         lines.append(
             "  funds the gem (mean weekly spend > 2% of budget) in k/20 runs: "
-            + ", ".join(f"{la}={payload[world]['funds_gem'][la]}" for la in NAMES)
+            + ", ".join(
+                f"{la}={payload[world][FleetKey.FUNDS_GEM][la]}" for la in NAMES
+            )
         )
         lines.append(
             f"  {world} final cumulative revenue share of oracle: "
-            + ", ".join(f"{la}={block[la]['final_share_pct']:.0f}%" for la in NAMES)
+            + ", ".join(
+                f"{la}={block[la][PolicyStat.FINAL_SHARE_PCT]:.0f}%" for la in NAMES
+            )
         )
     return "\n".join(lines) + "\n"
 
 
-def write_fleet_numbers(payload: dict[str, Any], json_path, txt_path) -> None:
+def write_fleet_numbers(
+    payload: dict[str, Any], json_path: Path | str, txt_path: Path | str
+) -> None:
     """Write the number sheet as json and text.
 
     Parameters
     ----------
     payload : dict
         The output of :func:`fleet_payload`.
-    json_path, txt_path : path-like
+    json_path, txt_path : pathlib.Path or str
         Destinations for the machine and human formats.
     """
-    import json
-    from pathlib import Path
-
     Path(json_path).parent.mkdir(parents=True, exist_ok=True)
     Path(json_path).write_text(json.dumps(payload, indent=2) + "\n")
     Path(txt_path).write_text(render_sheet(payload))

@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from mmm_loop import response, worlds
+from mmm_loop.constants import MARKET
 
 STATIONARY_ALPHAS = [0.8, 3.0, 1.5, 0.9, 0.7, 2.0]
 STATIONARY_LAMBDAS = [40.0, 160.0, 300.0, 80.0, 120.0, 60.0]
@@ -66,9 +67,9 @@ def test_adstock_matches_geometric_convolution(
 ) -> None:
     w = stationary_regime.world
     rng = np.random.default_rng(7)
-    history = rng.uniform(20.0, 200.0, size=(response.L_ADSTOCK + 1, w.n_channels))
+    history = rng.uniform(20.0, 200.0, size=(MARKET.l_adstock + 1, w.n_channels))
     x = response.adstock_now(history, w.delta)
-    lags = np.arange(response.L_ADSTOCK + 1)  # 0 = current week
+    lags = np.arange(MARKET.l_adstock + 1)  # 0 = current week
     weights = w.delta[None, :] ** lags[:, None]  # (lag, channel)
     expected = (history[::-1] * weights).sum(axis=0) / weights.sum(axis=0)
     np.testing.assert_allclose(x, expected, rtol=1e-9)
@@ -78,3 +79,21 @@ def test_adstock_no_carryover_returns_current_week() -> None:
     history = np.arange(7.0 * 3).reshape(7, 3)
     x = response.adstock_now(history, np.zeros(3))
     np.testing.assert_allclose(x, history[-1])
+
+
+def test_adstock_reallocation_does_not_conserve_effective_spend() -> None:
+    # Normalized geometric adstock conserves effective spend only on constant
+    # paths: switching the whole budget from the slowest-decay channel to the
+    # fastest realizes the old channel's tail on top of the new channel's
+    # immediate weight. This is why the steady-state oracle is not a weekly
+    # upper bound.
+    world = worlds.gem().world
+    history = np.zeros((7, world.n_channels))
+    history[:, 0] = world.budget  # delta = 0.6, all budget for six weeks
+    switched = np.vstack([history[1:], np.zeros((1, world.n_channels))])
+    switched[-1, 5] = world.budget  # delta = 0.2 channel gets the whole budget
+    assert response.adstock_now(switched, world.delta).sum() == pytest.approx(
+        833.09, abs=0.05
+    )
+    steady = response.adstock_now(history, world.delta).sum()
+    assert steady == pytest.approx(world.budget, abs=1e-9)

@@ -52,18 +52,19 @@ import numpy as np
 from numpy.typing import NDArray
 
 from mmm_loop.artifacts import REPO_ROOT
-from mmm_loop.constants import TRANSFER_STEP_FRACS
+from mmm_loop.constants import EXPLORATION
 from mmm_loop.explore import transfer_menu
+from mmm_loop.names import Dir, File, OpeKey, PolicyLabel, RunKey
 from mmm_loop.response import hill
 from mmm_loop.worlds import Regime
 
-OPE_DIR = REPO_ROOT / "data" / "ope"
+OPE_DIR = REPO_ROOT / Dir.DATA / Dir.OPE
 """Committed behavior logs and frozen numbers of the off-policy demo."""
 
-OPE_NUMBERS_PATH = OPE_DIR / "ope_numbers.json"
+OPE_NUMBERS_PATH = OPE_DIR / File.OPE_NUMBERS_JSON
 """Where the CLI freezes the demo's numbers (quoted by the white paper)."""
 
-BEHAVIOR_LABEL = "eps-greedy 0.10"
+BEHAVIOR_LABEL = PolicyLabel.EPS_GREEDY
 """The behavior policy: the only explorer whose conditional pick is stochastic
 with a KNOWN propensity. The directed-family and UCB picks are deterministic
 given the posterior, which importance weighting cannot invert; matched
@@ -185,7 +186,7 @@ def evaluate_fund_dark_rule(
     """
     world = regime.world
     target = regime.gem_channel if target_channel is None else target_channel
-    steps = [frac * world.budget for frac in TRANSFER_STEP_FRACS]
+    steps = [frac * world.budget for frac in EXPLORATION.transfer_step_fracs]
     pairs = transfer_menu(world.n_channels)
 
     def rev_true_ss(s_vecs: Any) -> NDArray[np.float64]:
@@ -198,7 +199,7 @@ def evaluate_fund_dark_rule(
     ips_raw_runs, dr_raw_runs, matched_per_run = [], [], []
     max_weight = 0.0
     for r in runs:
-        t_waves = len(r["revenue"])
+        t_waves = len(r[RunKey.REVENUE])
         ips_t = np.zeros(t_waves)
         dr_t = np.zeros(t_waves)
         tru_t = np.zeros(t_waves)
@@ -206,16 +207,18 @@ def evaluate_fund_dark_rule(
         dr_raw_t = np.zeros(t_waves)
         n_match = 0
         for t in range(t_waves):
-            s_plan = np.asarray(r["s_report"][t], dtype=float)
+            s_plan = np.asarray(r[RunKey.S_REPORT][t], dtype=float)
             feas = _feasible_from_plan(s_plan, pairs, steps, world.budget)
             prop_recon = (
-                eps_behavior / len(feas) if r["explored"][t] else 1.0 - eps_behavior
+                eps_behavior / len(feas)
+                if r[RunKey.EXPLORED][t]
+                else 1.0 - eps_behavior
             )
-            if not np.isclose(prop_recon, r["propensity"][t]):
+            if not np.isclose(prop_recon, r[RunKey.PROPENSITY][t]):
                 raise ValueError(
                     f"logged propensity does not reproduce from the log at "
                     f"wave {t}: reconstructed {prop_recon}, "
-                    f"logged {r['propensity'][t]}"
+                    f"logged {r[RunKey.PROPENSITY][t]}"
                 )
             s_targets = []
             for i, j, step in feas:
@@ -228,27 +231,27 @@ def evaluate_fund_dark_rule(
                 raise ValueError(
                     f"no feasible transfer into the target channel at wave {t}"
                 )
-            eta_t = np.asarray(r["eta_mean"][t], dtype=float)
+            eta_t = np.asarray(r[RunKey.ETA_MEAN][t], dtype=float)
             q_pi = (1.0 - eps_behavior) * _rev_under(eta_t, s_plan)[
                 0
             ] + eps_behavior * float(np.mean(_rev_under(eta_t, s_targets)))
             tru_t[t] = (1.0 - eps_behavior) * rev_true_ss(s_plan)[
                 0
             ] + eps_behavior * float(np.mean(rev_true_ss(s_targets)))
-            noise_t = r["rev_obs"][t] - r["revenue"][t]
-            reward = rev_true_ss(r["spend"][t])[0] + noise_t
-            if r["explored"][t]:
-                in_target = int(r["move"][t][1]) == target
+            noise_t = r[RunKey.REV_OBS][t] - r[RunKey.REVENUE][t]
+            reward = rev_true_ss(r[RunKey.SPEND][t])[0] + noise_t
+            if r[RunKey.EXPLORED][t]:
+                in_target = int(r[RunKey.MOVE][t][1]) == target
                 w = (len(feas) / len(s_targets)) if in_target else 0.0
                 n_match += int(in_target)
             else:
                 w = 1.0
             max_weight = max(max_weight, w)
-            q_logged = _rev_under(eta_t, r["spend"][t])[0]
+            q_logged = _rev_under(eta_t, r[RunKey.SPEND][t])[0]
             ips_t[t] = w * reward
             dr_t[t] = q_pi + w * (reward - q_logged)
-            ips_raw_t[t] = w * r["rev_obs"][t]
-            dr_raw_t[t] = q_pi + w * (r["rev_obs"][t] - q_logged)
+            ips_raw_t[t] = w * r[RunKey.REV_OBS][t]
+            dr_raw_t[t] = q_pi + w * (r[RunKey.REV_OBS][t] - q_logged)
         ips_runs.append(ips_t.mean())
         dr_runs.append(dr_t.mean())
         true_runs.append(tru_t.mean())
@@ -267,15 +270,15 @@ def evaluate_fund_dark_rule(
 
 
 SLIM_KEYS = (
-    "s_report",
-    "explored",
-    "move",
-    "propensity",
-    "n_feasible",
-    "eta_mean",
-    "rev_obs",
-    "spend",
-    "revenue",
+    RunKey.S_REPORT,
+    RunKey.EXPLORED,
+    RunKey.MOVE,
+    RunKey.PROPENSITY,
+    RunKey.N_FEASIBLE,
+    RunKey.ETA_MEAN,
+    RunKey.REV_OBS,
+    RunKey.SPEND,
+    RunKey.REVENUE,
 )
 """Record keys the off-policy artifact keeps (everything the estimators read)."""
 
@@ -313,7 +316,8 @@ def load_ope_logs(root: Path | None = None) -> list[dict[str, Any]]:
 
     root = OPE_DIR if root is None else root
     paths = sorted(
-        root.glob("seed_*.pkl"), key=lambda p: int(p.stem.removeprefix("seed_"))
+        root.glob(File.SEED_GLOB),
+        key=lambda p: int(p.stem.removeprefix(File.SEED_PREFIX)),
     )
     if not paths:
         raise FileNotFoundError(f"no off-policy logs under {root}")
@@ -338,23 +342,23 @@ def payload(result: OffPolicyResult) -> dict[str, Any]:
         Rounded headline numbers plus provenance-relevant diagnostics.
     """
     return {
-        "behavior": BEHAVIOR_LABEL,
-        "n_replications": int(len(result.true_runs)),
-        "true_value": round(result.true_value, 1),
-        "ips_mean": round(result.ips_mean, 1),
-        "ips_std": round(result.ips_std, 1),
-        "dr_mean": round(result.dr_mean, 1),
-        "dr_std": round(result.dr_std, 1),
-        "spread_ratio": round(result.spread_ratio, 1),
-        "ips_raw_mean": round(float(result.ips_raw_runs.mean()), 1),
-        "ips_raw_std": round(float(result.ips_raw_runs.std()), 1),
-        "dr_raw_mean": round(float(result.dr_raw_runs.mean()), 1),
-        "dr_raw_std": round(float(result.dr_raw_runs.std()), 1),
-        "matched_mean": round(float(result.matched_per_run.mean()), 1),
-        "matched_min": int(result.matched_per_run.min()),
-        "zero_match_runs": result.zero_match_runs,
-        "max_weight": round(result.max_weight, 1),
-        "dr_error_pct": round(
+        OpeKey.BEHAVIOR: BEHAVIOR_LABEL,
+        OpeKey.N_REPLICATIONS: int(len(result.true_runs)),
+        OpeKey.TRUE_VALUE: round(result.true_value, 1),
+        OpeKey.IPS_MEAN: round(result.ips_mean, 1),
+        OpeKey.IPS_STD: round(result.ips_std, 1),
+        OpeKey.DR_MEAN: round(result.dr_mean, 1),
+        OpeKey.DR_STD: round(result.dr_std, 1),
+        OpeKey.SPREAD_RATIO: round(result.spread_ratio, 1),
+        OpeKey.IPS_RAW_MEAN: round(float(result.ips_raw_runs.mean()), 1),
+        OpeKey.IPS_RAW_STD: round(float(result.ips_raw_runs.std()), 1),
+        OpeKey.DR_RAW_MEAN: round(float(result.dr_raw_runs.mean()), 1),
+        OpeKey.DR_RAW_STD: round(float(result.dr_raw_runs.std()), 1),
+        OpeKey.MATCHED_MEAN: round(float(result.matched_per_run.mean()), 1),
+        OpeKey.MATCHED_MIN: int(result.matched_per_run.min()),
+        OpeKey.ZERO_MATCH_RUNS: result.zero_match_runs,
+        OpeKey.MAX_WEIGHT: round(result.max_weight, 1),
+        OpeKey.DR_ERROR_PCT: round(
             100.0 * abs(result.dr_mean - result.true_value) / result.true_value, 1
         ),
     }
@@ -382,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
     import time
 
     from mmm_loop import worlds
-    from mmm_loop.constants import N_SWEEP_SEEDS
+    from mmm_loop.constants import FLEET
     from mmm_loop.estimate import RefitSampler
     from mmm_loop.explore import POLICY_MENU, POLICY_ORDER
     from mmm_loop.loop import run_loop
@@ -394,7 +398,7 @@ def main(argv: list[str] | None = None) -> int:
     policy, eps = POLICY_MENU[BEHAVIOR_LABEL]
     OPE_DIR.mkdir(parents=True, exist_ok=True)
     logs = []
-    for s in range(N_SWEEP_SEEDS):
+    for s in range(FLEET.n_seeds):
         t0 = time.perf_counter()
         seed_base, noise_seed, act_seed = sweep_seeds(k, s)
         record = run_loop(
@@ -404,13 +408,13 @@ def main(argv: list[str] | None = None) -> int:
             seed_base=seed_base,
             noise_seed=noise_seed,
             act_seed=act_seed,
-            mcmc_tune=200,
-            mcmc_draws=200,
-            chains=4,
+            mcmc_tune=FLEET.sampler.tune,
+            mcmc_draws=FLEET.sampler.draws,
+            chains=FLEET.sampler.chains,
             sampler=sampler,
         )
         slim = slim_record(record)
-        path = OPE_DIR / f"seed_{s}.pkl"
+        path = OPE_DIR / f"{File.SEED_PREFIX}{s}.pkl"
         tmp = path.with_suffix(".pkl.tmp")
         with open(tmp, "wb") as f:
             pickle.dump(slim, f)
@@ -419,7 +423,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  seed {s:2d} {time.perf_counter() - t0:6.1f}s -> {path}", flush=True)
     result = evaluate_fund_dark_rule(logs, regime, eps_behavior=eps)
     frozen = payload(result)
-    frozen["provenance"] = (
+    frozen[OpeKey.PROVENANCE] = (
         "python -m mmm_loop.offpolicy: stationary eps-greedy arm, fleet seed formulas "
         f"(k={k}), tune=draws=200, 4 chains; target = fund the dark channel"
     )

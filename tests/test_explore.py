@@ -4,13 +4,7 @@ import numpy as np
 import pytest
 
 from mmm_loop import explore
-from mmm_loop.constants import (
-    BUDGET,
-    SIGMA_OBS,
-    SPREAD_HOLD,
-    TRANSFER_STEP_FRACS,
-    T_WAVES,
-)
+from mmm_loop.constants import EXPLORATION, MARKET
 
 ENGINE_POLICIES = [
     "greedy",
@@ -22,9 +16,9 @@ ENGINE_POLICIES = [
     "thompson_matched",
 ]
 
-STEPS = [frac * BUDGET for frac in TRANSFER_STEP_FRACS]
+STEPS = [frac * MARKET.budget for frac in EXPLORATION.transfer_step_fracs]
 PAIRS = explore.transfer_menu(6)
-FAIR_SHARE = np.full(6, BUDGET / 6)
+FAIR_SHARE = np.full(6, MARKET.budget / 6)
 
 
 def _apply(policy, eps, rng, *, eta_draws, s_report=None, t=0):
@@ -32,14 +26,14 @@ def _apply(policy, eps, rng, *, eta_draws, s_report=None, t=0):
         policy,
         eps,
         t,
-        T_WAVES,
+        MARKET.t_waves,
         FAIR_SHARE if s_report is None else s_report,
         eta_draws,
         rng,
-        budget=BUDGET,
+        budget=MARKET.budget,
         pairs=PAIRS,
         steps=STEPS,
-        sigma_obs=SIGMA_OBS,
+        sigma_obs=MARKET.sigma_obs,
     )
 
 
@@ -67,9 +61,9 @@ def test_policy_order_pinned() -> None:
         "annealed directed": ("directed_anneal", 0.10),
         "thompson matched": ("thompson_matched", 0.10),
     }
-    assert explore.UCB_KAPPA == 1.5
-    assert explore.ANNEAL_EPS_MAX == 0.14
-    assert explore.ANNEAL_EPS_FLOOR == 0.02
+    assert EXPLORATION.ucb_kappa == 1.5
+    assert EXPLORATION.anneal_eps_max == 0.14
+    assert EXPLORATION.anneal_eps_floor == 0.02
 
 
 @pytest.mark.parametrize("policy", ENGINE_POLICIES)
@@ -81,11 +75,11 @@ def test_record_schema_budget_and_bounds(
     assert set(record) == {"eps_t", "explored", "move", "u_t", "n_feasible"}
     assert isinstance(record["explored"], bool)
     assert isinstance(record["move"], tuple) and len(record["move"]) == 2
-    assert s_act.sum() == pytest.approx(BUDGET, abs=1e-4)
+    assert s_act.sum() == pytest.approx(MARKET.budget, abs=1e-4)
     assert np.all(s_act >= -1e-9)
-    assert np.all(s_act <= BUDGET + 1e-9)
+    assert np.all(s_act <= MARKET.budget + 1e-9)
     if record["explored"]:
-        assert record["u_t"] in tuple(TRANSFER_STEP_FRACS)
+        assert record["u_t"] in tuple(EXPLORATION.transfer_step_fracs)
         assert record["move"] != (-1, -1)
     else:
         assert record["u_t"] == 0.0
@@ -140,7 +134,7 @@ class TestRngConsumptionContract:
         )  # gate always passes
         gate = twin.random()
         assert gate < 1.0
-        feasible = explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, BUDGET)
+        feasible = explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, MARKET.budget)
         twin.integers(len(feasible))
         self._assert_stream_position(rng, twin)
 
@@ -182,13 +176,13 @@ class TestRngConsumptionContract:
 
 
 def test_anneal_schedule() -> None:
-    assert explore.anneal_eps(0, T_WAVES) == pytest.approx(0.14)
-    assert explore.anneal_eps(T_WAVES - 1, T_WAVES) == pytest.approx(0.02)
-    schedule = [explore.anneal_eps(t, T_WAVES) for t in range(T_WAVES)]
+    assert explore.anneal_eps(0, MARKET.t_waves) == pytest.approx(0.14)
+    assert explore.anneal_eps(MARKET.t_waves - 1, MARKET.t_waves) == pytest.approx(0.02)
+    schedule = [explore.anneal_eps(t, MARKET.t_waves) for t in range(MARKET.t_waves)]
     assert all(a >= b for a, b in zip(schedule, schedule[1:]))
-    assert min(schedule) >= explore.ANNEAL_EPS_FLOOR
+    assert min(schedule) >= EXPLORATION.anneal_eps_floor
     # The schedule spans n_waves, so a short test run anneals faster.
-    assert explore.anneal_eps(2, 5) < explore.anneal_eps(2, T_WAVES)
+    assert explore.anneal_eps(2, 5) < explore.anneal_eps(2, MARKET.t_waves)
 
 
 def test_directed_aims_at_uncertainty(stationary_regime) -> None:
@@ -213,7 +207,7 @@ def test_directed_scores_match_formula(eta_draws_synthetic: np.ndarray) -> None:
         "directed", 1.0, np.random.default_rng(31), eta_draws=eta_draws_synthetic
     )
     assert record["explored"]
-    feasible = explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, BUDGET)
+    feasible = explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, MARKET.budget)
     cand = explore._candidate_grid(FAIR_SHARE, feasible)
     from mmm_loop.response import hill
 
@@ -223,7 +217,7 @@ def test_directed_scores_match_formula(eta_draws_synthetic: np.ndarray) -> None:
         np.exp(eta_draws_synthetic[None, :, :, 1]),
         np.exp(eta_draws_synthetic[None, :, :, 2]),
     )
-    gain = np.log1p(r_cand.var(axis=1) / SIGMA_OBS**2).sum(axis=1)
+    gain = np.log1p(r_cand.var(axis=1) / MARKET.sigma_obs**2).sum(axis=1)
     expected = feasible[int(np.argmax(gain))]
     assert record["move"] == (expected[0], expected[1])
 
@@ -233,7 +227,7 @@ def test_ucb_scores_match_formula(eta_draws_synthetic: np.ndarray) -> None:
         "ucb_matched", 1.0, np.random.default_rng(31), eta_draws=eta_draws_synthetic
     )
     assert record["explored"]
-    feasible = explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, BUDGET)
+    feasible = explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, MARKET.budget)
     cand = explore._candidate_grid(FAIR_SHARE, feasible)
     from mmm_loop.response import hill
 
@@ -243,7 +237,9 @@ def test_ucb_scores_match_formula(eta_draws_synthetic: np.ndarray) -> None:
         np.exp(eta_draws_synthetic[None, :, :, 1]),
         np.exp(eta_draws_synthetic[None, :, :, 2]),
     )
-    score = (r_cand.mean(axis=1) + explore.UCB_KAPPA * r_cand.std(axis=1)).sum(axis=1)
+    score = (r_cand.mean(axis=1) + EXPLORATION.ucb_kappa * r_cand.std(axis=1)).sum(
+        axis=1
+    )
     expected = feasible[int(np.argmax(score))]
     assert record["move"] == (expected[0], expected[1])
 
@@ -257,25 +253,29 @@ def test_transfer_menu() -> None:
 
 def test_feasible_transfers_boundaries() -> None:
     # Nothing feasible when every donor is below the smallest step.
-    assert explore._feasible_transfers(np.full(6, 30.0), PAIRS, STEPS, BUDGET) == []
+    assert (
+        explore._feasible_transfers(np.full(6, 30.0), PAIRS, STEPS, MARKET.budget) == []
+    )
     # From fair share every pair supports the small step, only some the large.
-    feasible = explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, BUDGET)
+    feasible = explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, MARKET.budget)
     assert {(i, j) for i, j, _ in feasible} == set(PAIRS)
     small = [f for f in feasible if f[2] == STEPS[0]]
     assert len(small) == len(PAIRS)
 
 
 def test_spread_design_rotation() -> None:
-    s0 = explore.spread_design_spend(0, 6, BUDGET)
-    assert s0.sum() == pytest.approx(BUDGET)
-    for t in range(1, SPREAD_HOLD):
-        np.testing.assert_array_equal(explore.spread_design_spend(t, 6, BUDGET), s0)
-    s_next = explore.spread_design_spend(SPREAD_HOLD, 6, BUDGET)
+    s0 = explore.spread_design_spend(0, 6, MARKET.budget)
+    assert s0.sum() == pytest.approx(MARKET.budget)
+    for t in range(1, EXPLORATION.spread_hold):
+        np.testing.assert_array_equal(
+            explore.spread_design_spend(t, 6, MARKET.budget), s0
+        )
+    s_next = explore.spread_design_spend(EXPLORATION.spread_hold, 6, MARKET.budget)
     assert not np.array_equal(s_next, s0)
     np.testing.assert_allclose(sorted(s_next), sorted(s0))
     # Full rotation returns to the start.
     np.testing.assert_allclose(
-        explore.spread_design_spend(6 * SPREAD_HOLD, 6, BUDGET), s0
+        explore.spread_design_spend(6 * EXPLORATION.spread_hold, 6, MARKET.budget), s0
     )
 
 
@@ -284,7 +284,7 @@ def test_n_feasible_in_record(eta_draws_synthetic: np.ndarray) -> None:
         "directed", 1.0, np.random.default_rng(3), eta_draws=eta_draws_synthetic
     )
     assert gated["n_feasible"] == len(
-        explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, BUDGET)
+        explore._feasible_transfers(FAIR_SHARE, PAIRS, STEPS, MARKET.budget)
     )
     _, ungated = _apply(
         "directed", 0.0, np.random.default_rng(3), eta_draws=eta_draws_synthetic

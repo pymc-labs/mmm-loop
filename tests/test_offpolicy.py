@@ -6,14 +6,15 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mmm_loop import offpolicy
-from mmm_loop.constants import BUDGET, TRANSFER_STEP_FRACS
+from mmm_loop import offpolicy, worlds
+from mmm_loop.constants import EXPLORATION, MARKET
 from mmm_loop.explore import transfer_menu
+from mmm_loop.offpolicy import evaluate_fund_dark_rule
 from mmm_loop.response import hill
 
 REPO = Path(__file__).resolve().parent.parent
 EPS = 0.10
-STEPS = [frac * BUDGET for frac in TRANSFER_STEP_FRACS]
+STEPS = [frac * MARKET.budget for frac in EXPLORATION.transfer_step_fracs]
 PAIRS = transfer_menu(6)
 
 
@@ -43,7 +44,7 @@ def _make_log(regime, weeks: list[dict]) -> dict:
     }
     for t, spec in enumerate(weeks):
         plan = np.asarray(spec["plan"], dtype=float)
-        feas = offpolicy._feasible_from_plan(plan, PAIRS, STEPS, BUDGET)
+        feas = offpolicy._feasible_from_plan(plan, PAIRS, STEPS, MARKET.budget)
         log["s_report"][t] = plan
         spend = plan.copy()
         if "move" in spec:
@@ -98,7 +99,7 @@ def test_weights_by_week_type(stationary_regime, plan) -> None:
     result = offpolicy.evaluate_fund_dark_rule(
         [log], stationary_regime, eps_behavior=EPS
     )
-    feas = offpolicy._feasible_from_plan(np.asarray(plan), PAIRS, STEPS, BUDGET)
+    feas = offpolicy._feasible_from_plan(np.asarray(plan), PAIRS, STEPS, MARKET.budget)
     n_targets = sum(1 for _, j, _ in feas if j == 2)
     # Matched explore week: w = |feasible| / |targets into ch3|.
     assert result.max_weight == pytest.approx(len(feas) / n_targets)
@@ -197,3 +198,84 @@ class TestFrozenNumbersGuard:
         assert committed["dr_error_pct"] <= 1.0
         assert committed["spread_ratio"] >= 3.0
         assert committed["zero_match_runs"] >= 1
+
+
+MC_N_REPS = 200
+MC_T = 52
+MC_EPS = 0.10
+
+
+@pytest.fixture(scope="module")
+def result():
+    regime = worlds.stationary()
+    world = regime.world
+    budget = world.budget
+    steps = [frac * budget for frac in EXPLORATION.transfer_step_fracs]
+    pairs = transfer_menu(world.n_channels)
+    plan = np.full(world.n_channels, budget / world.n_channels)
+    feas = [
+        (i, j, s)
+        for (i, j) in pairs
+        for s in steps
+        if plan[i] - s >= 0.0 and plan[j] + s <= budget
+    ]
+    sigma_total = world.sigma * np.sqrt(world.n_channels)
+
+    def make_run(seed: int) -> dict:
+        rng = np.random.default_rng(seed)
+        keys = (
+            "s_report",
+            "explored",
+            "move",
+            "propensity",
+            "n_feasible",
+            "eta_mean",
+            "rev_obs",
+            "spend",
+            "revenue",
+        )
+        rec: dict[str, list] = {k: [] for k in keys}
+        for _ in range(MC_T):
+            explored = bool(rng.random() < MC_EPS)
+            if explored:
+                i, j, s = feas[rng.integers(len(feas))]
+                spend = plan.copy()
+                spend[i] -= s
+                spend[j] += s
+                prop, move = MC_EPS / len(feas), (i, j)
+            else:
+                spend, prop, move = plan.copy(), 1.0 - MC_EPS, (-1, -1)
+            rev = float(hill(spend, world.beta, world.alpha, world.lam).sum())
+            rec["s_report"].append(plan.copy())
+            rec["explored"].append(explored)
+            rec["move"].append(move)
+            rec["propensity"].append(prop)
+            rec["n_feasible"].append(len(feas))
+            rec["eta_mean"].append(regime.prior.m0.copy())  # misspecified q
+            rec["revenue"].append(rev)
+            rec["rev_obs"].append(rev + rng.normal(0.0, sigma_total))
+            rec["spend"].append(spend)
+        return {
+            k: (np.array(v, dtype=int) if k == "move" else np.array(v))
+            for k, v in rec.items()
+        }
+
+    runs = [make_run(1000 + s) for s in range(MC_N_REPS)]
+    return evaluate_fund_dark_rule(runs, regime)
+
+
+class TestOffPolicyMonteCarlo:
+    """IPS/DR recovery on synthetic logs with nonzero noise and a deliberately
+    MISSPECIFIED q-model (the prior mean): IPS must be unbiased, DR must keep
+    its bias inside noise while cutting the spread."""
+
+    def test_ips_is_unbiased(self, result) -> None:
+        se = result.ips_std / np.sqrt(MC_N_REPS)
+        assert abs(result.ips_mean - result.true_value) < 4.0 * se
+
+    def test_dr_bias_within_noise(self, result) -> None:
+        se = result.dr_std / np.sqrt(MC_N_REPS)
+        assert abs(result.dr_mean - result.true_value) < 4.0 * se
+
+    def test_dr_cuts_the_spread(self, result) -> None:
+        assert result.dr_std < 0.7 * result.ips_std

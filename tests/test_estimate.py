@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from mmm_loop import estimate, worlds
-from mmm_loop.constants import SIGMA_MASKED, Z94
+from mmm_loop.constants import REFIT
 
 
 @pytest.mark.parametrize("n_waves", [5, 52])
@@ -12,21 +12,31 @@ def test_make_refit_model_shapes(gem_regime: worlds.Regime, n_waves: int) -> Non
     model = estimate.make_refit_model(
         gem_regime.prior, n_waves, gem_regime.world.channels
     )
-    assert set(model.coords["channel"]) == set(gem_regime.world.channels)
-    assert len(model.coords["obs"]) == n_waves
+    channel_coords, obs_coords = model.coords["channel"], model.coords["obs"]
+    assert channel_coords is not None and obs_coords is not None
+    assert set(channel_coords) == set(gem_regime.world.channels)
+    assert len(obs_coords) == n_waves
     names = {rv.name for rv in model.free_RVs}
     assert names == {"log_beta", "log_alpha", "log_lambda"}
     assert model["x_obs"].get_value().shape == (n_waves, 6)
-    assert model["sigma_vec"].get_value()[0] == SIGMA_MASKED
+    assert model["sigma_vec"].get_value()[0] == REFIT.sigma_masked
 
 
 def test_ci_width_lambda_prior_closed_form() -> None:
     m = np.array([np.log(40.0), np.log(300.0)])
     sd = np.array([0.5, 0.5])
     width = estimate.ci_width_lambda_prior(m, sd)
-    expected = np.exp(m + Z94 * sd) - np.exp(m - Z94 * sd)
+    expected = np.exp(m + REFIT.z94 * sd) - np.exp(m - REFIT.z94 * sd)
     np.testing.assert_allclose(width, expected)
-    np.testing.assert_allclose(width, 2.0 * np.exp(m) * np.sinh(Z94 * sd))
+    np.testing.assert_allclose(width, 2.0 * np.exp(m) * np.sinh(REFIT.z94 * sd))
+
+
+def test_prior_width_matches_estimate_helper() -> None:
+    regime = worlds.stationary()
+    widths = estimate.ci_width_lambda_prior(
+        regime.prior.m0[:, 2], regime.prior.sd[:, 2]
+    )
+    assert regime.prior_width_lambda1 == pytest.approx(float(widths[0]))
 
 
 def test_refit_sampler_is_lazy(gem_regime: worlds.Regime) -> None:

@@ -8,7 +8,7 @@ eta-space, with a Gaussian likelihood of known observation noise.
 
 To keep one compiled sampler serving all waves, the model is built at a fixed
 number of waves and future observations are masked out of the likelihood by
-giving them a huge noise sigma (``SIGMA_MASKED``): a masked row contributes a
+giving them a huge noise sigma (``REFIT.sigma_masked``): a masked row contributes a
 constant to the log density, so the posterior equals the one conditioned only
 on the observed rows.
 
@@ -19,20 +19,25 @@ References
 ----------
 .. [1] Jin, Y., et al. (2017). "Bayesian Methods for Media Mix Modeling with
    Carryover and Shape Effects." For the Hill response parameterization.
-.. [2] ``docs/simulation_design.md``, section 5, for the refit cadence.
+.. [2] Orduz, J. C. and De Rosa, R. (2026). "Earning and Learning in Marketing
+   Mix Models." arXiv:2612.13736. For the refit cadence.
 """
 
 from functools import cached_property
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
 
-from mmm_loop.constants import SIGMA_MASKED, T_WAVES, Z94
+from mmm_loop.constants import FLEET, MARKET, REFIT
+from mmm_loop.names import Dim, Var
 from mmm_loop.worlds import Prior, Regime
 
+if TYPE_CHECKING:
+    import pymc
 
-def make_refit_model(prior: Prior, n_waves: int, channels: list[str]):
+
+def make_refit_model(prior: Prior, n_waves: int, channels: list[str]) -> "pymc.Model":
     """Build the masked-likelihood Hill refit model.
 
     Parameters
@@ -48,7 +53,7 @@ def make_refit_model(prior: Prior, n_waves: int, channels: list[str]):
     -------
     pymc.Model
         The model, with ``x_obs``, ``y_obs``, and ``sigma_vec`` as mutable
-        data. Rows with ``sigma_vec = SIGMA_MASKED`` are effectively removed
+        data. Rows with ``sigma_vec = REFIT.sigma_masked`` are effectively removed
         from the likelihood.
     """
     import pymc as pm
@@ -57,33 +62,39 @@ def make_refit_model(prior: Prior, n_waves: int, channels: list[str]):
     from pymc_marketing.mmm import HillSaturation
 
     n_channels = len(channels)
-    coords = {"channel": channels, "obs": np.arange(n_waves)}
+    coords = {Dim.CHANNEL: channels, Dim.OBS: np.arange(n_waves)}
     with pm.Model(coords=coords) as model:
-        x = pm.Data("x_obs", np.ones((n_waves, n_channels)), dims=("obs", "channel"))
-        y = pm.Data("y_obs", np.zeros((n_waves, n_channels)), dims=("obs", "channel"))
-        sigma_vec = pm.Data("sigma_vec", np.full(n_waves, SIGMA_MASKED), dims="obs")
+        x = pm.Data(
+            Var.X_OBS, np.ones((n_waves, n_channels)), dims=(Dim.OBS, Dim.CHANNEL)
+        )
+        y = pm.Data(
+            Var.Y_OBS, np.zeros((n_waves, n_channels)), dims=(Dim.OBS, Dim.CHANNEL)
+        )
+        sigma_vec = pm.Data(
+            Var.SIGMA_VEC, np.full(n_waves, REFIT.sigma_masked), dims=Dim.OBS
+        )
         log_beta = pm.Normal(
-            "log_beta", mu=prior.m0[:, 0], sigma=prior.sd[:, 0], dims="channel"
+            Var.LOG_BETA, mu=prior.m0[:, 0], sigma=prior.sd[:, 0], dims=Dim.CHANNEL
         )
         log_alpha = pm.Normal(
-            "log_alpha", mu=prior.m0[:, 1], sigma=prior.sd[:, 1], dims="channel"
+            Var.LOG_ALPHA, mu=prior.m0[:, 1], sigma=prior.sd[:, 1], dims=Dim.CHANNEL
         )
         log_lambda = pm.Normal(
-            "log_lambda", mu=prior.m0[:, 2], sigma=prior.sd[:, 2], dims="channel"
+            Var.LOG_LAMBDA, mu=prior.m0[:, 2], sigma=prior.sd[:, 2], dims=Dim.CHANNEL
         )
         saturation = HillSaturation().function(
-            ptx.as_xtensor(x, dims=("obs", "channel")),
-            slope=ptx.as_xtensor(pt.exp(log_alpha), dims=("channel",)),
-            kappa=ptx.as_xtensor(pt.exp(log_lambda), dims=("channel",)),
-            beta=ptx.as_xtensor(pt.exp(log_beta), dims=("channel",)),
+            ptx.as_xtensor(x, dims=(Dim.OBS, Dim.CHANNEL)),
+            slope=ptx.as_xtensor(pt.exp(log_alpha), dims=(Dim.CHANNEL,)),
+            kappa=ptx.as_xtensor(pt.exp(log_lambda), dims=(Dim.CHANNEL,)),
+            beta=ptx.as_xtensor(pt.exp(log_beta), dims=(Dim.CHANNEL,)),
         )
-        mu = saturation.transpose("obs", "channel").values
+        mu = saturation.transpose(Dim.OBS, Dim.CHANNEL).values
         pm.Normal(
             "y",
             mu=mu,
             sigma=sigma_vec[:, None],  # ty: ignore[not-subscriptable]
             observed=y,
-            dims=("obs", "channel"),
+            dims=(Dim.OBS, Dim.CHANNEL),
         )
     return model
 
@@ -105,7 +116,25 @@ class Sampler(Protocol):
         draws: int,
         chains: int,
     ) -> tuple[NDArray[np.float64], int]:
-        """Sample the posterior given the first ``n_obs`` history rows."""
+        """Sample the posterior given the first ``n_obs`` history rows.
+
+        Parameters
+        ----------
+        x_hist, y_hist : numpy.ndarray
+            Effective-spend and revenue history, shape ``(>= n_obs, C)``.
+        n_obs : int
+            Number of observed rows; later rows are masked out.
+        seed : int
+            Sampler seed.
+        tune, draws, chains : int
+            Sampler settings.
+
+        Returns
+        -------
+        tuple
+            ``(eta_draws, n_divergences)`` with ``eta_draws`` of shape
+            ``(n_draws, C, 3)``.
+        """
         ...
 
 
@@ -120,12 +149,12 @@ class RefitSampler:
     ----------
     regime : Regime
         Supplies the prior and channel labels.
-    n_waves : int, default T_WAVES
+    n_waves : int, default MARKET.t_waves
         Fixed observation-row count of the compiled model. Must equal the
         ``n_waves`` of any loop this sampler serves.
     """
 
-    def __init__(self, regime: Regime, n_waves: int = T_WAVES) -> None:
+    def __init__(self, regime: Regime, n_waves: int = MARKET.t_waves) -> None:
         self._regime = regime
         self.n_waves = n_waves
 
@@ -176,10 +205,12 @@ class RefitSampler:
         y_pad = np.zeros((self.n_waves, n_ch))
         x_pad[:n_obs] = x_hist[:n_obs]
         y_pad[:n_obs] = y_hist[:n_obs]
-        sigma_vec = np.full(self.n_waves, SIGMA_MASKED)
+        sigma_vec = np.full(self.n_waves, REFIT.sigma_masked)
         sigma_vec[:n_obs] = self._regime.world.sigma
         trace = nutpie.sample(
-            self._compiled.with_data(x_obs=x_pad, y_obs=y_pad, sigma_vec=sigma_vec),
+            self._compiled.with_data(
+                **{Var.X_OBS: x_pad, Var.Y_OBS: y_pad, Var.SIGMA_VEC: sigma_vec}
+            ),
             chains=chains,
             tune=tune,
             draws=draws,
@@ -189,18 +220,18 @@ class RefitSampler:
         )
         eta_draws = np.stack(
             [
-                trace.posterior["log_beta"].to_numpy().reshape(-1, n_ch),
-                trace.posterior["log_alpha"].to_numpy().reshape(-1, n_ch),
-                trace.posterior["log_lambda"].to_numpy().reshape(-1, n_ch),
+                trace.posterior[Var.LOG_BETA].to_numpy().reshape(-1, n_ch),
+                trace.posterior[Var.LOG_ALPHA].to_numpy().reshape(-1, n_ch),
+                trace.posterior[Var.LOG_LAMBDA].to_numpy().reshape(-1, n_ch),
             ],
             axis=-1,
         )
-        n_div = int(trace.sample_stats["diverging"].sum().item())
+        n_div = int(trace.sample_stats[Var.DIVERGING].sum().item())
         return eta_draws, n_div
 
 
 def ci_width_lambda_prior(
-    m_lam: NDArray[np.float64], sd_lam: NDArray[np.float64], z: float = Z94
+    m_lam: NDArray[np.float64], sd_lam: NDArray[np.float64], z: float = REFIT.z94
 ) -> NDArray[np.float64]:
     """Closed-form prior :math:`94\\%` interval width of the half-saturation.
 
@@ -213,7 +244,7 @@ def ci_width_lambda_prior(
     ----------
     m_lam, sd_lam : numpy.ndarray
         Prior mean and standard deviation of ``log lambda``.
-    z : float, default Z94
+    z : float, default REFIT.z94
         z-score of the central interval.
 
     Returns
@@ -228,9 +259,9 @@ def prior_width_lambda1(
     regime: Regime,
     *,
     seed: int = 1000,
-    tune: int = 200,
-    draws: int = 200,
-    chains: int = 4,
+    tune: int = FLEET.sampler.tune,
+    draws: int = FLEET.sampler.draws,
+    chains: int = FLEET.sampler.chains,
 ) -> float:
     """MCMC estimate of the prior :math:`94\\%` width of ``lambda_1``.
 
@@ -239,7 +270,7 @@ def prior_width_lambda1(
     97th percentile gap of :math:`\\lambda_1 = e^{\\log \\lambda_1}`. A Monte
     Carlo estimate with roughly :math:`\\pm 5\\%` standard error at the default
     settings; the recorded value used by the committed artifacts is
-    ``PRIOR_WIDTH_LAMBDA1_RECORDED``.
+    ``FLEET.prior_width_lambda1_recorded``.
 
     Parameters
     ----------
@@ -256,8 +287,8 @@ def prior_width_lambda1(
     n_ch = regime.world.n_channels
     sampler = RefitSampler(regime)
     eta_draws, _ = sampler.sample(
-        np.zeros((T_WAVES, n_ch)),
-        np.zeros((T_WAVES, n_ch)),
+        np.zeros((MARKET.t_waves, n_ch)),
+        np.zeros((MARKET.t_waves, n_ch)),
         0,
         seed,
         tune=tune,

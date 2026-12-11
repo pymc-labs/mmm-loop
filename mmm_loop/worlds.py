@@ -39,24 +39,33 @@ solve with the oracle battery rather than trusting the targets.
 
 References
 ----------
-.. [1] ``docs/simulation_design.md``, sections 2 and 3, for the world design.
+.. [1] Orduz, J. C. and De Rosa, R. (2026). "Earning and Learning in Marketing
+   Mix Models." arXiv:2612.13736. For the world design.
 .. [2] Jin, Y., et al. (2017). "Bayesian Methods for Media Mix Modeling with
    Carryover and Shape Effects." For the Hill/adstock parameterization.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, fields
 from functools import cached_property
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from mmm_loop.constants import BUDGET, L_ADSTOCK, PRIOR_SD, SIGMA_OBS, T_WAVES, Z94
+from mmm_loop.constants import (
+    GEM,
+    GEM_WORLD,
+    IMPERFECT_PRIOR,
+    MARKET,
+    REFIT,
+    SHOCK,
+    STATIONARY_WORLD,
+)
+from mmm_loop.names import CalibrationKey, Dim, RegimeName
 
-GEM_CHANNEL = 2
-"""Index of ch3: the never-probed channel in every regime (the gem where it is secretly strong)."""
-
-GEM_PRIOR_SD = (1.5, 0.4, 1.8)
-"""Widened eta-space prior standard deviations of the gem channel (wrong AND wide)."""
+PerChannel = ArrayLike | Sequence[float]
+"""Per-channel values. ``Sequence[float]`` admits the ``WorldSpec`` tuples,
+which beartype does not accept as ``ArrayLike``."""
 
 
 def _freeze_arrays(instance: "World | Prior | Regime") -> None:
@@ -133,7 +142,7 @@ class Prior:
         Prior means, shape ``(n_channels, 3)``.
     sd : numpy.ndarray
         Prior standard deviations, shape ``(n_channels, 3)``. Always a full
-        matrix; the stationary regime tiles the shared ``PRIOR_SD`` row. Note
+        matrix; the stationary regime tiles the shared ``REFIT.prior_sd`` row. Note
         the committed stationary fleet artifacts were produced by a
         mathematically identical model that used a scalar sigma per parameter;
         the unified matrix form changes the compiled graph (and hence exact
@@ -188,7 +197,18 @@ class Regime:
         _freeze_arrays(self)
 
     def beta_at(self, t: int) -> NDArray[np.float64]:
-        """True ceilings at wave ``t`` (constant unless the regime shocks)."""
+        """True ceilings at wave ``t`` (constant unless the regime shocks).
+
+        Parameters
+        ----------
+        t : int
+            Wave index (0-based).
+
+        Returns
+        -------
+        numpy.ndarray
+            True ceilings per channel, shape ``(n_channels,)``.
+        """
         if self.t_shock is None:
             return self.world.beta
         if self.beta_pre is None or self.beta_post is None:
@@ -196,7 +216,19 @@ class Regime:
         return self.beta_pre if t < self.t_shock else self.beta_post
 
     def eta_true_at(self, t: int) -> NDArray[np.float64]:
-        """True eta-space parameters at wave ``t``, shape ``(n_channels, 3)``."""
+        """True eta-space parameters at wave ``t``.
+
+        Parameters
+        ----------
+        t : int
+            Wave index (0-based).
+
+        Returns
+        -------
+        numpy.ndarray
+            True ``(log beta, log alpha, log lambda)`` per channel, shape
+            ``(n_channels, 3)``.
+        """
         return np.stack(
             [np.log(self.beta_at(t)), np.log(self.world.alpha), np.log(self.world.lam)],
             axis=-1,
@@ -233,7 +265,19 @@ class Regime:
         return s, float(r)
 
     def oracle_at(self, t: int) -> tuple[NDArray[np.float64], float]:
-        """Oracle allocation and revenue at wave ``t``."""
+        """Oracle allocation and revenue at wave ``t``.
+
+        Parameters
+        ----------
+        t : int
+            Wave index (0-based).
+
+        Returns
+        -------
+        tuple
+            ``(s_oracle, r_oracle)``: the pre-shock oracle before ``t_shock``
+            (or always, for a stationary truth), the post-shock oracle after.
+        """
         if self.t_shock is None or t < self.t_shock:
             return self.oracle_pre
         return self.oracle_post
@@ -250,11 +294,11 @@ class Regime:
 
     @cached_property
     def burn_in(self) -> NDArray[np.float64]:
-        """Adstock burn-in history, shape ``(L_ADSTOCK + 1, n_channels)``."""
+        """Adstock burn-in history, shape ``(MARKET.l_adstock + 1, n_channels)``."""
         n_ch = self.world.n_channels
         if self.burn_in_at_prior_mean:
-            return np.tile(self.s_prior_mean, (L_ADSTOCK + 1, 1))
-        return np.full((L_ADSTOCK + 1, n_ch), self.world.budget / n_ch)
+            return np.tile(self.s_prior_mean, (MARKET.l_adstock + 1, 1))
+        return np.full((MARKET.l_adstock + 1, n_ch), self.world.budget / n_ch)
 
     @property
     def prior_width_lambda1(self) -> float:
@@ -264,30 +308,30 @@ class Regime:
         channel (the same formula as
         :func:`mmm_loop.estimate.ci_width_lambda_prior`, kept here so the
         report needs no PyMC import). This is the blur-removed denominator;
-        the recorded MCMC estimate ``PRIOR_WIDTH_LAMBDA1_RECORDED`` sits about
+        the recorded MCMC estimate ``FLEET.prior_width_lambda1_recorded`` sits about
         :math:`4\\%` below it and is kept only as provenance.
         """
         m = float(self.prior.m0[0, 2])
         s = float(self.prior.sd[0, 2])
-        return float(np.exp(m + Z94 * s) - np.exp(m - Z94 * s))
+        return float(np.exp(m + REFIT.z94 * s) - np.exp(m - REFIT.z94 * s))
 
     @property
     def annual_oracle_units(self) -> float:
         """Oracle revenue units over the simulated year (the dollar anchor)."""
         if self.t_shock is None:
-            return T_WAVES * self.oracle_pre[1]
+            return MARKET.t_waves * self.oracle_pre[1]
         return (
             self.t_shock * self.oracle_pre[1]
-            + (T_WAVES - self.t_shock) * self.oracle_post[1]
+            + (MARKET.t_waves - self.t_shock) * self.oracle_post[1]
         )
 
 
 def build_world(
-    targets: ArrayLike,
-    alphas: ArrayLike,
-    lambdas: ArrayLike,
-    deltas: ArrayLike,
-    betas_direct: ArrayLike,
+    targets: PerChannel,
+    alphas: PerChannel,
+    lambdas: PerChannel,
+    deltas: PerChannel,
+    betas_direct: PerChannel,
     mu_star: float,
     budget: float,
     sigma: float,
@@ -336,21 +380,21 @@ def build_world(
     )
     funded = targets_a > 0
     s_eval = np.where(funded, targets_a, 1.0)  # dummy spend where unfunded (discarded)
-    with pm.Model(coords={"channel": np.arange(len(targets_a))}) as world_builder:
-        s = pm.Data("s_star", s_eval, dims="channel")
-        a = pm.Data("alpha", alphas_a, dims="channel")
-        lam = pm.Data("lam", lambdas_a, dims="channel")
+    with pm.Model(coords={Dim.CHANNEL: np.arange(len(targets_a))}) as world_builder:
+        s = pm.Data("s_star", s_eval, dims=Dim.CHANNEL)
+        a = pm.Data("alpha", alphas_a, dims=Dim.CHANNEL)
+        lam = pm.Data("lam", lambdas_a, dims=Dim.CHANNEL)
         pm.Deterministic(
             "h_unit",
             HillSaturation()
             .function(
-                ptx.as_xtensor(s, dims=("channel",)),
-                slope=ptx.as_xtensor(a, dims=("channel",)),
-                kappa=ptx.as_xtensor(lam, dims=("channel",)),
-                beta=ptx.as_xtensor(pt.ones_like(a), dims=("channel",)),
+                ptx.as_xtensor(s, dims=(Dim.CHANNEL,)),
+                slope=ptx.as_xtensor(a, dims=(Dim.CHANNEL,)),
+                kappa=ptx.as_xtensor(lam, dims=(Dim.CHANNEL,)),
+                beta=ptx.as_xtensor(pt.ones_like(a), dims=(Dim.CHANNEL,)),
             )
             .values,
-            dims="channel",
+            dims=Dim.CHANNEL,
         )
     h = cast(np.ndarray, pm.draw(world_builder["h_unit"]))
     betas = np.where(
@@ -385,12 +429,15 @@ def imperfect_prior(world: World) -> NDArray[np.float64]:
     numpy.ndarray
         Prior means, shape ``(n_channels, 3)``.
     """
-    m0 = world.eta_true + np.array([np.log(0.7), 0.0, np.log(1.3)])
-    m0[:, 1] = 0.7 * world.eta_true[:, 1]  # shrink log(alpha) toward 0
+    m0 = world.eta_true + np.array(
+        [np.log(IMPERFECT_PRIOR.beta_mult), 0.0, np.log(IMPERFECT_PRIOR.lam_mult)]
+    )
+    # shrink log(alpha) toward 0
+    m0[:, 1] = IMPERFECT_PRIOR.log_alpha_shrink * world.eta_true[:, 1]
     return m0
 
 
-def misspecified_prior(world: World, gem: int = GEM_CHANNEL) -> NDArray[np.float64]:
+def misspecified_prior(world: World, gem: int = GEM.channel) -> NDArray[np.float64]:
     """Mildly offset belief everywhere, confidently WRONG about the gem.
 
     The gem is believed weak and expensive (low ceiling, roughly linear shape,
@@ -401,7 +448,7 @@ def misspecified_prior(world: World, gem: int = GEM_CHANNEL) -> NDArray[np.float
     ----------
     world : World
         The world whose truth the prior is offset from.
-    gem : int, default GEM_CHANNEL
+    gem : int, default GEM.channel
         Index of the gem channel.
 
     Returns
@@ -412,31 +459,24 @@ def misspecified_prior(world: World, gem: int = GEM_CHANNEL) -> NDArray[np.float
         ``[log 495, log 0.7, log 50]``.
     """
     m0 = imperfect_prior(world)
-    m0[gem, 0] = np.log(120.0)  # believed ceiling 120 vs true ~495
-    m0[gem, 1] = np.log(1.0)  # believed ~linear (true alpha 0.7)
-    m0[gem, 2] = np.log(2000.0)  # believed half-sat 2000 vs true 50
+    m0[gem, 0] = np.log(GEM.believed_beta)  # believed ceiling 120 vs true ~495
+    m0[gem, 1] = np.log(GEM.believed_alpha)  # believed ~linear (true alpha 0.7)
+    m0[gem, 2] = np.log(GEM.believed_lam)  # believed half-sat 2000 vs true 50
     return m0
 
 
 def _prior_sd_matrix(n_channels: int, gem: int | None = None) -> NDArray[np.float64]:
     """Tile the shared prior sd row; optionally widen the gem row."""
-    sd = np.tile(np.asarray(PRIOR_SD, dtype=float), (n_channels, 1))
+    sd = np.tile(np.asarray(REFIT.prior_sd, dtype=float), (n_channels, 1))
     if gem is not None:
-        sd[gem] = np.asarray(GEM_PRIOR_SD, dtype=float)
+        sd[gem] = np.asarray(GEM.prior_sd, dtype=float)
     return sd
 
 
 def _gem_world() -> World:
     """The gem-regime world shared by :func:`gem` and :func:`shock`."""
     return build_world(
-        targets=[140.0, 180.0, 150.0, 50.0, 40.0, 40.0],
-        alphas=[0.8, 3.0, 0.7, 0.9, 0.7, 2.0],
-        lambdas=[40.0, 160.0, 50.0, 80.0, 120.0, 60.0],
-        deltas=[0.6, 0.4, 0.5, 0.3, 0.5, 0.2],
-        betas_direct=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        mu_star=0.5,
-        budget=BUDGET,
-        sigma=SIGMA_OBS,
+        **GEM_WORLD._asdict(), budget=MARKET.budget, sigma=MARKET.sigma_obs
     )
 
 
@@ -453,21 +493,14 @@ def stationary() -> Regime:
         The stationary regime.
     """
     world = build_world(
-        targets=[170.0, 230.0, 0.0, 80.0, 60.0, 60.0],
-        alphas=[0.8, 3.0, 1.5, 0.9, 0.7, 2.0],
-        lambdas=[40.0, 160.0, 300.0, 80.0, 120.0, 60.0],
-        deltas=[0.6, 0.4, 0.5, 0.3, 0.5, 0.2],
-        betas_direct=[0.0, 0.0, 180.0, 0.0, 0.0, 0.0],
-        mu_star=0.5,
-        budget=BUDGET,
-        sigma=SIGMA_OBS,
+        **STATIONARY_WORLD._asdict(), budget=MARKET.budget, sigma=MARKET.sigma_obs
     )
     prior = Prior(m0=imperfect_prior(world), sd=_prior_sd_matrix(world.n_channels))
     return Regime(
-        name="stationary",
+        name=RegimeName.STATIONARY,
         world=world,
         prior=prior,
-        gem_channel=GEM_CHANNEL,
+        gem_channel=GEM.channel,
         t_shock=None,
         beta_pre=None,
         beta_post=None,
@@ -494,13 +527,13 @@ def gem() -> Regime:
     world = _gem_world()
     prior = Prior(
         m0=misspecified_prior(world),
-        sd=_prior_sd_matrix(world.n_channels, gem=GEM_CHANNEL),
+        sd=_prior_sd_matrix(world.n_channels, gem=GEM.channel),
     )
     return Regime(
-        name="gem",
+        name=RegimeName.GEM,
         world=world,
         prior=prior,
-        gem_channel=GEM_CHANNEL,
+        gem_channel=GEM.channel,
         t_shock=None,
         beta_pre=None,
         beta_post=None,
@@ -508,7 +541,11 @@ def gem() -> Regime:
     )
 
 
-def shock(t_shock: int = 26, pre_mult: float = 0.45, post_mult: float = 1.7) -> Regime:
+def shock(
+    t_shock: int = SHOCK.t_shock,
+    pre_mult: float = SHOCK.pre_mult,
+    post_mult: float = SHOCK.post_mult,
+) -> Regime:
     """The moving-market regime: the gem's true ceiling surges mid-year.
 
     Before wave ``t_shock`` the gem's ceiling is ``pre_mult`` times its base
@@ -533,17 +570,17 @@ def shock(t_shock: int = 26, pre_mult: float = 0.45, post_mult: float = 1.7) -> 
     world = _gem_world()
     beta_pre = world.beta.copy()
     beta_post = world.beta.copy()
-    beta_pre[GEM_CHANNEL] = world.beta[GEM_CHANNEL] * pre_mult
-    beta_post[GEM_CHANNEL] = world.beta[GEM_CHANNEL] * post_mult
+    beta_pre[GEM.channel] = world.beta[GEM.channel] * pre_mult
+    beta_post[GEM.channel] = world.beta[GEM.channel] * post_mult
     prior = Prior(
         m0=misspecified_prior(world),
-        sd=_prior_sd_matrix(world.n_channels, gem=GEM_CHANNEL),
+        sd=_prior_sd_matrix(world.n_channels, gem=GEM.channel),
     )
     return Regime(
-        name="shock",
+        name=RegimeName.SHOCK,
         world=world,
         prior=prior,
-        gem_channel=GEM_CHANNEL,
+        gem_channel=GEM.channel,
         t_shock=t_shock,
         beta_pre=beta_pre,
         beta_post=beta_post,
@@ -567,19 +604,25 @@ def calibration_report(regime: Regime) -> dict[str, float]:
         believed gem ceiling. The funded/parked thresholds here are notebook
         narrative levels for the ORACLE's gem spend; the reducer's per-run
         gem-funding criterion is the separate
-        ``constants.GEM_FUNDED_MEAN_FRAC`` (wave-mean spend of a policy).
+        ``constants.FLEET.gem_funded_mean_frac`` (wave-mean spend of a policy).
     """
     gem_ch = regime.gem_channel
     report = {
-        "oracle_gem_spend": float(regime.oracle_pre[0][gem_ch]),
-        "prior_mean_gem_spend": float(regime.s_prior_mean[gem_ch]),
-        "oracle_wave_revenue": regime.oracle_pre[1],
-        "gem_funded_threshold": 0.15 * regime.world.budget,
-        "gem_parked_threshold": 0.05 * regime.world.budget,
-        "true_gem_beta": float(regime.beta_at(0)[gem_ch]),
-        "believed_gem_beta": float(np.exp(regime.prior.m0[gem_ch, 0])),
+        CalibrationKey.ORACLE_GEM_SPEND: float(regime.oracle_pre[0][gem_ch]),
+        CalibrationKey.PRIOR_MEAN_GEM_SPEND: float(regime.s_prior_mean[gem_ch]),
+        CalibrationKey.ORACLE_WAVE_REVENUE: regime.oracle_pre[1],
+        CalibrationKey.GEM_FUNDED_THRESHOLD: (
+            GEM.funded_threshold_frac * regime.world.budget
+        ),
+        CalibrationKey.GEM_PARKED_THRESHOLD: (
+            GEM.parked_threshold_frac * regime.world.budget
+        ),
+        CalibrationKey.TRUE_GEM_BETA: float(regime.beta_at(0)[gem_ch]),
+        CalibrationKey.BELIEVED_GEM_BETA: float(np.exp(regime.prior.m0[gem_ch, 0])),
     }
     if regime.t_shock is not None:
-        report["oracle_wave_revenue_post"] = regime.oracle_post[1]
-        report["oracle_gem_spend_post"] = float(regime.oracle_post[0][gem_ch])
+        report[CalibrationKey.ORACLE_WAVE_REVENUE_POST] = regime.oracle_post[1]
+        report[CalibrationKey.ORACLE_GEM_SPEND_POST] = float(
+            regime.oracle_post[0][gem_ch]
+        )
     return report
